@@ -1,11 +1,21 @@
 @model PunchServerMVC.Models.Schedule
 @{
-    ViewData["Title"] = "Edit Schedule";
-    var employees = ViewBag.Employees as IEnumerable<PunchServerMVC.Models.Employee>;
-    var templates = ViewBag.Templates as IEnumerable<PunchServerMVC.Models.ScheduleTemplate>;
+    ViewData["Title"] = L["EditSchedule"];
+    var employees = ViewBag.Employees as IEnumerable<PunchServerMVC.Models.Employee> ?? Enumerable.Empty<PunchServerMVC.Models.Employee>();
+    var templates = ViewBag.Templates as IEnumerable<PunchServerMVC.Models.ScheduleTemplate> ?? Enumerable.Empty<PunchServerMVC.Models.ScheduleTemplate>();
+    var weekDaysMondayFirst = new[]
+    {
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday,
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday
+    };
 }
 
-<h2>Edit Schedule</h2>
+<h2>@L["EditSchedule"]</h2>
 
 <form asp-action="Edit" method="post">
     <input type="hidden" asp-for="Id" />
@@ -17,7 +27,7 @@
     <input type="hidden" name="calendarDepartmentId" value="@ViewBag.CalendarDepartmentId" />
 
     <div class="mb-3">
-        <label>Employee</label>
+        <label>@L["Employee"]</label>
         <select asp-for="EmployeeId" class="form-control" id="employeeSelect"
                 asp-items="@(new SelectList(employees.Select(e => new {
                     e.Id,
@@ -28,21 +38,21 @@
     </div>
 
     <div class="mb-3">
-        <label asp-for="StartDate"></label>
+        <label asp-for="StartDate">@L["StartDate"]</label>
         <input asp-for="StartDate" type="date" class="form-control" id="startDate" />
         <span asp-validation-for="StartDate" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label asp-for="EndDate"></label>
+        <label asp-for="EndDate">@L["EndDate"]</label>
         <input asp-for="EndDate" type="date" class="form-control" id="endDate" />
         <span asp-validation-for="EndDate" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label>Template (optional)</label>
+        <label>@L["TemplateOptional"]</label>
         <select id="templateSelect" asp-for="ScheduleTemplateId" class="form-control">
-            <option value="">-- Select Template --</option>
+            <option value="">-- @L["SelectTemplate"] --</option>
             @foreach (var t in templates)
             {
                 <option 
@@ -60,44 +70,44 @@
     </div>
 
     <div class="mb-3">
-        <label>Shift Start</label>
+        <label>@L["ShiftStart"]</label>
         <input asp-for="ShiftStart" type="time" class="form-control" id="shiftStart" />
     </div>
 
     <div class="mb-3">
-        <label>Shift End</label>
+        <label>@L["ShiftEnd"]</label>
         <input asp-for="ShiftEnd" type="time" class="form-control" id="shiftEnd" />
     </div>
 
     <div class="mb-3">
-        <label>Break (minutes)</label>
+        <label>@L["BreakMinutes"]</label>
         <input asp-for="BreakMinutes" type="number" class="form-control" id="breakMinutes" />
     </div>
 
     <div class="mb-3">
-        <label>Schedule Type</label>
+        <label>@L["ScheduleType"]</label>
         <input asp-for="ScheduleType" class="form-control" id="scheduleType" />
     </div>
 
     <div class="mb-3">
-        <label asp-for="Note"></label>
+        <label asp-for="Note">@L["Note"]</label>
         <textarea asp-for="Note" class="form-control" rows="2"></textarea>
         <span asp-validation-for="Note" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label>Days</label><br />
-        @foreach (DayOfWeek day in Enum.GetValues(typeof(DayOfWeek)))
+        <label>@L["Days"]</label><br />
+        @foreach (var day in weekDaysMondayFirst)
         {
             <label class="form-check form-check-inline">
                 <input class="form-check-input" type="checkbox" name="Days" value="@day" @(Model.Days.Contains(day) ? "checked" : "") />
-                <span class="form-check-label">@day</span>
+                <span class="form-check-label">@L[day.ToString()]</span>
             </label>
         }
     </div>
     <div asp-validation-summary="All" class="text-danger"></div>
 
-    <button type="submit" class="btn btn-success mt-3">Save</button>
+    <button type="submit" class="btn btn-success mt-3">@L["Save"]</button>
     @if ((bool?)ViewBag.ReturnToCalendar == true)
     {
         <a class="btn btn-secondary mt-3"
@@ -107,11 +117,11 @@
                departmentId = ViewBag.CalendarDepartmentId,
                month = ViewBag.CalendarMonth,
                year = ViewBag.CalendarYear
-           })">Cancel</a>
+           })">@L["Cancel"]</a>
     }
     else
     {
-        <a href="/Schedules" class="btn btn-secondary mt-3">Cancel</a>
+        <a href="/Schedules" class="btn btn-secondary mt-3">@L["Cancel"]</a>
     }
 </form>
 
@@ -143,7 +153,7 @@
         $(function () {
             $('#employeeSelect').select2({
                 width: '100%',
-                placeholder: '-- Select Employee --'
+                placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize($"-- {L["SelectEmployee"].Value} --"))
             });
         });
 

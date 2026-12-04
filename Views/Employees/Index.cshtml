@@ -1,11 +1,13 @@
 @model PunchServerMVC.Models.ViewModels.EmployeeFilterViewModel
 
 @{
-    ViewData["Title"] = "Employees";
+    ViewData["Title"] = L["Employees"];
     var hideProfilePictures = (ViewBag.HideProfilePictures as bool?) ?? false;
+    var canManageEmployees = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin)
+        || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR);
 }
 
-<h2>Employees</h2>
+<h2>@L["Employees"]</h2>
 
 <style>
     .inline-actions {
@@ -52,22 +54,25 @@
     }
 </style>
 
-<a class="btn btn-primary mb-3" href="/Employees/Create">Add New Employee</a>
+@if (canManageEmployees)
+{
+    <a class="btn btn-primary mb-3" href="/Employees/Create">@L["AddNewEmployee"]</a>
+}
 
 <form method="get" class="row g-2 mb-4">
     <div class="col-md-3">
-        <input name="fullName" class="form-control" placeholder="Full Name"
+        <input name="fullName" class="form-control" placeholder="@L["FullName"]"
                value="@Model.FullName" />
     </div>
 
     <div class="col-md-3">
-        <input name="personalId" class="form-control" placeholder="Personal ID"
+        <input name="personalId" class="form-control" placeholder="@L["PersonalId"]"
                value="@Model.PersonalId" />
     </div>
 
     <div class="col-md-2">
         <select name="organisationId" class="form-select" id="organisationFilter">
-            <option value="">All Organisations</option>
+            <option value="">@L["AllOrganisations"]</option>
             @foreach (var org in Model.Organisations)
             {
                 <option value="@org.Id" selected="@(Model.OrganisationId == org.Id ? "selected" : null)">
@@ -79,7 +84,7 @@
 
     <div class="col-md-2">
         <select name="departmentId" class="form-select" id="departmentFilter">
-            <option value="">All Departments</option>
+            <option value="">@L["AllDepartments"]</option>
             @foreach (var dept in Model.Departments)
             {
                 <option value="@dept.Id"
@@ -93,28 +98,40 @@
 
     <div class="col-md-2">
         <select name="isActive" class="form-select">
-            <option value="">All Status</option>
-            <option value="true" selected="@(Model.IsActive == true ? "selected" : null)">Active</option>
-            <option value="false" selected="@(Model.IsActive == false ? "selected" : null)">Inactive</option>
+            <option value="">@L["AllStatus"]</option>
+            <option value="true" selected="@(Model.IsActive == true ? "selected" : null)">@L["Active"]</option>
+            <option value="false" selected="@(Model.IsActive == false ? "selected" : null)">@L["Inactive"]</option>
+        </select>
+    </div>
+
+    <div class="col-md-2">
+        <select name="validIdStatus" class="form-select">
+            <option value="">@L["AllValidIdStatuses"]</option>
+            <option value="valid" selected="@(Model.ValidIdStatus == "valid" ? "selected" : null)">@L["ValidId"]</option>
+            <option value="invalid" selected="@(Model.ValidIdStatus == "invalid" ? "selected" : null)">@L["InvalidId"]</option>
+            <option value="unchecked" selected="@(Model.ValidIdStatus == "unchecked" ? "selected" : null)">@L["UncheckedId"]</option>
         </select>
     </div>
 
     <div class="col-md-12 text-end">
-        <button class="btn btn-outline-primary">Filter</button>
-        <a href="/Employees" class="btn btn-outline-secondary">Reset</a>
+        <button class="btn btn-outline-primary">@L["Filter"]</button>
+        <a href="/Employees" class="btn btn-outline-secondary">@L["Reset"]</a>
     </div>
 </form>
 
 <table class="table table-bordered table-striped">
     <thead>
         <tr>
-            <th>Full Name</th>
-            <th>Unique ID</th>
-            <th>Personal ID</th>
-            <th>Organisation</th>
-            <th>Department</th>
-            <th>Status</th>
-            <th>Actions</th>
+            <th>@L["FullName"]</th>
+            <th>@L["UniqueId"]</th>
+            <th>@L["PersonalId"]</th>
+            <th>@L["TelephoneNumber"]</th>
+            <th>@L["Department"]</th>
+            <th>@L["Status"]</th>
+            @if (canManageEmployees)
+            {
+                <th>@L["Actions"]</th>
+            }
         </tr>
     </thead>
     <tbody>
@@ -142,15 +159,19 @@
             </td>
             <td>@emp.UniqueId</td>
             <td>@emp.PersonalId</td>
-            <td>@Model.Organisations.FirstOrDefault(o => o.Id == emp.OrganisationId)?.Name</td>
+            <td>@(emp.TelephoneNumber?.StartsWith("+995 ") == true ? emp.TelephoneNumber[5..] : emp.TelephoneNumber)</td>
             <td>@Model.Departments.FirstOrDefault(d => d.Id == emp.DepartmentId)?.Name</td>
-            <td>@(emp.IsActive ? "Active" : "Inactive")</td>
+            <td>@(emp.IsActive ? L["Active"] : L["Inactive"])</td>
+            @if (canManageEmployees)
+            {
             <td>
-                <span class="inline-actions">
-                    <a class="btn btn-sm btn-warning" href="/Employees/Edit/@emp.Id" title="Edit">✎</a>
-                    <a class="btn btn-sm btn-danger" href="/Employees/Delete/@emp.Id" title="Delete">🗑</a>
+                <span class="ps-action-group">
+                    <a class="btn btn-sm btn-outline-success ps-action-btn" href="/Employees/Edit/@emp.Id?activeTab=notes" title="@L["Notes"]" aria-label="@L["Notes"]"><span class="ps-icon">&#128221;</span></a>
+                    <a class="btn btn-sm btn-outline-primary ps-action-btn" href="/Employees/Edit/@emp.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                    <a class="btn btn-sm btn-outline-danger ps-action-btn" href="/Employees/Delete/@emp.Id" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></a>
                 </span>
             </td>
+            }
         </tr>
     }
     </tbody>

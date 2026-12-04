@@ -10,6 +10,7 @@ namespace PunchServerMVC.Models.ViewModels
         public List<Department> Departments { get; set; } = new();
         public int? SelectedEmployeeId { get; set; }
         public int? SelectedDepartmentId { get; set; }
+        public int? SelectedVacationTypeId { get; set; }
         public System.DateTime FilterFrom { get; set; }
         public System.DateTime FilterTo { get; set; }
         public string ActiveTab { get; set; } = "vacations";

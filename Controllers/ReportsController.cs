@@ -5,22 +5,29 @@ using Microsoft.AspNetCore.Mvc;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
 using PunchServerMVC.Models.ViewModels;
+using PunchServerMVC.Services;
+using System.Threading.Tasks;
 
 namespace PunchServerMVC.Controllers
 {
     public class ReportsController : Controller
     {
         private readonly IRepository _repo;
+        private readonly UserAccessService _userAccessService;
+        private readonly AuditLogService _auditLogService;
 
-        public ReportsController(IRepository repo)
+        public ReportsController(IRepository repo, UserAccessService userAccessService, AuditLogService auditLogService)
         {
             _repo = repo;
+            _userAccessService = userAccessService;
+            _auditLogService = auditLogService;
         }
 
-        public IActionResult MonthlyPunchReport(
+        public async Task<IActionResult> MonthlyPunchReport(
             string? activeTab,
             int? organisationId,
             int? departmentId,
+            int? subDepartmentId,
             int? employeeId,
             int? year,
             int? month,
@@ -33,10 +40,14 @@ namespace PunchServerMVC.Controllers
             int? lateInMinutes,
             int? earlyOutMinutes,
             int? overtimeMinutes,
+            string? payType,
             string? salaryMonthValue)
         {
             // ✅ Sanitize date inputs (prevents ArgumentOutOfRangeException)
             var now = DateTime.Now;
+
+            if (string.Equals(activeTab, "houradjustments", StringComparison.OrdinalIgnoreCase))
+                return RedirectToAction("Index", "HourAdjustments", new { organisationId, departmentId, employeeId, monthValue = salaryMonthValue });
 
             if (!string.IsNullOrWhiteSpace(salaryMonthValue) && salaryMonthValue.Length >= 7)
             {
@@ -64,14 +75,31 @@ namespace PunchServerMVC.Controllers
                 if (safeDay.Value > daysInMonth) safeDay = daysInMonth;
             }
 
+            var canViewPrivilegedReports = User.IsInRole(AuthRoles.Admin) || User.IsInRole(AuthRoles.HR);
+            if ((string.Equals(activeTab, "salary", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(activeTab, "worksheet", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(activeTab, "houradjustments", StringComparison.OrdinalIgnoreCase)) &&
+                !canViewPrivilegedReports)
+            {
+                activeTab = "monthly";
+            }
+
+            var accessibleEmployees = await _userAccessService.GetAccessibleEmployeesAsync(User);
+            var accessibleDepartments = await _userAccessService.GetAccessibleDepartmentsAsync(User);
+
             var vm = new MonthlyPunchReportViewModel
             {
                 ActiveTab = string.IsNullOrWhiteSpace(activeTab) ? "monthly" : activeTab,
                 Organisations = _repo.GetOrganisations(),
-                Departments = _repo.GetDepartments(),
-                Employees = _repo.GetEmployees().ToList(),
+                Departments = accessibleDepartments,
+                SubDepartments = _repo.GetSubDepartments()
+                    .Where(s => !s.DepartmentId.HasValue || accessibleDepartments.Any(d => d.Id == s.DepartmentId.Value))
+                    .OrderBy(s => s.Name)
+                    .ToList(),
+                Employees = accessibleEmployees,
                 OrganisationId = organisationId,
                 DepartmentId = departmentId,
+                SubDepartmentId = subDepartmentId,
                 EmployeeId = employeeId,
                 Year = safeYear,
                 Month = safeMonth,
@@ -83,7 +111,8 @@ namespace PunchServerMVC.Controllers
                 LateTo = (lateTo ?? new DateTime(now.Year, now.Month, DateTime.DaysInMonth(now.Year, now.Month))).Date,
                 LateInMinutes = lateInMinutes,
                 EarlyOutMinutes = earlyOutMinutes,
-                OvertimeMinutes = overtimeMinutes
+                OvertimeMinutes = overtimeMinutes,
+                PayType = NormalizePayTypeFilter(payType)
             };
 
             var employees = vm.Employees.AsEnumerable();
@@ -91,6 +120,8 @@ namespace PunchServerMVC.Controllers
                 employees = employees.Where(e => e.OrganisationId == organisationId);
             if (departmentId.HasValue)
                 employees = employees.Where(e => e.DepartmentId == departmentId);
+            if (subDepartmentId.HasValue)
+                employees = employees.Where(e => e.SubDepartmentId == subDepartmentId);
             if (employeeId.HasValue)
                 employees = employees.Where(e => e.Id == employeeId);
 
@@ -130,8 +161,17 @@ namespace PunchServerMVC.Controllers
                 return View(vm);
             }
 
+            if (vm.ActiveTab == "houradjustments" && canViewPrivilegedReports)
+            {
+                vm.HourAdjustmentRows = BuildHourAdjustmentRows(employeeList, vm);
+                return View(vm);
+            }
+
             if (vm.ActiveTab == "salary")
             {
+                if (!string.IsNullOrWhiteSpace(vm.PayType))
+                    employeeList = employeeList.Where(e => string.Equals(NormalizeEmployeePayType(e), vm.PayType, StringComparison.OrdinalIgnoreCase)).ToList();
+
                 vm.SalaryRows = BuildSalaryRows(employeeList, vm);
                 return View(vm);
             }
@@ -146,10 +186,18 @@ namespace PunchServerMVC.Controllers
                 .Where(p => p.Timestamp >= loadStart && p.Timestamp < loadEndExclusive)
                 .OrderBy(p => p.Timestamp)
                 .ToList();
+            var monthlyEmployeeIds = employeeList.Select(e => e.Id).ToHashSet();
+            var schedules = _repo.GetSchedules()
+                .Where(s => monthlyEmployeeIds.Contains(s.EmployeeId))
+                .Where(s => s.StartDate.Date <= reportEndDate.Date && s.EndDate.Date >= reportStartDate.Date)
+                .ToList();
 
             foreach (var emp in employeeList)
             {
                 var empPunches = punches.Where(p => p.EmployeeId == emp.Id).ToList();
+                var empSchedules = schedules
+                    .Where(s => s.EmployeeId == emp.Id)
+                    .ToList();
 
                 var row = new MonthlyPunchRow
                 {
@@ -159,6 +207,7 @@ namespace PunchServerMVC.Controllers
                     PersonalId = emp.PersonalId
                 };
 
+                var usedInPunches = new HashSet<int>();
                 var usedOutPunches = new HashSet<int>();
 
                 // Seed: consume cross-day OUT that belongs to previous day
@@ -205,38 +254,84 @@ namespace PunchServerMVC.Controllers
 
                     DateTime? punchIn = null;
                     DateTime? punchOut = null;
+                    var schedule = empSchedules
+                        .Where(s => MatchesScheduleDay(s, date))
+                        .OrderBy(s => s.ShiftStart)
+                        .FirstOrDefault();
 
-                    var inPunch = todayPunches
-                        .FirstOrDefault(p => p.PunchType.Equals("In", StringComparison.OrdinalIgnoreCase));
-
-                    if (inPunch != null)
-                        punchIn = inPunch.Timestamp;
-
-                    var outPunchToday = todayPunches
-                        .Where(p =>
-                            p.PunchType.Equals("Out", StringComparison.OrdinalIgnoreCase) &&
-                            !usedOutPunches.Contains(p.Id))
-                        .LastOrDefault();
-
-                    if (outPunchToday != null)
+                    if (schedule != null)
                     {
-                        punchOut = outPunchToday.Timestamp;
-                        usedOutPunches.Add(outPunchToday.Id);
-                    }
-                    else if (punchIn.HasValue)
-                    {
-                        var nextOut = empPunches
+                        var isNightShift = schedule.ShiftEnd <= schedule.ShiftStart;
+                        var shiftStart = date.Date + schedule.ShiftStart;
+                        var shiftEnd = isNightShift ? date.Date.AddDays(1) + schedule.ShiftEnd : date.Date + schedule.ShiftEnd;
+                        var shiftPunches = empPunches
+                            .Where(p => p.Timestamp >= shiftStart.AddHours(-4) && p.Timestamp <= shiftEnd.AddHours(8))
+                            .OrderBy(p => p.Timestamp)
+                            .ToList();
+
+                        var inPunch = shiftPunches
+                            .FirstOrDefault(p =>
+                                p.PunchType.Equals("In", StringComparison.OrdinalIgnoreCase) &&
+                                !usedInPunches.Contains(p.Id));
+
+                        if (inPunch != null)
+                        {
+                            punchIn = inPunch.Timestamp;
+                            usedInPunches.Add(inPunch.Id);
+                        }
+
+                        var outPunch = shiftPunches
                             .Where(p =>
                                 p.PunchType.Equals("Out", StringComparison.OrdinalIgnoreCase) &&
-                                p.Timestamp > punchIn.Value &&
+                                (!punchIn.HasValue || p.Timestamp > punchIn.Value) &&
                                 !usedOutPunches.Contains(p.Id))
-                            .OrderBy(p => p.Timestamp)
-                            .FirstOrDefault();
+                            .LastOrDefault();
 
-                        if (nextOut != null)
+                        if (outPunch != null)
                         {
-                            punchOut = nextOut.Timestamp;
-                            usedOutPunches.Add(nextOut.Id);
+                            punchOut = outPunch.Timestamp;
+                            usedOutPunches.Add(outPunch.Id);
+                        }
+                    }
+                    else
+                    {
+                        var inPunch = todayPunches
+                            .FirstOrDefault(p =>
+                                p.PunchType.Equals("In", StringComparison.OrdinalIgnoreCase) &&
+                                !usedInPunches.Contains(p.Id));
+
+                        if (inPunch != null)
+                        {
+                            punchIn = inPunch.Timestamp;
+                            usedInPunches.Add(inPunch.Id);
+                        }
+
+                        var outPunchToday = todayPunches
+                            .Where(p =>
+                                p.PunchType.Equals("Out", StringComparison.OrdinalIgnoreCase) &&
+                                !usedOutPunches.Contains(p.Id))
+                            .LastOrDefault();
+
+                        if (outPunchToday != null)
+                        {
+                            punchOut = outPunchToday.Timestamp;
+                            usedOutPunches.Add(outPunchToday.Id);
+                        }
+                        else if (punchIn.HasValue)
+                        {
+                            var nextOut = empPunches
+                                .Where(p =>
+                                    p.PunchType.Equals("Out", StringComparison.OrdinalIgnoreCase) &&
+                                    p.Timestamp > punchIn.Value &&
+                                    !usedOutPunches.Contains(p.Id))
+                                .OrderBy(p => p.Timestamp)
+                                .FirstOrDefault();
+
+                            if (nextOut != null)
+                            {
+                                punchOut = nextOut.Timestamp;
+                                usedOutPunches.Add(nextOut.Id);
+                            }
                         }
                     }
 
@@ -246,6 +341,7 @@ namespace PunchServerMVC.Controllers
 
                     row.Days.Add(new DailyPunch
                     {
+                        DayNumber = d,
                         PunchIn = punchIn,
                         PunchOut = punchOut,
                         DifferenceHours = diff
@@ -253,7 +349,11 @@ namespace PunchServerMVC.Controllers
                 }
 
                 bool passesDifferenceFilter = !vm.MinDifferenceHours.HasValue
-                || row.Days.Any(d => d.DifferenceHours.HasValue && d.DifferenceHours.Value > vm.MinDifferenceHours.Value);
+                    || row.Days.Any(d =>
+                        d.DifferenceHours.HasValue &&
+                        (vm.MinDifferenceHours.Value < 0
+                            ? d.DifferenceHours.Value < vm.MinDifferenceHours.Value
+                            : d.DifferenceHours.Value > vm.MinDifferenceHours.Value));
 
                 if (passesDifferenceFilter)
                 {
@@ -270,6 +370,7 @@ namespace PunchServerMVC.Controllers
             var departmentsById = vm.Departments.ToDictionary(d => d.Id);
             var reportYear = vm.VacationFrom.Year;
             var vacationTypesById = _repo.GetVacationTypes().ToDictionary(v => v.Id);
+            var holidays = _repo.GetHolidaysInRange(vm.VacationFrom, vm.VacationTo).ToList();
 
             return employees.Select(employee =>
                 {
@@ -280,7 +381,18 @@ namespace PunchServerMVC.Controllers
                         {
                             var overlapStart = v.StartDate.Date < vm.VacationFrom.Date ? vm.VacationFrom.Date : v.StartDate.Date;
                             var overlapEnd = v.EndDate.Date > vm.VacationTo.Date ? vm.VacationTo.Date : v.EndDate.Date;
-                            return overlapEnd < overlapStart ? 0 : (overlapEnd - overlapStart).Days + 1;
+                            if (overlapEnd < overlapStart)
+                                return 0;
+
+                            if (v.VacationDays.HasValue && overlapStart == v.StartDate.Date && overlapEnd == v.EndDate.Date)
+                                return v.VacationDays.Value;
+
+                            return VacationDayCalculator.CalculateVacationDays(
+                                employee,
+                                vm.Departments,
+                                holidays,
+                                overlapStart,
+                                overlapEnd);
                         })
                         .Sum();
 
@@ -411,6 +523,141 @@ namespace PunchServerMVC.Controllers
                 .ToList();
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveHourAdjustments(
+            DateTime date,
+            string adjustmentType,
+            int hours,
+            List<int> employeeIds,
+            string? note,
+            int? organisationId,
+            int? departmentId,
+            int? employeeId,
+            string? salaryMonthValue)
+        {
+            if (!User.IsInRole(AuthRoles.Admin) && !User.IsInRole(AuthRoles.HR))
+                return Forbid();
+
+            var normalizedType = string.Equals(adjustmentType, "LateComing", StringComparison.OrdinalIgnoreCase)
+                ? "LateComing"
+                : "Overtime";
+            var maxHours = GetMaxAdjustmentHours(normalizedType);
+            if (hours < 1 || hours > maxHours || employeeIds == null || employeeIds.Count == 0)
+                return RedirectToAction(nameof(MonthlyPunchReport), new { activeTab = "houradjustments", organisationId, departmentId, employeeId, salaryMonthValue });
+
+            var accessibleEmployees = await _userAccessService.GetAccessibleEmployeesAsync(User);
+            var accessibleEmployeeIds = accessibleEmployees.Select(e => e.Id).ToHashSet();
+
+            foreach (var selectedEmployeeId in employeeIds.Distinct())
+            {
+                if (!accessibleEmployeeIds.Contains(selectedEmployeeId))
+                    continue;
+
+                var employee = accessibleEmployees.FirstOrDefault(e => e.Id == selectedEmployeeId);
+                if (employee == null)
+                    continue;
+
+                var existing = _repo.GetHourAdjustment(selectedEmployeeId, date);
+                var isNewAdjustment = existing == null;
+                if (existing == null)
+                {
+                    existing = new HourAdjustment
+                    {
+                        EmployeeId = selectedEmployeeId,
+                        Date = date.Date,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                }
+
+                existing.OvertimeHours = normalizedType == "Overtime" ? hours : null;
+                existing.LateComingHours = normalizedType == "LateComing" ? hours : null;
+                existing.Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+                existing.UpdatedAt = isNewAdjustment ? null : DateTime.UtcNow;
+
+                if (isNewAdjustment)
+                    _repo.AddHourAdjustment(existing);
+                else
+                    _repo.UpdateHourAdjustment(existing);
+
+                await _auditLogService.LogAsync(
+                    User,
+                    isNewAdjustment ? "AddHourAdjustment" : "UpdateHourAdjustment",
+                    selectedEmployeeId.ToString(),
+                    employee.FullName,
+                    $"{normalizedType}: {hours} hour(s) on {date:dd.MM.yyyy}. Note: {existing.Note ?? "-"}");
+            }
+
+            return RedirectToAction(nameof(MonthlyPunchReport), new { activeTab = "houradjustments", organisationId, departmentId, employeeId, salaryMonthValue });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteHourAdjustment(
+            int id,
+            int? organisationId,
+            int? departmentId,
+            int? employeeId,
+            string? salaryMonthValue)
+        {
+            if (!User.IsInRole(AuthRoles.Admin) && !User.IsInRole(AuthRoles.HR))
+                return Forbid();
+
+            var adjustment = _repo.GetHourAdjustmentById(id);
+            if (adjustment == null)
+                return RedirectToAction(nameof(MonthlyPunchReport), new { activeTab = "houradjustments", organisationId, departmentId, employeeId, salaryMonthValue });
+
+            if (!await _userAccessService.CanAccessEmployeeAsync(User, adjustment.EmployeeId))
+                return Forbid();
+
+            var employee = _repo.GetEmployees().FirstOrDefault(e => e.Id == adjustment.EmployeeId);
+            _repo.DeleteHourAdjustment(id);
+
+            await _auditLogService.LogAsync(
+                User,
+                "DeleteHourAdjustment",
+                adjustment.EmployeeId.ToString(),
+                employee?.FullName ?? $"Employee #{adjustment.EmployeeId}",
+                $"Deleted hour adjustment on {adjustment.Date:dd.MM.yyyy}.");
+
+            return RedirectToAction(nameof(MonthlyPunchReport), new { activeTab = "houradjustments", organisationId, departmentId, employeeId, salaryMonthValue });
+        }
+
+        private List<HourAdjustmentReportRow> BuildHourAdjustmentRows(List<Employee> employees, MonthlyPunchReportViewModel vm)
+        {
+            var employeeIds = employees.Select(e => e.Id).ToHashSet();
+            var employeesById = employees.ToDictionary(e => e.Id);
+            var departmentsById = vm.Departments.ToDictionary(d => d.Id, d => d.Name);
+            var monthStart = new DateTime(vm.Year, vm.Month, 1);
+            var monthEnd = new DateTime(vm.Year, vm.Month, DateTime.DaysInMonth(vm.Year, vm.Month));
+
+            return _repo.GetHourAdjustmentsInRange(monthStart, monthEnd)
+                .Where(a => employeeIds.Contains(a.EmployeeId))
+                .Select(a =>
+                {
+                    employeesById.TryGetValue(a.EmployeeId, out var employee);
+                    var departmentName = employee?.DepartmentId.HasValue == true &&
+                                         departmentsById.TryGetValue(employee.DepartmentId.Value, out var name)
+                        ? name
+                        : string.Empty;
+
+                    return new HourAdjustmentReportRow
+                    {
+                        Id = a.Id,
+                        Date = a.Date.Date,
+                        EmployeeId = a.EmployeeId,
+                        EmployeeName = employee?.FullName ?? $"Employee #{a.EmployeeId}",
+                        DepartmentName = departmentName,
+                        OvertimeHours = a.OvertimeHours,
+                        LateComingHours = a.LateComingHours,
+                        Note = a.Note ?? string.Empty
+                    };
+                })
+                .OrderBy(r => r.Date)
+                .ThenBy(r => r.EmployeeName)
+                .ToList();
+        }
+
         private List<SalaryExportRow> BuildSalaryRows(List<Employee> employees, MonthlyPunchReportViewModel vm)
         {
             var employeeIds = employees.Select(e => e.Id).ToHashSet();
@@ -425,8 +672,12 @@ namespace PunchServerMVC.Controllers
 
             var templatesById = _repo.GetTemplates().ToDictionary(t => t.Id);
             var vacationTypesById = _repo.GetVacationTypes().ToDictionary(v => v.Id);
+            var holidays = _repo.GetHolidays().ToList();
             var vacations = _repo.GetVacationsInRange(monthStart, reportEnd)
                 .Where(v => v.IsActive && employeeIds.Contains(v.EmployeeId))
+                .ToList();
+            var hourAdjustments = _repo.GetHourAdjustmentsInRange(monthStart, reportEnd)
+                .Where(a => employeeIds.Contains(a.EmployeeId))
                 .ToList();
 
             var punches = _repo.GetPunches()
@@ -441,8 +692,13 @@ namespace PunchServerMVC.Controllers
             {
                 var employeeSchedules = schedules.Where(s => s.EmployeeId == employee.Id).ToList();
                 var employeeVacations = vacations.Where(v => v.EmployeeId == employee.Id).ToList();
+                var employeeVacationDates = BuildSalaryVacationDateMap(employee, employeeVacations, vm.Departments, holidays);
+                var employeeHourAdjustments = hourAdjustments
+                    .Where(a => a.EmployeeId == employee.Id)
+                    .ToDictionary(a => a.Date.Date);
                 var employeePunches = punches.Where(p => p.EmployeeId == employee.Id).ToList();
                 var employeeRows = new List<SalaryExportRow>();
+                var consumedNightShiftAdjustmentDates = new HashSet<DateTime>();
 
                 for (var date = monthStart.Date; date <= monthEnd.Date; date = date.AddDays(1))
                 {
@@ -451,10 +707,14 @@ namespace PunchServerMVC.Controllers
                         .OrderBy(s => s.ShiftStart)
                         .ToList();
 
-                    var vacation = employeeVacations
-                        .FirstOrDefault(v => v.StartDate.Date <= date.Date && v.EndDate.Date >= date.Date);
+                    employeeVacationDates.TryGetValue(date.Date, out var vacation);
+                    employeeHourAdjustments.TryGetValue(date.Date, out var hourAdjustment);
+                    if (consumedNightShiftAdjustmentDates.Contains(date.Date))
+                        hourAdjustment = null;
+                    var appliedHourAdjustment = false;
 
                     var hasScheduleRow = false;
+                    var hasOutputRowForDay = false;
                     foreach (var schedule in daySchedules)
                     {
                         hasScheduleRow = true;
@@ -465,11 +725,48 @@ namespace PunchServerMVC.Controllers
                         var breakHours = RoundSalaryHours(schedule.BreakMinutes / 60.0);
                         var workHours = RoundSalaryHours(Math.Max(totalHours - breakHours, 0));
                         var scheduleName = GetSalaryScheduleName(schedule, templatesById);
-                        var lateHours = GetSalaryLateHours(employeePunches, shiftStart, shiftEnd);
+                        var hasPunchForShift = employeePunches.Any(p =>
+                            p.Timestamp >= shiftStart.AddHours(-2) &&
+                            p.Timestamp <= shiftEnd.AddHours(2));
+                        var hasPunchOnShiftEndDate = employeePunches.Any(p =>
+                            p.Timestamp.Date == shiftEnd.Date &&
+                            p.Timestamp >= shiftStart.AddHours(-2) &&
+                            p.Timestamp <= shiftEnd.AddHours(2));
+                        var actualPunches = SalaryExportCalculator.FindActualPunchesForShift(employeePunches, shiftStart, shiftEnd);
+
+                        if (!hasPunchForShift && vacation == null)
+                            continue;
+
+                        var adjustmentForRow = hourAdjustment;
+                        DateTime? consumedAdjustmentDate = null;
+                        if (isNightShift &&
+                            adjustmentForRow == null &&
+                            shiftEnd.Date != date.Date &&
+                            employeeHourAdjustments.TryGetValue(shiftEnd.Date, out var shiftEndHourAdjustment) &&
+                            HasOnlyNightShiftPunchOutOnDate(employeePunches, shiftEnd.Date, shiftStart, shiftEnd))
+                        {
+                            adjustmentForRow = shiftEndHourAdjustment;
+                            consumedAdjustmentDate = shiftEnd.Date;
+                        }
 
                         var row = CreateSalaryBaseRow(employee, date, vacation, vacationTypesById);
+                        row.ActualPunchIn = actualPunches.In;
+                        row.ActualPunchOut = actualPunches.Out;
+                        if (!appliedHourAdjustment)
+                        {
+                            ApplyHourAdjustment(row, adjustmentForRow);
+                            appliedHourAdjustment = adjustmentForRow != null;
+                            if (consumedAdjustmentDate.HasValue)
+                                consumedNightShiftAdjustmentDates.Add(consumedAdjustmentDate.Value);
+                        }
+                        double? nightShiftLateRemainder = null;
                         row.CalendarStart = shiftStart;
                         row.CalendarEnd = shiftEnd;
+                        if (HasSalaryAbsenceValue(row))
+                        {
+                            row.CalendarStart = row.PeriodDate.Date;
+                            row.CalendarEnd = row.PeriodDate.Date;
+                        }
 
                         if (!HasSalaryAbsenceValue(row))
                         {
@@ -478,7 +775,9 @@ namespace PunchServerMVC.Controllers
                             row.WorkHours = workHours;
                             row.BreakHours = breakHours;
                             row.CalendarHours = totalHours;
-                            row.LateHours = lateHours;
+                            ApplySalaryLateHoursRule(row);
+                            if (isNightShift)
+                                nightShiftLateRemainder = SplitNightShiftLateHours(row);
 
                             if (isNightShift)
                                 row.Part3 = scheduleName;
@@ -487,21 +786,23 @@ namespace PunchServerMVC.Controllers
                         }
 
                         employeeRows.Add(row);
+                        hasOutputRowForDay = true;
 
-                        if (isNightShift && shiftEnd.Date >= monthStart.Date && shiftEnd.Date <= reportEnd.Date)
+                        var shouldCreateNightShiftEndRow = hasPunchOnShiftEndDate || nightShiftLateRemainder.HasValue;
+                        if (isNightShift &&
+                            shouldCreateNightShiftEndRow &&
+                            shiftEnd.Date >= monthStart.Date &&
+                            shiftEnd.Date <= reportEnd.Date)
                         {
-                            var endVacation = employeeVacations
-                                .FirstOrDefault(v => v.StartDate.Date <= shiftEnd.Date && v.EndDate.Date >= shiftEnd.Date);
-                            var endRow = CreateSalaryBaseRow(employee, shiftEnd.Date, endVacation, vacationTypesById);
+                            var endRow = CreateSalaryBaseRow(employee, shiftEnd.Date, null, vacationTypesById);
                             endRow.CalendarStart = shiftStart;
                             endRow.CalendarEnd = shiftEnd;
 
-                            if (!HasSalaryAbsenceValue(endRow))
-                            {
-                                endRow.ScheduleName = scheduleName;
-                                endRow.CalendarHours = totalHours;
-                                endRow.Part1 = scheduleName;
-                            }
+                            endRow.ScheduleName = scheduleName;
+                            endRow.CalendarHours = totalHours;
+                            endRow.Part1 = scheduleName;
+                            if (nightShiftLateRemainder.HasValue)
+                                endRow.LateHours = nightShiftLateRemainder.Value;
 
                             employeeRows.Add(endRow);
                         }
@@ -509,11 +810,20 @@ namespace PunchServerMVC.Controllers
 
                     if (!hasScheduleRow && vacation != null)
                     {
-                        employeeRows.Add(CreateSalaryBaseRow(employee, date, vacation, vacationTypesById));
+                        var row = CreateSalaryBaseRow(employee, date, vacation, vacationTypesById);
+                        ApplyHourAdjustment(row, hourAdjustment);
+                        employeeRows.Add(row);
+                        hasOutputRowForDay = true;
+                    }
+
+                    if (!hasOutputRowForDay && hourAdjustment != null)
+                    {
+                        var row = CreateSalaryBaseRow(employee, date, null, vacationTypesById);
+                        ApplyHourAdjustment(row, hourAdjustment);
+                        employeeRows.Add(row);
                     }
                 }
 
-                ApplyWeeklySalaryOvertime(employeeRows);
                 rows.AddRange(employeeRows);
             }
 
@@ -522,6 +832,76 @@ namespace PunchServerMVC.Controllers
                 .ThenBy(r => r.EmployeeName)
                 .ThenBy(r => r.CalendarStart ?? r.PeriodDate)
                 .ToList();
+        }
+
+        private static void ApplyHourAdjustment(SalaryExportRow row, HourAdjustment? adjustment)
+        {
+            if (adjustment == null)
+                return;
+
+            row.OvertimeHours = adjustment.OvertimeHours;
+            row.LateHours = adjustment.LateComingHours;
+        }
+
+        private static double? SplitNightShiftLateHours(SalaryExportRow row)
+        {
+            return SalaryExportCalculator.SplitNightShiftLateHours(row);
+        }
+
+        private static bool HasOnlyNightShiftPunchOutOnDate(List<Punch> punches, DateTime date, DateTime shiftStart, DateTime shiftEnd)
+        {
+            var dayPunches = punches
+                .Where(p => p.Timestamp.Date == date.Date)
+                .ToList();
+
+            if (dayPunches.Count != 1)
+                return false;
+
+            var shiftWindowStart = shiftStart.AddHours(-2);
+            var shiftWindowEnd = shiftEnd.AddHours(2);
+
+            return dayPunches[0].Timestamp >= shiftWindowStart &&
+                   dayPunches[0].Timestamp <= shiftWindowEnd;
+        }
+
+        private static void ApplySalaryLateHoursRule(SalaryExportRow row)
+        {
+            SalaryExportCalculator.ApplyLateHoursRule(row);
+        }
+
+        private static Dictionary<DateTime, Vacation> BuildSalaryVacationDateMap(
+            Employee employee,
+            List<Vacation> vacations,
+            IEnumerable<Department> departments,
+            IEnumerable<Holiday> holidays)
+        {
+            var map = new Dictionary<DateTime, Vacation>();
+
+            foreach (var vacation in vacations.OrderBy(v => v.StartDate).ThenBy(v => v.Id))
+            {
+                var vacationDays = vacation.VacationDays ??
+                    VacationDayCalculator.CalculateVacationDays(
+                        employee,
+                        departments,
+                        holidays,
+                        vacation.StartDate,
+                        vacation.EndDate);
+
+                var dates = VacationDayCalculator.GetVacationExportDates(
+                    employee,
+                    departments,
+                    holidays,
+                    vacation.StartDate,
+                    vacation.EndDate,
+                    vacationDays);
+
+                foreach (var date in dates)
+                {
+                    map[date.Date] = vacation;
+                }
+            }
+
+            return map;
         }
 
         private static SalaryExportRow CreateSalaryBaseRow(
@@ -534,6 +914,7 @@ namespace PunchServerMVC.Controllers
             {
                 PeriodDate = date.Date,
                 EmployeeName = employee.FullName,
+                TimesheetNumber = employee.TimesheetNumber ?? string.Empty,
                 Active = 1
             };
 
@@ -544,7 +925,8 @@ namespace PunchServerMVC.Controllers
             var typeName = vacationType.Name ?? string.Empty;
 
             if (typeName.Contains("ანაზღაურებადი შვებულება", StringComparison.OrdinalIgnoreCase) ||
-                typeName.Contains("ანაზღაურების გარეშე შვებულება", StringComparison.OrdinalIgnoreCase))
+                typeName.Contains("ანაზღაურების გარეშე შვებულება", StringComparison.OrdinalIgnoreCase) ||
+                typeName.Contains("დეკრეტული შვებულება", StringComparison.OrdinalIgnoreCase))
             {
                 row.VacationValue = integrationValue;
             }
@@ -557,6 +939,12 @@ namespace PunchServerMVC.Controllers
                 row.SickLeaveValue = integrationValue;
             }
 
+            if (HasSalaryAbsenceValue(row))
+            {
+                row.CalendarStart = row.PeriodDate.Date;
+                row.CalendarEnd = row.PeriodDate.Date;
+            }
+
             return row;
         }
 
@@ -565,6 +953,29 @@ namespace PunchServerMVC.Controllers
             return !string.IsNullOrWhiteSpace(row.VacationValue) ||
                    !string.IsNullOrWhiteSpace(row.AbsenceValue) ||
                    !string.IsNullOrWhiteSpace(row.SickLeaveValue);
+        }
+
+        private static string NormalizeEmployeePayType(Employee employee)
+        {
+            if (string.Equals(employee.PayType, "HourlyPay", StringComparison.OrdinalIgnoreCase))
+                return "HourlyPay";
+
+            return string.Equals(employee.PayType, "FixedWithOvertime", StringComparison.OrdinalIgnoreCase)
+                ? "FixedWithOvertime"
+                : "FixedSalary";
+        }
+
+        private static string? NormalizePayTypeFilter(string? payType)
+        {
+            if (string.IsNullOrWhiteSpace(payType))
+                return null;
+
+            if (string.Equals(payType, "HourlyPay", StringComparison.OrdinalIgnoreCase))
+                return "HourlyPay";
+
+            return string.Equals(payType, "FixedWithOvertime", StringComparison.OrdinalIgnoreCase)
+                ? "FixedWithOvertime"
+                : "FixedSalary";
         }
 
         private static string GetSalaryScheduleName(Schedule schedule, Dictionary<int, ScheduleTemplate> templatesById)
@@ -624,6 +1035,11 @@ namespace PunchServerMVC.Controllers
         private static double RoundSalaryHours(double value)
         {
             return Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        }
+
+        private static int GetMaxAdjustmentHours(string adjustmentType)
+        {
+            return string.Equals(adjustmentType, "LateComing", StringComparison.OrdinalIgnoreCase) ? 15 : 9;
         }
     }
 }

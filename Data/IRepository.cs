@@ -42,6 +42,13 @@ namespace PunchServerMVC.Data
         void UpdateDepartment(Department department);
         void DeleteDepartment(int id);
 
+        // Sub-department methods
+        List<SubDepartment> GetSubDepartments();
+        SubDepartment? GetSubDepartmentById(int id);
+        void AddSubDepartment(SubDepartment subDepartment);
+        void UpdateSubDepartment(SubDepartment subDepartment);
+        void DeleteSubDepartment(int id);
+
         // Organisation methods
         List<Organisation> GetOrganisations();
         Organisation? GetOrganisationById(int id);
@@ -72,6 +79,38 @@ namespace PunchServerMVC.Data
         void UpdateVacation(Vacation vacation);
         void DeleteVacation(int id);
 
+        // Vacation request methods
+        IEnumerable<VacationRequest> GetVacationRequests();
+        IEnumerable<VacationRequest> GetVacationRequestsInRange(DateTime from, DateTime to);
+        VacationRequest? GetVacationRequestById(int id);
+        void AddVacationRequest(VacationRequest request);
+        void UpdateVacationRequest(VacationRequest request);
+        void DeleteVacationRequest(int id);
+
+        // Missing punch request methods
+        IEnumerable<MissingPunchRequest> GetMissingPunchRequests();
+        IEnumerable<MissingPunchRequest> GetMissingPunchRequestsInRange(DateTime from, DateTime to);
+        MissingPunchRequest? GetMissingPunchRequestById(int id);
+        void AddMissingPunchRequest(MissingPunchRequest request);
+        void UpdateMissingPunchRequest(MissingPunchRequest request);
+        void DeleteMissingPunchRequest(int id);
+
+        // Hour adjustment methods
+        IEnumerable<HourAdjustment> GetHourAdjustments();
+        IEnumerable<HourAdjustment> GetHourAdjustmentsInRange(DateTime from, DateTime to);
+        HourAdjustment? GetHourAdjustmentById(int id);
+        HourAdjustment? GetHourAdjustment(int employeeId, DateTime date);
+        void AddHourAdjustment(HourAdjustment adjustment);
+        void UpdateHourAdjustment(HourAdjustment adjustment);
+        void DeleteHourAdjustment(int id);
+
+        // Variance resolution methods
+        IEnumerable<VarianceResolution> GetVarianceResolutionsInRange(DateTime from, DateTime to);
+        VarianceResolution? GetVarianceResolution(int employeeId, DateTime date, string punchType);
+        void AddVarianceResolution(VarianceResolution resolution);
+        void UpdateVarianceResolution(VarianceResolution resolution);
+        void DeleteVarianceResolution(int id);
+
         // Administration settings / worker logs
         AdministrationSettings GetAdministrationSettings();
         void SaveAdministrationSettings(AdministrationSettings settings);
@@ -79,6 +118,21 @@ namespace PunchServerMVC.Data
         IEnumerable<AutoPunchOutRunLog> GetAutoPunchOutRunLogs(int take = 50);
         AutoPunchOutRunLog? GetAutoPunchOutRunLogById(int id);
         void AddAutoPunchOutRunLog(AutoPunchOutRunLog runLog);
+        IEnumerable<KioskNotificationLog> GetKioskNotificationLogs(int take = 50);
+        void AddKioskNotificationLog(KioskNotificationLog log);
+        IEnumerable<AppStartupLog> GetAppStartupLogs(int take = 20);
+        int GetAppStartupLogCount();
+        void AddAppStartupLog(AppStartupLog log);
+
+        // Kiosk device methods
+        IEnumerable<KioskDevice> GetKioskDevices();
+        KioskDevice? GetKioskDeviceByDeviceId(string deviceId);
+        void UpsertKioskDevice(KioskDevice kioskDevice);
+
+        // Telegram chat request methods
+        IEnumerable<TelegramChatRequest> GetTelegramChatRequests();
+        TelegramChatRequest? GetTelegramChatRequestByChatId(string chatId);
+        void UpsertTelegramChatRequest(TelegramChatRequest request);
 
         // Calendar methods
         Dictionary<DateTime, List<CalendarEntry>> GetCalendarEntriesForMonth(

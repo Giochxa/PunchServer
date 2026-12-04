@@ -16,6 +16,7 @@ namespace PunchServerMVC.Models
         public bool IsManualCreated { get; set; } = false;
         public bool IsManualEdited { get; set; } = false;
         public bool IsAutoPunchOut { get; set; } = false;
+        public bool IsWebPunch { get; set; } = false;
         public DateTime? UpdatedAt { get; set; }
         public string? Note { get; set; }
 

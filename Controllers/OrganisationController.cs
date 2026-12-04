@@ -1,17 +1,22 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
+using PunchServer;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PunchServerMVC.Controllers
 {
     public class OrganisationController : Controller
     {
         private readonly IRepository _repo;
+        private readonly IStringLocalizer<SharedResource> _localizer;
 
-        public OrganisationController(IRepository repo)
+        public OrganisationController(IRepository repo, IStringLocalizer<SharedResource> localizer)
         {
             _repo = repo;
+            _localizer = localizer;
         }
 
         public IActionResult Index()
@@ -54,8 +59,15 @@ namespace PunchServerMVC.Controllers
 [ValidateAntiForgeryToken]
 public IActionResult Delete(int id)
 {
+    if (_repo.GetEmployees().Any(e => e.OrganisationId == id) ||
+        _repo.GetDepartments().Any(d => d.OrganisationId == id))
+    {
+        TempData["Error"] = _localizer["CannotDeleteOrganisationInUse"].Value;
+        return RedirectToAction("Index", "Settings", new { activeTab = "organisations" });
+    }
+
     _repo.DeleteOrganisation(id);
-    TempData["Success"] = "Organisation deleted successfully.";
+    TempData["Success"] = _localizer["OrganisationDeletedSuccessfully"].Value;
     return RedirectToAction("Index", "Settings", new { activeTab = "organisations" });
 }
 

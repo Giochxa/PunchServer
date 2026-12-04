@@ -1,37 +1,107 @@
 @model PunchServerMVC.Models.ViewModels.DashboardDetailViewModel
+@using System.Globalization
+@using PunchServerMVC.Models
+@using PunchServerMVC.Models.ViewModels
 
 @{
-    ViewData["Title"] = Model.Title;
-    var hasActions = Model.Rows.Any(r => !string.IsNullOrWhiteSpace(r.ActionUrl));
+    string T(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return string.Empty;
+
+        if (text.Contains("->", StringComparison.Ordinal))
+        {
+            return string.Join(" -> ", text.Split("->").Select(part => T(part.Trim())));
+        }
+
+        const string finishedPrefix = "Finished ";
+        if (text.StartsWith(finishedPrefix, StringComparison.OrdinalIgnoreCase))
+            return $"{L["Finished"].Value} {text.Substring(finishedPrefix.Length).Trim()}";
+
+        var localized = L[text];
+        return localized.ResourceNotFound ? text : localized.Value;
+    }
+
+    string LocalizeSubtitle(string? subtitle)
+    {
+        if (string.IsNullOrWhiteSpace(subtitle))
+            return string.Empty;
+
+        if (Model.Month >= 1 && Model.Month <= 12 && Model.Year >= 1 &&
+            DateTime.TryParseExact(subtitle, "MMMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var subtitleMonth))
+        {
+            return $"{T(subtitleMonth.ToString("MMMM", CultureInfo.InvariantCulture))} {subtitleMonth.Year}";
+        }
+
+        return string.Join(" | ", subtitle.Split('|').Select(part => T(part.Trim())));
+    }
+
+    var localizedTitle = T(Model.Title);
+    var localizedSubtitle = LocalizeSubtitle(Model.Subtitle);
+    ViewData["Title"] = localizedTitle;
+    var hasActions = Model.Rows.Any(r => !string.IsNullOrWhiteSpace(r.ActionUrl) || !string.IsNullOrWhiteSpace(r.RequestKey));
     var selectedMonthStart = Model.Month >= 1 && Model.Month <= 12 && Model.Year >= 1
         ? new DateTime(Model.Year, Model.Month, 1)
         : DateTime.Today;
     var selectedMonthEnd = new DateTime(selectedMonthStart.Year, selectedMonthStart.Month, DateTime.DaysInMonth(selectedMonthStart.Year, selectedMonthStart.Month));
+    var vacationTypes = ViewBag.VacationTypes as List<VacationType> ?? new List<VacationType>();
+    var myVacationRequests = ViewBag.MyVacationRequests as List<DashboardVacationRequestRowViewModel> ?? new List<DashboardVacationRequestRowViewModel>();
+    var pendingVacationRequests = ViewBag.PendingVacationRequests as List<DashboardVacationRequestRowViewModel> ?? new List<DashboardVacationRequestRowViewModel>();
+    var canApproveVacationRequests = (bool?)ViewBag.CanApproveVacationRequests ?? false;
+    var pendingMissingPunchRequests = ViewBag.PendingMissingPunchRequests as List<DashboardMissingPunchRequestRowViewModel> ?? new List<DashboardMissingPunchRequestRowViewModel>();
+    var canApproveMissingPunchRequests = (bool?)ViewBag.CanApproveMissingPunchRequests ?? false;
+    var currentEmployeeId = ViewBag.CurrentEmployeeId as int?;
+    var myVacationEmployeeData = ViewBag.MyVacationEmployeeData;
+    var vacationHolidayDates = ViewBag.VacationHolidayDates ?? new List<string>();
+    var isMissingPunchWidget = string.Equals(Model.WidgetKey, "missing-in", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Model.WidgetKey, "missing-out", StringComparison.OrdinalIgnoreCase);
+    var successMessage = TempData["Success"] as string;
+    var pageErrorMessage = TempData["Error"] as string;
+    var vacationModalError = TempData["VacationRequestModalError"] as string;
+    var vacationRequestTypeIdValue = TempData["VacationRequestTypeId"]?.ToString();
+    var vacationRequestStartValue = TempData["VacationRequestStartDate"]?.ToString() ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var vacationRequestEndValue = TempData["VacationRequestEndDate"]?.ToString() ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var vacationRequestDaysValue = TempData["VacationRequestDays"]?.ToString();
+    var vacationRequestNotesValue = TempData["VacationRequestNotes"]?.ToString() ?? string.Empty;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h2 class="mb-1">@Model.Title</h2>
-        <div class="text-muted">@Model.Subtitle</div>
+        <h2 class="mb-1">@localizedTitle</h2>
+        <div class="text-muted">@localizedSubtitle</div>
     </div>
     <div class="text-end">
-        <div class="small text-muted">Count</div>
-        <div class="fs-3 fw-bold @(Model.IsError && Model.Count > 0 ? "text-danger" : "text-dark")">@Model.Count</div>
+        <div class="small text-muted">@L["Count"]</div>
+        <div class="fs-3 fw-bold dashboard-detail-count @(Model.IsError && Model.Count > 0 ? "text-danger" : string.Empty)">@Model.Count</div>
     </div>
 </div>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success">@T(successMessage)</div>
+}
+@if (!string.IsNullOrWhiteSpace(pageErrorMessage))
+{
+    <div class="alert alert-danger">@T(pageErrorMessage)</div>
+}
 
 <div class="mb-3 d-flex justify-content-between align-items-center">
     <a asp-action="Dashboard"
        asp-route-month="@Model.Month"
        asp-route-year="@Model.Year"
-       class="btn btn-outline-secondary">Back to Dashboard</a>
-    @if (string.Equals(Model.WidgetKey, "extra-punches", StringComparison.OrdinalIgnoreCase))
+       class="btn btn-outline-secondary">@L["BackToDashboard"]</a>
+    @if (!string.IsNullOrWhiteSpace(Model.HeaderActionUrl))
+    {
+        <a href="@Model.HeaderActionUrl"
+           class="btn btn-outline-primary">@T(Model.HeaderActionText)</a>
+    }
+    else if (string.Equals(Model.WidgetKey, "extra-punches", StringComparison.OrdinalIgnoreCase))
     {
         <a asp-action="Calendar"
            asp-route-month="@Model.Month"
            asp-route-year="@Model.Year"
            asp-route-showExtraPunchesOnly="true"
-           class="btn btn-outline-primary">Calendar</a>
+           class="btn btn-outline-primary">@L["Calendar"]</a>
     }
     else if (string.Equals(Model.WidgetKey, "missing-in", StringComparison.OrdinalIgnoreCase))
     {
@@ -43,7 +113,7 @@
            asp-route-missingTo="@selectedMonthEnd.ToString("yyyy-MM-dd")"
            asp-route-includeMissingIn="true"
            asp-route-includeMissingOut="false"
-           class="btn btn-outline-primary">Calendar</a>
+           class="btn btn-outline-primary">@L["Calendar"]</a>
     }
     else if (string.Equals(Model.WidgetKey, "missing-out", StringComparison.OrdinalIgnoreCase))
     {
@@ -55,7 +125,7 @@
            asp-route-missingTo="@selectedMonthEnd.ToString("yyyy-MM-dd")"
            asp-route-includeMissingIn="false"
            asp-route-includeMissingOut="true"
-           class="btn btn-outline-primary">Calendar</a>
+           class="btn btn-outline-primary">@L["Calendar"]</a>
     }
     else if (string.Equals(Model.WidgetKey, "wrong-types", StringComparison.OrdinalIgnoreCase))
     {
@@ -65,7 +135,7 @@
            asp-route-showPunchTypeSuggestions="true"
            asp-route-missingFrom="@selectedMonthStart.ToString("yyyy-MM-dd")"
            asp-route-missingTo="@selectedMonthEnd.ToString("yyyy-MM-dd")"
-           class="btn btn-outline-primary">Calendar</a>
+           class="btn btn-outline-primary">@L["Calendar"]</a>
     }
     else if (string.Equals(Model.WidgetKey, "auto-punch-out", StringComparison.OrdinalIgnoreCase))
     {
@@ -73,13 +143,13 @@
            asp-route-from="@(Model.FilterFrom?.ToString("yyyy-MM-dd"))"
            asp-route-to="@(Model.FilterTo?.ToString("yyyy-MM-dd"))"
            asp-route-punchCondition="autoB"
-           class="btn btn-outline-primary">Punch Log</a>
+           class="btn btn-outline-primary">@L["PunchLog"]</a>
     }
     else if (string.Equals(Model.WidgetKey, "active-employees", StringComparison.OrdinalIgnoreCase))
     {
-        <a asp-controller="Employees"
+           <a asp-controller="Employees"
            asp-action="Index"
-           class="btn btn-outline-primary">Employees</a>
+           class="btn btn-outline-primary">@L["Employees"]</a>
     }
     else if (string.Equals(Model.WidgetKey, "in-vacation", StringComparison.OrdinalIgnoreCase))
     {
@@ -87,13 +157,292 @@
            asp-action="Index"
            asp-route-fromDate="@(Model.FilterFrom?.ToString("yyyy-MM-dd"))"
            asp-route-toDate="@(Model.FilterTo?.ToString("yyyy-MM-dd"))"
-           class="btn btn-outline-primary">Vacations</a>
+           class="btn btn-outline-primary">@L["Vacations"]</a>
     }
 </div>
 
+@if (string.Equals(Model.WidgetKey, "my-vacations", StringComparison.OrdinalIgnoreCase))
+{
+    <div class="mb-3 text-end">
+        <button type="button"
+                class="btn btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#vacationRequestModal"
+                id="newVacationRequestButton">
+            @L["RequestVacation"]
+        </button>
+    </div>
+
+    <div class="modal fade" id="vacationRequestModal" tabindex="-1" aria-labelledby="vacationRequestModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="RequestVacation" method="post" id="vacationRequestForm">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="vacationRequestModalLabel">@L["RequestVacation"]</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Cancel"]"></button>
+                    </div>
+                    <div class="modal-body">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="vacationRequestId" value="" />
+                <input type="hidden" name="month" value="@Model.Month" />
+                <input type="hidden" name="year" value="@Model.Year" />
+                @if (!string.IsNullOrWhiteSpace(vacationModalError))
+                {
+                    <div class="alert alert-danger" id="vacationRequestModalError">@T(vacationModalError)</div>
+                }
+                else
+                {
+                    <div class="alert alert-danger d-none" id="vacationRequestModalError"></div>
+                }
+                <div class="mb-3">
+                    <label class="form-label">@L["Vacation"]</label>
+                    <select name="vacationTypeId" id="vacationRequestTypeId" class="form-select" required>
+                        @foreach (var type in vacationTypes)
+                        {
+                            <option value="@type.Id" selected="@(vacationRequestTypeIdValue == type.Id.ToString() ? "selected" : null)">@type.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">@L["From"]</label>
+                    <input type="date" name="startDate" id="vacationRequestStartDate" class="form-control vacation-request-date" value="@vacationRequestStartValue" required />
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">@L["To"]</label>
+                    <input type="date" name="endDate" id="vacationRequestEndDate" class="form-control vacation-request-date" value="@vacationRequestEndValue" required />
+                </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L["VacationDays"]</label>
+                    <input type="number" name="vacationDays" id="vacationRequestDays" class="form-control" min="1" step="1" value="@vacationRequestDaysValue" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">@L["Notes"]</label>
+                    <input type="text" name="notes" id="vacationRequestNotes" class="form-control" maxlength="300" value="@vacationRequestNotesValue" />
+                </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                        <button type="submit" class="btn btn-primary" id="vacationRequestSubmitButton">@L["Request"]</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @if (myVacationRequests.Any())
+    {
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">@L["VacationRequests"]</div>
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["Vacation"]</th>
+                            <th>@L["Range"]</th>
+                            <th>@L["Days"]</th>
+                            <th>@L["Status"]</th>
+                            <th>@L["Notes"]</th>
+                            <th class="text-center">@L["Actions"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in myVacationRequests)
+                        {
+                            <tr>
+                                <td>@request.VacationTypeName</td>
+                                <td>@request.StartDate.ToString("dd.MM.yyyy") - @request.EndDate.ToString("dd.MM.yyyy")</td>
+                                <td>@request.VacationDays</td>
+                                <td>@T(request.Status)</td>
+                                <td>@request.Notes @T(request.DecisionNotes)</td>
+                                <td class="text-nowrap text-center">
+                                    @if (string.Equals(request.Status, VacationRequestStatuses.Pending, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary edit-vacation-request dashboard-icon-action"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#vacationRequestModal"
+                                                data-id="@request.Id"
+                                                data-vacation-type-id="@request.VacationTypeId"
+                                                data-start-date="@request.StartDate.ToString("yyyy-MM-dd")"
+                                                data-end-date="@request.EndDate.ToString("yyyy-MM-dd")"
+                                                data-vacation-days="@request.VacationDays"
+                                                data-notes="@request.Notes"
+                                                title="@L["Edit"]"
+                                                aria-label="@L["Edit"]">
+                                            &#9998;
+                                        </button>
+                                        <form asp-action="DeleteVacationRequest" method="post" class="d-inline" onsubmit="return confirm('@L["DeleteThisVacationConfirm"]');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@request.Id" />
+                                            <input type="hidden" name="month" value="@Model.Month" />
+                                            <input type="hidden" name="year" value="@Model.Year" />
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger dashboard-icon-action"
+                                                    title="@L["Delete"]"
+                                                    aria-label="@L["Delete"]">
+                                                &#128465;
+                                            </button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@if (string.Equals(Model.WidgetKey, "in-vacation", StringComparison.OrdinalIgnoreCase) && canApproveVacationRequests)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold text-danger">@L["Requested Vacations"]: @pendingVacationRequests.Count</div>
+        @if (!pendingVacationRequests.Any())
+        {
+            <div class="card-body text-muted">@L["NoWidgetRecords"]</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["Employee"]</th>
+                            <th>@L["Vacation"]</th>
+                            <th>@L["From"]</th>
+                            <th>@L["To"]</th>
+                            <th>@L["Days"]</th>
+                            <th>@L["Notes"]</th>
+                            <th class="text-center">@L["Actions"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in pendingVacationRequests)
+                        {
+                            <tr>
+                                <td>@request.EmployeeName</td>
+                                <td>
+                                    <select form="vacation-request-form-@request.Id" name="vacationTypeId" class="form-select form-select-sm" required>
+                                        @foreach (var type in vacationTypes)
+                                        {
+                                            <option value="@type.Id" selected="@(type.Id == request.VacationTypeId)">@type.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><input form="vacation-request-form-@request.Id" type="date" name="startDate" class="form-control form-control-sm" value="@request.StartDate.ToString("yyyy-MM-dd")" required /></td>
+                                <td><input form="vacation-request-form-@request.Id" type="date" name="endDate" class="form-control form-control-sm" value="@request.EndDate.ToString("yyyy-MM-dd")" required /></td>
+                                <td><input form="vacation-request-form-@request.Id" type="number" name="vacationDays" class="form-control form-control-sm" min="1" step="1" value="@request.VacationDays" required /></td>
+                                <td>
+                                    <div class="small">@request.Notes</div>
+                                    <input form="vacation-request-form-@request.Id" type="text" name="decisionNotes" class="form-control form-control-sm mt-1" placeholder="@L["DecisionNotes"]" />
+                                </td>
+                                <td class="text-nowrap">
+                                    @if (User.IsInRole(AuthRoles.Manager) && currentEmployeeId.HasValue && request.EmployeeId == currentEmployeeId.Value)
+                                    {
+                                        <span class="text-muted small">@L["CannotApproveOwnRequest"]</span>
+                                    }
+                                    else
+                                    {
+                                        <form id="vacation-request-form-@request.Id" asp-action="ApproveVacationRequest" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@request.Id" />
+                                            <input type="hidden" name="month" value="@Model.Month" />
+                                            <input type="hidden" name="year" value="@Model.Year" />
+                                            <button type="submit" class="btn btn-sm btn-success">@L["Approve"]</button>
+                                            <button type="submit" formaction="@Url.Action("RejectVacationRequest", "Home")" class="btn btn-sm btn-outline-danger">@L["Reject"]</button>
+                                        </form>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@if (isMissingPunchWidget && canApproveMissingPunchRequests)
+{
+    <div class="card mb-3">
+        <div class="card-header fw-semibold text-danger">@L["MissingPunchRequests"]: @pendingMissingPunchRequests.Count</div>
+        @if (!pendingMissingPunchRequests.Any())
+        {
+            <div class="card-body text-muted">@L["NoWidgetRecords"]</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["Employee"]</th>
+                            <th>@L["Type"]</th>
+                            <th>@L["SuggestedTime"]</th>
+                            <th>@L["Notes"]</th>
+                            <th class="text-center">@L["Actions"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var request in pendingMissingPunchRequests)
+                        {
+                            <tr>
+                                <td>@request.EmployeeName</td>
+                                <td>@T(request.PunchType)</td>
+                                <td>@request.RequestedTimestamp.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td>
+                                    <div class="small">@request.Notes</div>
+                                    <input form="missing-punch-request-form-@request.Id" type="text" name="decisionNotes" class="form-control form-control-sm mt-1" placeholder="@L["DecisionNotes"]" />
+                                </td>
+                                <td class="text-nowrap text-center">
+                                    @if (request.CanDecide)
+                                    {
+                                        <form id="missing-punch-request-form-@request.Id" asp-action="ApproveMissingPunchRequest" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@request.Id" />
+                                            <input type="hidden" name="month" value="@Model.Month" />
+                                            <input type="hidden" name="year" value="@Model.Year" />
+                                            <input type="hidden" name="returnWidget" value="@Model.WidgetKey" />
+                                            <button type="submit" class="btn btn-sm btn-success">@L["Approve"]</button>
+                                            <button type="submit" formaction="@Url.Action("RejectMissingPunchRequest", "Home")" class="btn btn-sm btn-outline-danger">@L["Reject"]</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">@L["CannotApproveOwnRequest"]</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+<style>
+    .dashboard-detail-count {
+        color: var(--ps-text) !important;
+    }
+
+    .dashboard-icon-action {
+        align-items: center;
+        display: inline-flex;
+        height: 2rem;
+        justify-content: center;
+        line-height: 1;
+        padding: 0;
+        width: 2rem;
+    }
+</style>
+
 @if (!Model.Rows.Any())
 {
-    <div class="alert alert-info">No records found for this widget.</div>
+    <div class="alert alert-info">@L["NoWidgetRecords"]</div>
 }
 else
 {
@@ -103,11 +452,11 @@ else
                 <tr>
                     @foreach (var column in Model.Columns)
                     {
-                        <th>@column</th>
+                        <th>@T(column)</th>
                     }
                     @if (hasActions)
                     {
-                        <th>Actions</th>
+                        <th>@L["Actions"]</th>
                     }
                 </tr>
             </thead>
@@ -115,16 +464,44 @@ else
                 @foreach (var row in Model.Rows)
                 {
                     <tr>
-                        <td>@row.PrimaryText</td>
-                        <td>@row.SecondaryText</td>
-                        <td>@row.TertiaryText</td>
-                        <td>@row.QuaternaryText</td>
+                        <td>@T(row.PrimaryText)</td>
+                        <td>@T(row.SecondaryText)</td>
+                        <td>@T(row.TertiaryText)</td>
+                        <td>@T(row.QuaternaryText)</td>
                         @if (hasActions)
                         {
                             <td class="text-nowrap">
                                 @if (!string.IsNullOrWhiteSpace(row.ActionUrl))
                                 {
-                                    <a href="@row.ActionUrl" class="btn btn-sm btn-outline-primary">@row.ActionText</a>
+                                    <a href="@row.ActionUrl" class="btn btn-sm btn-outline-primary">@T(row.ActionText)</a>
+                                }
+                                @if (isMissingPunchWidget &&
+                                     !string.IsNullOrWhiteSpace(row.RequestKey) &&
+                                     currentEmployeeId.HasValue &&
+                                     row.EmployeeId == currentEmployeeId.Value)
+                                {
+                                    @if (row.PendingRequestId.HasValue)
+                                    {
+                                        <form asp-action="CancelMissingPunchRequest" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@row.PendingRequestId" />
+                                            <input type="hidden" name="returnWidget" value="@Model.WidgetKey" />
+                                            <input type="hidden" name="month" value="@Model.Month" />
+                                            <input type="hidden" name="year" value="@Model.Year" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">@L["CancelRequest"]</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="RequestMissingPunch" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="selectedKey" value="@row.RequestKey" />
+                                            <input type="hidden" name="returnWidget" value="@Model.WidgetKey" />
+                                            <input type="hidden" name="month" value="@Model.Month" />
+                                            <input type="hidden" name="year" value="@Model.Year" />
+                                            <button type="submit" class="btn btn-sm btn-success">@L["Request"]</button>
+                                        </form>
+                                    }
                                 }
                             </td>
                         }
@@ -133,4 +510,218 @@ else
             </tbody>
         </table>
     </div>
+}
+
+@foreach (var table in Model.ExtraTables)
+{
+    var extraHasActions = table.Rows.Any(r => !string.IsNullOrWhiteSpace(r.ActionUrl));
+
+    <div class="mt-4">
+        <div class="d-flex justify-content-between align-items-end mb-2">
+            <div>
+                <h4 class="mb-1">@T(table.Title)</h4>
+                @if (!string.IsNullOrWhiteSpace(table.Subtitle))
+                {
+                    <div class="text-muted">@LocalizeSubtitle(table.Subtitle)</div>
+                }
+            </div>
+            <div class="small text-muted">@L["Count"]: @table.Rows.Count</div>
+        </div>
+
+        @if (!table.Rows.Any())
+        {
+            <div class="alert alert-info">@L["NoWidgetRecords"]</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered align-middle">
+                    <thead>
+                        <tr>
+                            @foreach (var column in table.Columns)
+                            {
+                                <th>@T(column)</th>
+                            }
+                            @if (extraHasActions)
+                            {
+                                <th>@L["Actions"]</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in table.Rows)
+                        {
+                            <tr>
+                                <td>@T(row.PrimaryText)</td>
+                                <td>@T(row.SecondaryText)</td>
+                                <td>@T(row.TertiaryText)</td>
+                                <td>@T(row.QuaternaryText)</td>
+                                @if (extraHasActions)
+                                {
+                                    <td class="text-nowrap">
+                                        @if (!string.IsNullOrWhiteSpace(row.ActionUrl))
+                                        {
+                                            <a href="@row.ActionUrl" class="btn btn-sm btn-outline-primary">@T(row.ActionText)</a>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+}
+
+@if (string.Equals(Model.WidgetKey, "my-vacations", StringComparison.OrdinalIgnoreCase))
+{
+    <script>
+        (function () {
+            const form = document.getElementById('vacationRequestForm');
+            if (!form) return;
+
+            const createUrl = '@Url.Action("RequestVacation", "Home")';
+            const editUrl = '@Url.Action("EditVacationRequest", "Home")';
+            const employee = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(myVacationEmployeeData));
+            const vacationHolidayDates = new Set(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(vacationHolidayDates)));
+            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const requestId = document.getElementById('vacationRequestId');
+            const typeInput = document.getElementById('vacationRequestTypeId');
+            const startInput = document.getElementById('vacationRequestStartDate');
+            const endInput = document.getElementById('vacationRequestEndDate');
+            const daysInput = document.getElementById('vacationRequestDays');
+            const notesInput = document.getElementById('vacationRequestNotes');
+            const title = document.getElementById('vacationRequestModalLabel');
+            const submitButton = document.getElementById('vacationRequestSubmitButton');
+            const modalError = document.getElementById('vacationRequestModalError');
+
+            function showModalError(message) {
+                if (!modalError) return;
+                modalError.textContent = message || '';
+                modalError.classList.toggle('d-none', !message);
+            }
+
+            function formatLocalDate(date) {
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                return `${date.getFullYear()}-${month}-${day}`;
+            }
+
+            function countCalendarDays(startValue, endValue) {
+                const start = new Date(`${startValue}T00:00:00`);
+                const end = new Date(`${endValue}T00:00:00`);
+                if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 0;
+                return Math.floor((end - start) / 86400000) + 1;
+            }
+
+            function updateVacationRequestDays(setValue) {
+                setValue = setValue !== false;
+                if (!startInput?.value || !endInput?.value || !daysInput) return;
+                const start = new Date(`${startInput.value}T00:00:00`);
+                const end = new Date(`${endInput.value}T00:00:00`);
+                if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+                    if (setValue) daysInput.value = 0;
+                    daysInput.max = 0;
+                    return;
+                }
+
+                daysInput.max = countCalendarDays(startInput.value, endInput.value);
+
+                if (start.getTime() === end.getTime()) {
+                    if (setValue) daysInput.value = 1;
+                    return;
+                }
+
+                const workingDays = new Set(employee?.workingDays || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+                let count = 0;
+                for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+                    const iso = formatLocalDate(date);
+                    if (workingDays.has(dayNames[date.getDay()]) && !vacationHolidayDates.has(iso)) {
+                        count++;
+                    }
+                }
+
+                if (setValue) daysInput.value = count;
+            }
+
+            function setCreateMode() {
+                form.action = createUrl;
+                requestId.value = '';
+                showModalError('');
+                if (typeInput && typeInput.options.length) typeInput.selectedIndex = 0;
+                const today = new Date();
+                const todayText = formatLocalDate(today);
+                startInput.value = todayText;
+                endInput.value = todayText;
+                notesInput.value = '';
+                title.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["RequestVacation"].Value));
+                submitButton.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Request"].Value));
+                updateVacationRequestDays();
+            }
+
+            function setEditMode(button) {
+                form.action = editUrl;
+                showModalError('');
+                requestId.value = button.dataset.id || '';
+                typeInput.value = button.dataset.vacationTypeId || '';
+                startInput.value = button.dataset.startDate || '';
+                endInput.value = button.dataset.endDate || '';
+                daysInput.value = button.dataset.vacationDays || '';
+                notesInput.value = button.dataset.notes || '';
+                title.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Edit"].Value));
+                submitButton.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Save"].Value));
+                updateVacationRequestDays(false);
+            }
+
+            document.getElementById('newVacationRequestButton')?.addEventListener('click', setCreateMode);
+            document.querySelectorAll('.edit-vacation-request').forEach(button => {
+                button.addEventListener('click', () => setEditMode(button));
+            });
+            document.querySelectorAll('.vacation-request-date').forEach(input => {
+                input.addEventListener('change', () => updateVacationRequestDays());
+            });
+            form.addEventListener('submit', async function (event) {
+                const formPath = new URL(form.action, window.location.origin).pathname.toLowerCase();
+                const createPath = new URL(createUrl, window.location.origin).pathname.toLowerCase();
+                if (formPath !== createPath) return;
+
+                event.preventDefault();
+                showModalError('');
+                submitButton.disabled = true;
+
+                try {
+                    const response = await fetch(createUrl, {
+                        method: 'POST',
+                        body: new FormData(form),
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+                    const result = await response.json();
+
+                    if (!response.ok || !result.success) {
+                        showModalError(result.message || @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Error"].Value)));
+                        return;
+                    }
+
+                    window.location.href = result.redirectUrl || window.location.href;
+                } catch {
+                    showModalError(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Error"].Value)));
+                } finally {
+                    submitButton.disabled = false;
+                }
+            });
+            if (@((!string.IsNullOrWhiteSpace(vacationModalError)).ToString().ToLowerInvariant())) {
+                form.action = createUrl;
+                requestId.value = '';
+                title.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["RequestVacation"].Value));
+                submitButton.textContent = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Request"].Value));
+                updateVacationRequestDays(false);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('vacationRequestModal')).show();
+            } else {
+                setCreateMode();
+            }
+        })();
+    </script>
 }

@@ -1,0 +1,276 @@
+@model IEnumerable<PunchServerMVC.Models.ViewModels.UserListItemViewModel>
+@using PunchServerMVC.Models
+
+@{
+    ViewData["Title"] = L["Users"];
+    var isAdmin = User.IsInRole(AuthRoles.Admin);
+    var isHr = User.IsInRole(AuthRoles.HR);
+    var canChangeRoles = isAdmin || isHr;
+    var departments = (ViewBag.Departments as List<PunchServerMVC.Models.Department>) ?? new();
+    var subDepartments = (ViewBag.SubDepartments as List<PunchServerMVC.Models.SubDepartment>) ?? new();
+    var availableRoles = isAdmin
+        ? AuthRoles.All
+        : AuthRoles.All.Where(r => r != AuthRoles.Admin).ToArray();
+    var employeeFilter = ViewBag.EmployeeFilter as string ?? string.Empty;
+    var roleFilter = ViewBag.RoleFilter as string ?? string.Empty;
+    var statusFilter = ViewBag.StatusFilter as string ?? "active";
+}
+
+<h2>@L["Settings"]</h2>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="holidays">@L["Holidays"]</a></li>
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="vacationTypes">@L["VacationTypes"]</a></li>
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="organisations">@L["Organisations"]</a></li>
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="departments">@L["Departments"]</a></li>
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="subdepartments">@L["SubDepartments"]</a></li>
+    <li class="nav-item"><a class="nav-link active" asp-controller="Users" asp-action="Index">@L["Users"]</a></li>
+    @if (isAdmin)
+    {
+        <li class="nav-item"><a class="nav-link" asp-controller="UserSessions" asp-action="Index">@L["ActiveUsers"]</a></li>
+    }
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="templates">@L["Templates"]</a></li>
+    @if (isAdmin)
+    {
+        <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="administration">@L["Administration"]</a></li>
+        <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="communications">@L["Communications"]</a></li>
+        <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="systemHealth">@L["SystemHealth"]</a></li>
+        <li class="nav-item"><a class="nav-link" asp-controller="AuditLogs" asp-action="Index">@L["AuditLog"]</a></li>
+    }
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="kiosk">@L["Kiosk"]</a></li>
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="note">@L["Note"]</a></li>
+    <li class="nav-item"><a class="nav-link" asp-controller="Settings" asp-action="Index" asp-route-activeTab="certificate">@L["Certificate"]</a></li>
+</ul>
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-4">
+        <label class="form-label">@L["Employee"]</label>
+        <input type="text"
+               name="employee"
+               value="@employeeFilter"
+               class="form-control"
+               placeholder="@L["Employee"]" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">@L["Roles"]</label>
+        <select name="role" class="form-select">
+            <option value="">@L["All"]</option>
+            @foreach (var role in availableRoles)
+            {
+                <option value="@role" selected="@(roleFilter == role ? "selected" : null)">@role</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">@L["Status"]</label>
+        <select name="status" class="form-select">
+            <option value="active" selected="@(statusFilter == "active" ? "selected" : null)">@L["Active"]</option>
+            <option value="inactive" selected="@(statusFilter == "inactive" ? "selected" : null)">@L["Inactive"]</option>
+            <option value="all" selected="@(statusFilter == "all" ? "selected" : null)">@L["All"]</option>
+        </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-fill">@L["Filter"]</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">@L["Reset"]</a>
+    </div>
+</form>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th>@L["Employee"]</th>
+            <th>@L["PersonalId"]</th>
+            <th>@L["Roles"]</th>
+            <th>@L["Departments"] / @L["SubDepartments"]</th>
+            <th>@L["Status"]</th>
+            <th>@L["Password"]</th>
+            <th class="text-end">@L["Actions"]</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var user in Model)
+    {
+        <tr>
+            <td>@user.FullName</td>
+            <td>@user.PersonalId</td>
+            <td>
+                @{
+                    var canChangeThisUserRole = isAdmin || (isHr && !user.Roles.Contains(AuthRoles.Admin));
+                }
+                @if (canChangeThisUserRole)
+                {
+                    <form asp-action="ChangeRole" method="post" class="d-flex gap-2 align-items-center">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="userId" value="@user.UserId" />
+                        <select name="role" class="form-select form-select-sm" style="max-width: 10rem;">
+                            @foreach (var role in availableRoles)
+                            {
+                                <option value="@role" selected="@(user.Roles.Contains(role))">@role</option>
+                            }
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">@L["Save"]</button>
+                    </form>
+                }
+                else
+                {
+                    @string.Join(", ", user.Roles)
+                }
+            </td>
+            <td>
+                @if (canChangeThisUserRole && user.Roles.Contains(AuthRoles.Manager))
+                {
+                    <div class="d-flex flex-wrap gap-2 align-items-start">
+                        <form asp-action="ChangeDepartments" method="post" class="d-flex gap-2 align-items-start">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="userId" value="@user.UserId" />
+                            <div>
+                                <label class="form-label small mb-1">@L["Departments"]</label>
+                                <select name="departmentIds" class="form-select form-select-sm" multiple size="3" style="min-width: 12rem;">
+                                    @foreach (var department in departments)
+                                    {
+                                        <option value="@department.Id" selected="@(user.ManagerDepartmentIds.Contains(department.Id))">@department.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-outline-secondary mt-4">@L["Save"]</button>
+                        </form>
+                        <form asp-action="ChangeSubDepartments" method="post" class="d-flex gap-2 align-items-start">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="userId" value="@user.UserId" />
+                            <div>
+                                <label class="form-label small mb-1">@L["SubDepartments"]</label>
+                                <select name="subDepartmentIds" class="form-select form-select-sm" multiple size="3" style="min-width: 12rem;">
+                                    @foreach (var subDepartment in subDepartments)
+                                    {
+                                        <option value="@subDepartment.Id" selected="@(user.ManagerSubDepartmentIds.Contains(subDepartment.Id))">@subDepartment.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-outline-secondary mt-4">@L["Save"]</button>
+                        </form>
+                    </div>
+                }
+                else if (user.ManagerDepartmentIds.Any() || user.ManagerSubDepartmentIds.Any())
+                {
+                    var names = departments
+                        .Where(d => user.ManagerDepartmentIds.Contains(d.Id))
+                        .Select(d => d.Name);
+                    var subNames = subDepartments
+                        .Where(s => user.ManagerSubDepartmentIds.Contains(s.Id))
+                        .Select(s => s.Name);
+                    <div>@string.Join(", ", names)</div>
+                    <div class="small text-muted">@string.Join(", ", subNames)</div>
+                }
+                else
+                {
+                    <span class="text-muted">-</span>
+                }
+            </td>
+            <td>@(user.IsActive ? L["Active"] : L["Inactive"])</td>
+            <td>@(user.MustChangePassword ? L["MustChange"] : L["Set"])</td>
+            <td class="text-end">
+                @{
+                    var userHistoryJson = System.Text.Json.JsonSerializer.Serialize(user.History.Select(h => new
+                    {
+                        Time = h.TimestampUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"),
+                        Actor = h.ActorName,
+                        Action = h.Action,
+                        Details = h.Details
+                    }));
+                }
+                <div class="ps-action-group">
+                    <button type="button"
+                            class="btn btn-sm btn-outline-info ps-action-btn"
+                            title="@L["History"]"
+                            aria-label="@L["History"]"
+                            @(user.History.Any() ? null : "disabled")
+                            onclick='openUserHistoryModal(@Html.Raw(userHistoryJson))'>
+                        <span class="ps-icon">&#9432;</span>
+                    </button>
+                    <a asp-action="ResetPassword"
+                       asp-route-id="@user.UserId"
+                       class="btn btn-sm btn-outline-primary ps-action-btn"
+                       title="@L["ResetPassword"]"
+                       aria-label="@L["ResetPassword"]">
+                        <span class="ps-icon">&#128273;</span>
+                    </a>
+                </div>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<div class="modal fade" id="userHistoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@L["UserHistory"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="userHistoryEmpty" class="text-muted">@L["NoHistory"]</div>
+                <div class="table-responsive">
+                    <table id="userHistoryTable" class="table table-sm table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th>@L["Time"]</th>
+                                <th>@L["Actor"]</th>
+                                <th>@L["Action"]</th>
+                                <th>@L["Details"]</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openUserHistoryModal(historyRows) {
+            const tbody = document.querySelector('#userHistoryTable tbody');
+            const empty = document.getElementById('userHistoryEmpty');
+            const table = document.getElementById('userHistoryTable');
+            tbody.innerHTML = '';
+
+            if (!historyRows || !historyRows.length) {
+                empty.style.display = '';
+                table.style.display = 'none';
+            } else {
+                empty.style.display = 'none';
+                table.style.display = '';
+
+                historyRows.forEach(function (row) {
+                    const tr = document.createElement('tr');
+                    [row.Time, row.Actor, row.Action, row.Details].forEach(function (value) {
+                        const td = document.createElement('td');
+                        td.textContent = value || '';
+                        tr.appendChild(td);
+                    });
+                    tbody.appendChild(tr);
+                });
+            }
+
+            new bootstrap.Modal(document.getElementById('userHistoryModal')).show();
+        }
+    </script>
+}

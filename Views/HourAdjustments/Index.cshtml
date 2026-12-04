@@ -1,0 +1,312 @@
+@model PunchServerMVC.Models.ViewModels.MonthlyPunchReportViewModel
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = L["HourAdjustments"];
+    var monthValue = $"{Model.Year:D4}-{Model.Month:D2}";
+    var firstDayValue = $"{Model.Year:D4}-{Model.Month:D2}-01";
+    var rows = Model.HourAdjustmentRows ?? new();
+    var employeePlaceholder = JsonSerializer.Serialize(L["Employee"].Value);
+    var employeesPlaceholder = JsonSerializer.Serialize(L["Employees"].Value);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">@L["HourAdjustments"]</h2>
+    <button type="button" class="btn btn-success" onclick="openHourAdjustmentModal()">
+        <span aria-hidden="true">&#43;</span> @L["Add"]
+    </button>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-2">
+        <label class="form-label">@L["Organisation"]</label>
+        <select name="organisationId" class="form-select">
+            <option value="">@L["AllOrganisations"]</option>
+            @foreach (var o in Model.Organisations)
+            {
+                <option value="@o.Id" selected="@(Model.OrganisationId == o.Id ? "selected" : null)">@o.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-md-2">
+        <label class="form-label">@L["Department"]</label>
+        <select name="departmentId" class="form-select">
+            <option value="">@L["AllDepartments"]</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.Id" selected="@(Model.DepartmentId == d.Id ? "selected" : null)">@d.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-md-3">
+        <label class="form-label">@L["Employee"]</label>
+        <select id="employeeIdHourAdjustmentFilter" name="employeeId" class="form-select">
+            <option value="">@L["AllEmployees"]</option>
+            @foreach (var e in Model.Employees)
+            {
+                <option value="@e.Id" selected="@(Model.EmployeeId == e.Id ? "selected" : null)">@e.FullName (@e.PersonalId)</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-md-2">
+        <label class="form-label">@L["Month"]</label>
+        <input type="month" name="monthValue" value="@monthValue" class="form-control" />
+    </div>
+
+    <div class="col-md-auto d-flex align-items-end">
+        <button type="submit" class="btn btn-primary text-nowrap">@L["Filter"]</button>
+    </div>
+
+    <div class="col-md-auto d-flex align-items-end">
+        <a asp-action="Index" class="btn btn-outline-secondary text-nowrap">@L["Reset"]</a>
+    </div>
+</form>
+
+<table class="table table-bordered table-sm align-middle">
+    <thead>
+        <tr>
+            <th>@L["Date"]</th>
+            <th>@L["Department"]</th>
+            <th>@L["Employee"]</th>
+            <th>@L["Overtime"]</th>
+            <th>@L["LateComing"]</th>
+            <th>@L["Note"]</th>
+            <th class="text-end">@L["Actions"]</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var row in rows)
+    {
+        var type = row.LateComingHours.HasValue ? "LateComing" : "Overtime";
+        var hours = row.LateComingHours ?? row.OvertimeHours ?? 0;
+        var historyJson = JsonSerializer.Serialize(row.History.Select(h => new
+        {
+            time = h.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm"),
+            h.ActorName,
+            h.Action,
+            h.Details
+        }));
+
+        <tr>
+            <td>@row.Date.ToString("dd.MM.yyyy")</td>
+            <td>@row.DepartmentName</td>
+            <td>@row.EmployeeName</td>
+            <td class="text-success fw-semibold">@(row.OvertimeHours.HasValue ? $"+{row.OvertimeHours} {L["HourShort"]}" : "")</td>
+            <td class="text-danger fw-semibold">@(row.LateComingHours.HasValue ? $"-{row.LateComingHours} {L["HourShort"]}" : "")</td>
+            <td>@row.Note</td>
+            <td class="text-end">
+                <div class="ps-action-group justify-content-end">
+                <button type="button"
+                        class="btn btn-sm btn-outline-info ps-action-btn"
+                        title="@L["History"]"
+                        data-history="@historyJson"
+                        onclick="openHistoryModalFromButton(this)">
+                    <span class="ps-icon">&#9432;</span>
+                </button>
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary ps-action-btn"
+                        title="@L["Edit"]"
+                        data-id="@row.Id"
+                        data-date="@row.Date.ToString("yyyy-MM-dd")"
+                        data-type="@type"
+                        data-hours="@hours"
+                        data-employee-id="@row.EmployeeId"
+                        data-note="@row.Note"
+                        onclick="openHourAdjustmentModalFromButton(this)">
+                    <span class="ps-icon">&#9998;</span>
+                </button>
+                <form asp-action="Delete" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@row.Id" />
+                    <input type="hidden" name="organisationId" value="@Model.OrganisationId" />
+                    <input type="hidden" name="departmentId" value="@Model.DepartmentId" />
+                    <input type="hidden" name="employeeId" value="@Model.EmployeeId" />
+                    <input type="hidden" name="monthValue" value="@monthValue" />
+                    <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" onclick="return confirm('@L["DeleteHourAdjustmentConfirm"]')">
+                        <span class="ps-icon">&#128465;</span>
+                    </button>
+                </form>
+                </div>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<div class="modal fade" id="hourAdjustmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="Save" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title">@L["HourAdjustment"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id" id="hourAdjustmentId" />
+                    <input type="hidden" name="organisationId" value="@Model.OrganisationId" />
+                    <input type="hidden" name="departmentId" value="@Model.DepartmentId" />
+                    <input type="hidden" name="employeeId" value="@Model.EmployeeId" />
+                    <input type="hidden" name="monthValue" value="@monthValue" />
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Date"]</label>
+                        <input type="date" name="date" id="hourAdjustmentDate" value="@firstDayValue" class="form-control" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Type"]</label>
+                        <select name="adjustmentType" id="hourAdjustmentType" class="form-select" required>
+                            <option value="Overtime">@L["Overtime"] +</option>
+                            <option value="LateComing">@L["LateComing"] -</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Hours"]</label>
+                        <input type="number" name="hours" id="hourAdjustmentHours" class="form-control" min="1" max="9" step="1" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Employees"]</label>
+                        <select id="hourAdjustmentEmployeeIds" name="employeeIds" class="form-select" multiple required>
+                            @foreach (var e in Model.Employees)
+                            {
+                                <option value="@e.Id">@e.FullName (@e.PersonalId)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Note"]</label>
+                        <textarea name="note" id="hourAdjustmentNote" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary">@L["Save"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="hourAdjustmentHistoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@L["History"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="hourAdjustmentHistoryBody"></div>
+        </div>
+    </div>
+</div>
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <style>
+        #employeeIdHourAdjustmentFilter + .select2-container .select2-selection--single,
+        #hourAdjustmentEmployeeIds + .select2-container .select2-selection--multiple {
+            min-height: calc(1.5em + .75rem + 2px);
+            border: 1px solid #ced4da;
+            border-radius: .375rem;
+        }
+
+        #employeeIdHourAdjustmentFilter + .select2-container .select2-selection--single .select2-selection__rendered {
+            line-height: calc(1.5em + .75rem);
+            padding-left: .75rem;
+        }
+
+        #employeeIdHourAdjustmentFilter + .select2-container .select2-selection--single .select2-selection__arrow {
+            height: calc(1.5em + .75rem + 2px);
+        }
+    </style>
+}
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script>
+        $(function () {
+            $('#employeeIdHourAdjustmentFilter').select2({
+                width: 'resolve',
+                placeholder: @Html.Raw(employeePlaceholder),
+                allowClear: true,
+                minimumResultsForSearch: 0
+            });
+            $('#hourAdjustmentEmployeeIds').select2({
+                dropdownParent: $('#hourAdjustmentModal'),
+                width: '100%',
+                placeholder: @Html.Raw(employeesPlaceholder),
+                minimumResultsForSearch: 0
+            });
+        });
+
+        function openHourAdjustmentModal(id, date, type, hours, employeeId, note) {
+            document.getElementById('hourAdjustmentId').value = id || '';
+            document.getElementById('hourAdjustmentDate').value = date || '@firstDayValue';
+            document.getElementById('hourAdjustmentType').value = type || 'Overtime';
+            document.getElementById('hourAdjustmentHours').value = hours || '';
+            document.getElementById('hourAdjustmentNote').value = note || '';
+            syncHourAdjustmentMax();
+
+            const employeeSelect = $('#hourAdjustmentEmployeeIds');
+            employeeSelect.val(employeeId ? [String(employeeId)] : []).trigger('change');
+            employeeSelect.prop('multiple', !id);
+
+            new bootstrap.Modal(document.getElementById('hourAdjustmentModal')).show();
+        }
+
+        function syncHourAdjustmentMax() {
+            const type = document.getElementById('hourAdjustmentType').value;
+            const hours = document.getElementById('hourAdjustmentHours');
+            const max = type === 'LateComing' ? 15 : 9;
+            hours.max = max;
+            if (Number(hours.value) > max) {
+                hours.value = max;
+            }
+        }
+
+        document.getElementById('hourAdjustmentType')?.addEventListener('change', syncHourAdjustmentMax);
+
+        function openHourAdjustmentModalFromButton(button) {
+            openHourAdjustmentModal(
+                button.dataset.id,
+                button.dataset.date,
+                button.dataset.type,
+                button.dataset.hours,
+                button.dataset.employeeId,
+                button.dataset.note
+            );
+        }
+
+        function openHistoryModalFromButton(button) {
+            openHistoryModal(JSON.parse(button.dataset.history || '[]'));
+        }
+
+        function openHistoryModal(history) {
+            const body = document.getElementById('hourAdjustmentHistoryBody');
+            if (!history || history.length === 0) {
+                body.innerHTML = '<div class="alert alert-info mb-0">@L["NoHistory"]</div>';
+            } else {
+                body.innerHTML = '<table class="table table-sm mb-0"><thead><tr><th>@L["Time"]</th><th>@L["Actor"]</th><th>@L["Action"]</th><th>@L["Details"]</th></tr></thead><tbody>' +
+                    history.map(item => `<tr><td>${escapeHtml(item.time)}</td><td>${escapeHtml(item.ActorName)}</td><td>${escapeHtml(item.Action)}</td><td>${escapeHtml(item.Details)}</td></tr>`).join('') +
+                    '</tbody></table>';
+            }
+            new bootstrap.Modal(document.getElementById('hourAdjustmentHistoryModal')).show();
+        }
+
+        function escapeHtml(value) {
+            return String(value || '').replace(/[&<>"']/g, char => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            }[char]));
+        }
+    </script>
+}

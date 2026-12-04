@@ -1,11 +1,22 @@
 @model PunchServerMVC.Models.Schedule
 @{
-    ViewData["Title"] = "Create Schedule";
-    var employees = ViewBag.Employees as IEnumerable<PunchServerMVC.Models.Employee>;
-    var templates = ViewBag.Templates as IEnumerable<PunchServerMVC.Models.ScheduleTemplate>;
-    var departments = ViewBag.Departments as IEnumerable<PunchServerMVC.Models.Department>;
+    ViewData["Title"] = L["CreateSchedule"];
+    var schedule = Model!;
+    var employees = ViewBag.Employees as IEnumerable<PunchServerMVC.Models.Employee> ?? Enumerable.Empty<PunchServerMVC.Models.Employee>();
+    var templates = ViewBag.Templates as IEnumerable<PunchServerMVC.Models.ScheduleTemplate> ?? Enumerable.Empty<PunchServerMVC.Models.ScheduleTemplate>();
+    var departments = ViewBag.Departments as IEnumerable<PunchServerMVC.Models.Department> ?? Enumerable.Empty<PunchServerMVC.Models.Department>();
 
-    var selectedDays = Model?.Days ?? new List<DayOfWeek>();
+    var selectedDays = schedule.Days ?? new List<DayOfWeek>();
+    var weekDaysMondayFirst = new[]
+    {
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday,
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday
+    };
 
     var selectedEmployeeIds = new HashSet<int>();
     var preselectedIds = ViewBag.PreselectedEmployeeIds as List<int> ?? new List<int>();
@@ -21,9 +32,10 @@
         }
     }
 
+    var selectedCountText = L["SelectedCount"].Value;
 }
 
-<h2>Create Schedule</h2>
+<h2>@L["CreateSchedule"]</h2>
 
 <form asp-action="Create" method="post">
     @Html.AntiForgeryToken()
@@ -35,9 +47,9 @@
     <input type="hidden" name="calendarDepartmentId" value="@ViewBag.CalendarDepartmentId" />
 
     <div class="mb-3">
-        <label>Department</label>
+        <label>@L["Department"]</label>
         <select class="form-control" id="departmentSelect">
-            <option value="">-- All Departments --</option>
+            <option value="">-- @L["AllDepartments"] --</option>
             @if (departments != null)
             {
                 foreach (var d in departments)
@@ -46,16 +58,16 @@
                 }
             }
         </select>
-        <small class="text-muted d-block mt-1">This filters the employee list (active employees only).</small>
+        <small class="text-muted d-block mt-1">@L["ScheduleDepartmentFilterHelp"]</small>
     </div>
 
     <div class="mb-3">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <label class="mb-0">Employees</label>
+            <label class="mb-0">@L["Employees"]</label>
             <div class="d-flex align-items-center gap-2">
-                <button type="button" id="btnSelectAll" class="btn btn-outline-success btn-sm">Select all</button>
-                <button type="button" id="btnClearAll" class="btn btn-outline-secondary btn-sm">Clear all</button>
-                <span class="badge bg-primary" id="selectedCount">0 selected</span>
+                <button type="button" id="btnSelectAll" class="btn btn-outline-success btn-sm">@L["SelectAll"]</button>
+                <button type="button" id="btnClearAll" class="btn btn-outline-secondary btn-sm">@L["ClearAll"]</button>
+                <span class="badge bg-primary" id="selectedCount">@string.Format(selectedCountText, 0)</span>
             </div>
         </div>
 
@@ -81,13 +93,12 @@
 
         <span class="text-danger">@Html.ValidationMessage("EmployeeIds")</span>
         <small class="text-muted d-block mt-1">
-            Tip: if only 1 employee is selected, Start Date auto-fills from their last schedule and End Date (current week's Sunday day).
-            If multiple employees are selected and Start Date is empty, Start Date is auto-calculated per employee on save.
+            @L["ScheduleCreateTip"]
         </small>
     </div>
 
     <div class="mb-3">
-        <label asp-for="StartDate"></label>
+        <label asp-for="StartDate">@L["StartDate"]</label>
         <input asp-for="StartDate"
                type="date"
                class="form-control"
@@ -97,15 +108,15 @@
     </div>
 
     <div class="mb-3">
-        <label asp-for="EndDate"></label>
+        <label asp-for="EndDate">@L["EndDate"]</label>
         <input asp-for="EndDate" type="date" class="form-control" id="endDate" />
         <span asp-validation-for="EndDate" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label>Template (optional)</label>
+        <label>@L["TemplateOptional"]</label>
         <select id="templateSelect" asp-for="ScheduleTemplateId" class="form-control">
-            <option value="">-- Select Template --</option>
+            <option value="">-- @L["SelectTemplate"] --</option>
             @if (templates != null)
             {
                 foreach (var t in templates)
@@ -116,7 +127,7 @@
                             data-type="@t.Type"
                             data-break="@t.BreakMinutes"
                             data-days="@string.Join(",", (t.Days ?? new List<DayOfWeek>()))"
-                            selected="@(Model.ScheduleTemplateId == t.Id ? "selected" : null)">
+                            selected="@(schedule.ScheduleTemplateId == t.Id ? "selected" : null)">
                         @t.Name (@t.ShiftStart - @t.ShiftEnd)
                     </option>
                 }
@@ -126,38 +137,38 @@
     </div>
 
     <div class="mb-3">
-        <label>Shift Start</label>
+        <label>@L["ShiftStart"]</label>
         <input asp-for="ShiftStart" type="time" class="form-control" id="shiftStart" />
         <span asp-validation-for="ShiftStart" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label>Shift End</label>
+        <label>@L["ShiftEnd"]</label>
         <input asp-for="ShiftEnd" type="time" class="form-control" id="shiftEnd" />
         <span asp-validation-for="ShiftEnd" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label>Break (minutes)</label>
+        <label>@L["BreakMinutes"]</label>
         <input asp-for="BreakMinutes" type="number" class="form-control" id="breakMinutes" />
         <span asp-validation-for="BreakMinutes" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label>Schedule Type</label>
+        <label>@L["ScheduleType"]</label>
         <input asp-for="ScheduleType" class="form-control" id="scheduleType" />
         <span asp-validation-for="ScheduleType" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label asp-for="Note"></label>
+        <label asp-for="Note">@L["Note"]</label>
         <textarea asp-for="Note" class="form-control" rows="2"></textarea>
         <span asp-validation-for="Note" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
-        <label>Days</label><br />
-        @foreach (DayOfWeek day in Enum.GetValues(typeof(DayOfWeek)))
+        <label>@L["Days"]</label><br />
+        @foreach (var day in weekDaysMondayFirst)
         {
             <label class="form-check form-check-inline">
                 <input class="form-check-input"
@@ -165,14 +176,14 @@
                        name="Days"
                        value="@day"
                        @(selectedDays.Contains(day) ? "checked" : "") />
-                <span class="form-check-label">@day</span>
+                <span class="form-check-label">@L[day.ToString()]</span>
             </label>
         }
     </div>
 
     <div asp-validation-summary="All" class="text-danger mb-3"></div>
 
-    <button type="submit" class="btn btn-success mt-3">Create</button>
+    <button type="submit" class="btn btn-success mt-3">@L["Create"]</button>
     @if ((bool?)ViewBag.ReturnToCalendar == true)
     {
         <a class="btn btn-secondary mt-3"
@@ -182,11 +193,11 @@
                departmentId = ViewBag.CalendarDepartmentId,
                month = ViewBag.CalendarMonth,
                year = ViewBag.CalendarYear
-           })">Cancel</a>
+           })">@L["Cancel"]</a>
     }
     else
     {
-        <a href="/Schedules" class="btn btn-secondary mt-3">Cancel</a>
+        <a href="/Schedules" class="btn btn-secondary mt-3">@L["Cancel"]</a>
     }
 </form>
 
@@ -246,7 +257,7 @@
 
             $emp.select2({
                 width: '100%',
-                placeholder: '-- Select Employee(s) --',
+                placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize($"-- {L["SelectEmployees"].Value} --")),
                 closeOnSelect: false,
                 minimumResultsForSearch: 0
             });
@@ -341,10 +352,11 @@ function updateStartDate() {
 
             $('#employeeSelect').on('change', updateStartDate);
             $('#startDate').on('change', refreshEndDateFromStart);
+            var selectedCountFormat = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(selectedCountText));
 
             function updateSelectedCount() {
                 var c = $emp.find(':selected').length;
-                $count.text(c + ' selected');
+                $count.text(selectedCountFormat.replace('{0}', c));
             }
 
             function applyDepartmentFilter() {

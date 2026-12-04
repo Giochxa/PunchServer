@@ -1,18 +1,25 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
+using PunchServer;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
 using PunchServerMVC.Models.ViewModels;
+using PunchServerMVC.Services;
 using System.Linq;
+using System;
+using System.Collections.Generic;
 
 namespace PunchServerMVC.Controllers
 {
     public class DepartmentController : Controller
     {
         private readonly IRepository _repo;
+        private readonly IStringLocalizer<SharedResource> _localizer;
 
-        public DepartmentController(IRepository repo)
+        public DepartmentController(IRepository repo, IStringLocalizer<SharedResource> localizer)
         {
             _repo = repo;
+            _localizer = localizer;
         }
 
         public IActionResult Index()
@@ -32,8 +39,11 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Create(DepartmentFormViewModel model)
+        public IActionResult Create(DepartmentFormViewModel model, List<DayOfWeek> workingDays)
         {
+            model.Department.WorkingDays = VacationDayCalculator.SerializeWorkingDays(
+                workingDays.Any() ? workingDays : VacationDayCalculator.DefaultWorkingDays);
+
             if (!ModelState.IsValid)
             {
                 model.Organisations = _repo.GetOrganisations(); // Reload list
@@ -61,8 +71,11 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Edit(DepartmentFormViewModel model)
+        public IActionResult Edit(DepartmentFormViewModel model, List<DayOfWeek> workingDays)
         {
+            model.Department.WorkingDays = VacationDayCalculator.SerializeWorkingDays(
+                workingDays.Any() ? workingDays : VacationDayCalculator.DefaultWorkingDays);
+
             if (!ModelState.IsValid)
             {
                 model.Organisations = _repo.GetOrganisations(); // reload dropdown
@@ -79,8 +92,20 @@ namespace PunchServerMVC.Controllers
 [ValidateAntiForgeryToken]
 public IActionResult Delete(int id)
 {
+    if (_repo.GetEmployees().Any(e => e.DepartmentId == id))
+    {
+        TempData["Error"] = _localizer["CannotDeleteDepartmentInUse"].Value;
+        return RedirectToAction("Index", "Settings", new { activeTab = "departments" });
+    }
+
+    if (_repo.GetSubDepartments().Any(s => s.DepartmentId == id))
+    {
+        TempData["Error"] = _localizer["CannotDeleteDepartmentWithSubDepartments"].Value;
+        return RedirectToAction("Index", "Settings", new { activeTab = "departments" });
+    }
+
     _repo.DeleteDepartment(id);
-    TempData["Success"] = "Department deleted successfully.";
+    TempData["Success"] = _localizer["DepartmentDeletedSuccessfully"].Value;
     return RedirectToAction("Index", "Settings", new { activeTab = "departments" });
 }
 

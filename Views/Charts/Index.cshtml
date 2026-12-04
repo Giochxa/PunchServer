@@ -1,0 +1,783 @@
+@model PunchServerMVC.Models.ViewModels.ChartsViewModel
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = L["Charts"];
+    var chartData = new
+    {
+        days = Model.DayLabels,
+        attendance = new[]
+        {
+            new { label = L["CurrentlyIn"].Value, values = Model.CurrentlyInByDay, color = "#16a34a" },
+            new { label = L["CompletedShift"].Value, values = Model.CompletedByDay, color = "#2563eb" },
+            new { label = L["Absent"].Value, values = Model.AbsentByDay, color = "#dc2626" },
+            new { label = L["Vacation"].Value, values = Model.VacationByDay, color = "#d97706" }
+        },
+        adjustments = new[]
+        {
+            new { label = L["Overtime"].Value, values = Model.OvertimeHoursByDay, color = "#16a34a" },
+            new { label = L["LateComing"].Value, values = Model.LateComingHoursByDay, color = "#dc2626" }
+        },
+        punchVariance = new[]
+        {
+            new { label = L["EarlyIn"].Value, values = Model.EarlyInMinutesByDay, color = "#0f766e" },
+            new { label = L["LateIn"].Value, values = Model.LateInMinutesByDay, color = "#dc2626" },
+            new { label = L["EarlyOut"].Value, values = Model.EarlyOutMinutesByDay, color = "#d97706" },
+            new { label = L["LateOut"].Value, values = Model.LateOutMinutesByDay, color = "#2563eb" }
+        },
+        absenceTypes = new[]
+        {
+            new { label = L["Vacation"].Value, values = Model.VacationAbsenceDaysByDay, color = "#d97706" },
+            new { label = L["SickLeave"].Value, values = Model.SickLeaveAbsenceDaysByDay, color = "#7c3aed" },
+            new { label = L["Absence"].Value, values = Model.OtherAbsenceDaysByDay, color = "#dc2626" }
+        },
+        averageVariance = new[]
+        {
+            new { label = L["ArrivalVariance"].Value, values = Model.AverageArrivalVarianceByDay, color = "#0f766e" },
+            new { label = L["DepartureVariance"].Value, values = Model.AverageDepartureVarianceByDay, color = "#d97706" }
+        },
+        unresolvedVariances = new[]
+        {
+            new { label = L["Unresolved"].Value, values = Model.UnresolvedVarianceCounts, color = "#dc2626" }
+        },
+        unresolvedVarianceEmployees = Model.UnresolvedVarianceEmployeeLabels,
+        punchChanges = new[]
+        {
+            new { label = L["AutoPunchOutAdded"].Value, values = Model.AutoPunchOutAddedPunchesByDay, color = "#2563eb" },
+            new { label = L["AddedManually"].Value, values = Model.ManualAddedPunchesByDay, color = "#16a34a" },
+            new { label = L["EditedManually"].Value, values = Model.ManualEditedPunchesByDay, color = "#d97706" }
+        },
+        departments = Model.DepartmentLabels,
+        hours = new[]
+        {
+            new { label = L["ScheduledHours"].Value, values = Model.ScheduledHoursByDepartment, color = "#2563eb" },
+            new { label = L["WorkedHours"].Value, values = Model.WorkedHoursByDepartment, color = "#16a34a" }
+        },
+        today = new
+        {
+            labels = new[] { L["CurrentlyIn"].Value, L["CompletedShift"].Value, L["Absent"].Value, L["Vacation"].Value, L["DayOff"].Value },
+            values = new[] { Model.TodayCurrentlyIn, Model.TodayCompleted, Model.TodayAbsent, Model.TodayVacation, Model.TodayDayOff },
+            colors = new[] { "#16a34a", "#2563eb", "#dc2626", "#d97706", "#64748b" }
+        },
+        vacation = new
+        {
+            labels = new[] { L["Used"].Value, L["Planned"].Value, L["Remaining"].Value },
+            values = new[] { Model.UsedVacationDays, Model.PlannedVacationDays, Model.RemainingVacationDays },
+            colors = new[] { "#dc2626", "#d97706", "#16a34a" }
+        },
+        totalLabel = L["Total"].Value
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <style>
+        .charts-filter-band {
+            border-bottom: 1px solid var(--ps-border);
+            margin-bottom: 1.25rem;
+            padding-bottom: 1rem;
+        }
+
+        .charts-grid {
+            display: grid;
+            gap: 1rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .chart-panel {
+            background: var(--ps-surface);
+            border: 1px solid var(--ps-border);
+            border-radius: 6px;
+            min-width: 0;
+            padding: 1rem;
+        }
+
+        .chart-panel-wide {
+            grid-column: 1 / -1;
+        }
+
+        .chart-panel h3 {
+            font-size: 1rem;
+            margin: 0 0 .25rem;
+        }
+
+        .chart-panel-heading {
+            align-items: center;
+            display: flex;
+            gap: .75rem;
+            justify-content: space-between;
+        }
+
+        .chart-report-grid {
+            margin-top: 1rem;
+            max-height: 320px;
+            overflow: auto;
+        }
+
+        .chart-report-grid thead {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .chart-subtitle {
+            color: var(--ps-muted);
+            font-size: .82rem;
+            margin-bottom: .75rem;
+        }
+
+        .chart-canvas-wrap {
+            height: 280px;
+            min-height: 280px;
+            position: relative;
+            width: 100%;
+        }
+
+        .chart-canvas-wrap canvas {
+            height: 100%;
+            width: 100%;
+        }
+
+        .chart-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .45rem 1rem;
+            margin-top: .75rem;
+        }
+
+        .chart-legend-item {
+            align-items: center;
+            display: inline-flex;
+            font-size: .82rem;
+            gap: .4rem;
+        }
+
+        .chart-legend-swatch {
+            border-radius: 2px;
+            display: inline-block;
+            height: .65rem;
+            width: .65rem;
+        }
+
+        .chart-empty {
+            align-items: center;
+            color: var(--ps-muted);
+            display: none;
+            inset: 0;
+            justify-content: center;
+            position: absolute;
+        }
+
+        .chart-hover-tooltip {
+            background: var(--ps-text);
+            border: 1px solid var(--ps-border);
+            border-radius: 4px;
+            color: var(--ps-surface);
+            display: none;
+            font-size: .78rem;
+            line-height: 1.45;
+            max-width: 220px;
+            padding: .4rem .55rem;
+            pointer-events: none;
+            position: absolute;
+            white-space: pre-line;
+            z-index: 5;
+        }
+
+        #employeeIdChartsFilter + .select2-container .select2-selection--single {
+            height: calc(1.5em + .75rem + 2px) !important;
+            border: 1px solid var(--ps-border);
+            border-radius: .375rem;
+        }
+
+        #employeeIdChartsFilter + .select2-container .select2-selection__rendered {
+            line-height: calc(1.5em + .75rem) !important;
+            padding-left: .75rem;
+            padding-right: 2rem;
+        }
+
+        #employeeIdChartsFilter + .select2-container .select2-selection__arrow {
+            height: calc(1.5em + .75rem + 2px) !important;
+            right: .5rem;
+        }
+
+        @@media (max-width: 991.98px) {
+            .charts-grid { grid-template-columns: 1fr; }
+            .chart-panel-wide { grid-column: auto; }
+        }
+    </style>
+}
+
+<h2 class="mb-3">@L["Charts"]</h2>
+
+<form method="get" class="charts-filter-band row g-2 align-items-end">
+    <div class="col-lg-2 col-md-4">
+        <label class="form-label">@L["Month"]</label>
+        <input type="month" name="monthValue" value="@Model.MonthValue" class="form-control" />
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <label class="form-label">@L["Organisation"]</label>
+        <select name="organisationId" class="form-select">
+            <option value="">@L["AllOrganisations"]</option>
+            @foreach (var organisation in Model.Organisations)
+            {
+                <option value="@organisation.Id" selected="@(Model.OrganisationId == organisation.Id ? "selected" : null)">@organisation.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <label class="form-label">@L["Department"]</label>
+        <select name="departmentId" class="form-select">
+            <option value="">@L["AllDepartments"]</option>
+            @foreach (var department in Model.Departments)
+            {
+                <option value="@department.Id" selected="@(Model.DepartmentId == department.Id ? "selected" : null)">@department.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <label class="form-label">@L["SubDepartment"]</label>
+        <select name="subDepartmentId" class="form-select">
+            <option value="">@L["AllSubDepartments"]</option>
+            @foreach (var subDepartment in Model.SubDepartments)
+            {
+                <option value="@subDepartment.Id" selected="@(Model.SubDepartmentId == subDepartment.Id ? "selected" : null)">@subDepartment.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-lg-2 col-md-4">
+        <label class="form-label">@L["Employee"]</label>
+        <select name="employeeId" id="employeeIdChartsFilter" class="form-select">
+            <option value="">@L["AllEmployees"]</option>
+            @foreach (var employee in Model.Employees)
+            {
+                <option value="@employee.Id" selected="@(Model.EmployeeId == employee.Id ? "selected" : null)">@employee.FullName</option>
+            }
+        </select>
+    </div>
+    <div class="col-lg-2 col-md-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-fill">@L["Filter"]</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">@L["Reset"]</a>
+    </div>
+</form>
+
+<div class="charts-grid">
+    <section class="chart-panel chart-panel-wide">
+        <div class="chart-panel-heading">
+            <h3>@L["DailyAttendanceTrend"]</h3>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#attendanceReport">@L["Report"]</button>
+                <a href="@Url.Action("Details", "Charts", new { chartKey = "attendance", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+            </div>
+        </div>
+        <div class="chart-subtitle">@L["SelectedMonth"]</div>
+        <div class="chart-canvas-wrap"><canvas id="attendanceChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="attendance"></div>
+        <div class="collapse" id="attendanceReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Date"]</th><th class="text-end">@L["CurrentlyIn"]</th><th class="text-end">@L["CompletedShift"]</th><th class="text-end">@L["Absent"]</th><th class="text-end">@L["Vacation"]</th></tr></thead><tbody>
+            @for (var i = 0; i < Model.DayLabels.Count; i++) { <tr><td>@Model.DayLabels[i]</td><td class="text-end">@Model.CurrentlyInByDay[i]</td><td class="text-end">@Model.CompletedByDay[i]</td><td class="text-end">@Model.AbsentByDay[i]</td><td class="text-end">@Model.VacationByDay[i]</td></tr> }
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel">
+        <div class="chart-panel-heading"><h3>@L["LateComingAndOvertime"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#adjustmentsReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "adjustments", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@L["HoursByDay"]</div>
+        <div class="chart-canvas-wrap"><canvas id="adjustmentChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="adjustments"></div>
+        <div class="collapse" id="adjustmentsReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Date"]</th><th class="text-end">@L["Overtime"]</th><th class="text-end">@L["LateComing"]</th></tr></thead><tbody>
+            @for (var i = 0; i < Model.DayLabels.Count; i++) { <tr><td>@Model.DayLabels[i]</td><td class="text-end">@Model.OvertimeHoursByDay[i]</td><td class="text-end">@Model.LateComingHoursByDay[i]</td></tr> }
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel">
+        <div class="chart-panel-heading">
+            <h3>@L["ScheduledVsWorkedHours"]</h3>
+            <div class="d-flex gap-2">
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#scheduledWorkedReport"
+                        aria-expanded="false"
+                        aria-controls="scheduledWorkedReport">
+                    @L["Report"]
+                </button>
+                <a asp-action="ScheduledWorkedDetails"
+                   asp-route-monthValue="@Model.MonthValue"
+                   asp-route-organisationId="@Model.OrganisationId"
+                   asp-route-departmentId="@Model.DepartmentId"
+                   asp-route-subDepartmentId="@Model.SubDepartmentId"
+                   asp-route-employeeId="@Model.EmployeeId"
+                   class="btn btn-sm btn-outline-primary text-nowrap">
+                    @L["DetailedView"]
+                </a>
+            </div>
+        </div>
+        <div class="chart-subtitle">@L["ByDepartment"]</div>
+        <div class="chart-canvas-wrap"><canvas id="hoursChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="hours"></div>
+        <div class="collapse" id="scheduledWorkedReport">
+            <div class="chart-report-grid">
+                <table class="table table-sm table-bordered align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["Department"]</th>
+                            <th class="text-end">@L["ScheduledHours"]</th>
+                            <th class="text-end">@L["WorkedHours"]</th>
+                            <th class="text-end">@L["Difference"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var index = 0; index < Model.DepartmentLabels.Count; index++)
+                        {
+                            var scheduled = Model.ScheduledHoursByDepartment[index];
+                            var worked = Model.WorkedHoursByDepartment[index];
+                            var difference = worked - scheduled;
+                            <tr>
+                                <td>@Model.DepartmentLabels[index]</td>
+                                <td class="text-end">@scheduled.ToString("0.##")</td>
+                                <td class="text-end">@worked.ToString("0.##")</td>
+                                <td class="text-end @(difference < 0 ? "text-danger" : difference > 0 ? "text-success" : "")">@difference.ToString("+0.##;-0.##;0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-semibold">
+                            <td>@L["Total"]</td>
+                            <td class="text-end">@Model.ScheduledHoursByDepartment.Sum().ToString("0.##")</td>
+                            <td class="text-end">@Model.WorkedHoursByDepartment.Sum().ToString("0.##")</td>
+                            <td class="text-end">@((Model.WorkedHoursByDepartment.Sum() - Model.ScheduledHoursByDepartment.Sum()).ToString("+0.##;-0.##;0"))</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="chart-panel chart-panel-wide">
+        <div class="chart-panel-heading"><h3>@L["ActualPunchesVsSchedule"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#punchVarianceReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "punchVariance", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@L["MinutesByDay"]</div>
+        <div class="chart-canvas-wrap"><canvas id="punchVarianceChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="punchVariance"></div>
+        <div class="collapse" id="punchVarianceReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Date"]</th><th class="text-end">@L["EarlyIn"]</th><th class="text-end">@L["LateIn"]</th><th class="text-end">@L["EarlyOut"]</th><th class="text-end">@L["LateOut"]</th></tr></thead><tbody>
+            @for (var i = 0; i < Model.DayLabels.Count; i++) { <tr><td>@Model.DayLabels[i]</td><td class="text-end">@Model.EarlyInMinutesByDay[i]</td><td class="text-end">@Model.LateInMinutesByDay[i]</td><td class="text-end">@Model.EarlyOutMinutesByDay[i]</td><td class="text-end">@Model.LateOutMinutesByDay[i]</td></tr> }
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel chart-panel-wide">
+        <div class="chart-panel-heading"><h3>@L["MonthlyAbsenceTypes"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#absenceTypesReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "absenceTypes", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@L["SelectedMonth"]</div>
+        <div class="chart-canvas-wrap"><canvas id="absenceTypesChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="absenceTypes"></div>
+        <div class="collapse" id="absenceTypesReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Date"]</th><th class="text-end">@L["Vacation"]</th><th class="text-end">@L["SickLeave"]</th><th class="text-end">@L["Absence"]</th></tr></thead><tbody>
+            @for (var i = 0; i < Model.DayLabels.Count; i++) { <tr><td>@Model.DayLabels[i]</td><td class="text-end">@Model.VacationAbsenceDaysByDay[i]</td><td class="text-end">@Model.SickLeaveAbsenceDaysByDay[i]</td><td class="text-end">@Model.OtherAbsenceDaysByDay[i]</td></tr> }
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel">
+        <div class="chart-panel-heading"><h3>@L["AverageArrivalDepartureVariance"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#averageVarianceReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "averageVariance", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@L["MinutesByDay"]</div>
+        <div class="chart-canvas-wrap"><canvas id="averageVarianceChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="averageVariance"></div>
+        <div class="collapse" id="averageVarianceReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Date"]</th><th class="text-end">@L["ArrivalVariance"]</th><th class="text-end">@L["DepartureVariance"]</th></tr></thead><tbody>
+            @for (var i = 0; i < Model.DayLabels.Count; i++) { <tr><td>@Model.DayLabels[i]</td><td class="text-end">@Model.AverageArrivalVarianceByDay[i]</td><td class="text-end">@Model.AverageDepartureVarianceByDay[i]</td></tr> }
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel">
+        <div class="chart-panel-heading"><h3>@L["MostUnresolvedVariances"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#unresolvedVariancesReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "unresolvedVariances", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@L["Threshold60Minutes"]</div>
+        <div class="chart-canvas-wrap"><canvas id="unresolvedVariancesChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="unresolvedVariances"></div>
+        <div class="collapse" id="unresolvedVariancesReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Employee"]</th><th class="text-end">@L["Unresolved"]</th></tr></thead><tbody>
+            @for (var i = 0; i < Model.UnresolvedVarianceEmployeeLabels.Count; i++) { <tr><td>@Model.UnresolvedVarianceEmployeeLabels[i]</td><td class="text-end">@Model.UnresolvedVarianceCounts[i]</td></tr> }
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel chart-panel-wide">
+        <div class="chart-panel-heading"><h3>@L["PunchChangesOverTime"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#punchChangesReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "punchChanges", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@L["SelectedMonth"]</div>
+        <div class="chart-canvas-wrap"><canvas id="punchChangesChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="punchChanges"></div>
+        <div class="collapse" id="punchChangesReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Date"]</th><th class="text-end">@L["AutoPunchOutAdded"]</th><th class="text-end">@L["AddedManually"]</th><th class="text-end">@L["EditedManually"]</th></tr></thead><tbody>
+            @for (var i = 0; i < Model.DayLabels.Count; i++) { <tr><td>@Model.DayLabels[i]</td><td class="text-end">@Model.AutoPunchOutAddedPunchesByDay[i]</td><td class="text-end">@Model.ManualAddedPunchesByDay[i]</td><td class="text-end">@Model.ManualEditedPunchesByDay[i]</td></tr> }
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel">
+        <div class="chart-panel-heading"><h3>@L["AttendanceStatusToday"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#todayReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "today", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@DateTime.Today.ToString("dd.MM.yyyy")</div>
+        <div class="chart-canvas-wrap"><canvas id="todayChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="today"></div>
+        <div class="collapse" id="todayReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["Status"]</th><th class="text-end">@L["Count"]</th></tr></thead><tbody>
+            <tr><td>@L["CurrentlyIn"]</td><td class="text-end">@Model.TodayCurrentlyIn</td></tr><tr><td>@L["CompletedShift"]</td><td class="text-end">@Model.TodayCompleted</td></tr><tr><td>@L["Absent"]</td><td class="text-end">@Model.TodayAbsent</td></tr><tr><td>@L["Vacation"]</td><td class="text-end">@Model.TodayVacation</td></tr><tr><td>@L["DayOff"]</td><td class="text-end">@Model.TodayDayOff</td></tr>
+        </tbody></table></div></div>
+    </section>
+
+    <section class="chart-panel">
+        <div class="chart-panel-heading"><h3>@L["VacationUsage"]</h3><div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#vacationReport">@L["Report"]</button>
+            <a href="@Url.Action("Details", "Charts", new { chartKey = "vacation", monthValue = Model.MonthValue, organisationId = Model.OrganisationId, departmentId = Model.DepartmentId, subDepartmentId = Model.SubDepartmentId, employeeId = Model.EmployeeId })" class="btn btn-sm btn-outline-primary text-nowrap">@L["DetailedView"]</a>
+        </div></div>
+        <div class="chart-subtitle">@Model.MonthValue.Substring(0, 4)</div>
+        <div class="chart-canvas-wrap"><canvas id="vacationChart"></canvas><div class="chart-empty">@L["NoData"]</div></div>
+        <div class="chart-legend" data-legend="vacation"></div>
+        <div class="collapse" id="vacationReport"><div class="chart-report-grid"><table class="table table-sm table-bordered mb-0"><thead><tr><th>@L["VacationUsage"]</th><th class="text-end">@L["Count"]</th></tr></thead><tbody>
+            <tr><td>@L["Used"]</td><td class="text-end">@Model.UsedVacationDays</td></tr><tr><td>@L["Planned"]</td><td class="text-end">@Model.PlannedVacationDays</td></tr><tr><td>@L["Remaining"]</td><td class="text-end">@Model.RemainingVacationDays</td></tr>
+        </tbody></table></div></div>
+    </section>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+<script>
+    (() => {
+        if (window.jQuery && typeof jQuery.fn.select2 === 'function') {
+            const employeeFilter = $('#employeeIdChartsFilter');
+            employeeFilter.select2({
+                width: '100%',
+                placeholder: @Html.Raw(JsonSerializer.Serialize(L["AllEmployees"].Value)),
+                allowClear: true
+            });
+
+            employeeFilter.on('select2:open', function () {
+                setTimeout(function () {
+                    var el = document.querySelector('.select2-container--open .select2-search__field');
+                    if (el) el.focus();
+                }, 0);
+            });
+        }
+
+        const data = @Html.Raw(JsonSerializer.Serialize(chartData));
+        const canvases = [];
+
+        function colors() {
+            const styles = getComputedStyle(document.documentElement);
+            return {
+                text: styles.getPropertyValue('--ps-text').trim() || '#111827',
+                muted: styles.getPropertyValue('--ps-muted').trim() || '#64748b',
+                grid: styles.getPropertyValue('--ps-border').trim() || '#d1d5db',
+                surface: styles.getPropertyValue('--ps-surface').trim() || '#ffffff'
+            };
+        }
+
+        function setup(canvas) {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const ratio = window.devicePixelRatio || 1;
+            canvas.width = Math.max(1, Math.round(rect.width * ratio));
+            canvas.height = Math.max(1, Math.round(rect.height * ratio));
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            ctx.clearRect(0, 0, rect.width, rect.height);
+            canvas._chartHits = [];
+            return { ctx, width: rect.width, height: rect.height };
+        }
+
+        function formatValue(value) {
+            const number = Number(value || 0);
+            return Number.isInteger(number) ? String(number) : String(Math.round(number * 10) / 10);
+        }
+
+        function addCategoryHits(canvas, labels, series, box) {
+            const categoryWidth = box.plotWidth / Math.max(1, labels.length);
+            canvas._chartHits = labels.map((label, index) => ({
+                type: 'category',
+                x1: box.left + categoryWidth * index,
+                x2: box.left + categoryWidth * (index + 1),
+                y1: box.top,
+                y2: box.top + box.plotHeight,
+                title: String(label),
+                values: series.map(item => `${item.label}: ${formatValue(item.values[index])}`)
+            }));
+        }
+
+        function bindHover(canvas) {
+            const wrap = canvas.parentElement;
+            const tooltip = document.createElement('div');
+            tooltip.className = 'chart-hover-tooltip';
+            wrap.appendChild(tooltip);
+
+            canvas.addEventListener('mousemove', event => {
+                const rect = canvas.getBoundingClientRect();
+                const x = event.clientX - rect.left;
+                const y = event.clientY - rect.top;
+                const hit = (canvas._chartHits || []).find(item => {
+                    if (item.type === 'category')
+                        return x >= item.x1 && x <= item.x2 && y >= item.y1 && y <= item.y2;
+
+                    const distance = Math.hypot(x - item.centerX, y - item.centerY);
+                    if (distance < item.innerRadius || distance > item.outerRadius)
+                        return false;
+
+                    let pointerAngle = Math.atan2(y - item.centerY, x - item.centerX);
+                    while (pointerAngle < item.startAngle)
+                        pointerAngle += Math.PI * 2;
+                    return pointerAngle <= item.endAngle;
+                });
+
+                if (!hit) {
+                    tooltip.style.display = 'none';
+                    return;
+                }
+
+                document.querySelectorAll('.chart-hover-tooltip').forEach(other => {
+                    if (other !== tooltip)
+                        other.style.display = 'none';
+                });
+                tooltip.textContent = [hit.title, ...hit.values].join('\n');
+                tooltip.style.display = 'block';
+                const left = Math.min(wrap.clientWidth - tooltip.offsetWidth - 8, Math.max(8, x + 12));
+                const top = Math.min(wrap.clientHeight - tooltip.offsetHeight - 8, Math.max(8, y + 12));
+                tooltip.style.left = `${left}px`;
+                tooltip.style.top = `${top}px`;
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                tooltip.style.display = 'none';
+            });
+        }
+
+        function legend(key, series, includeTotals) {
+            const root = document.querySelector(`[data-legend="${key}"]`);
+            root.innerHTML = '';
+            series.forEach(item => {
+                const total = item.values.reduce((sum, value) => sum + Number(value || 0), 0);
+                const node = document.createElement('span');
+                node.className = 'chart-legend-item';
+                node.innerHTML = `<span class="chart-legend-swatch" style="background:${item.color}"></span><span>${item.label}${includeTotals ? `: <strong>${Math.round(total * 10) / 10}</strong>` : ''}</span>`;
+                root.appendChild(node);
+            });
+        }
+
+        function showEmpty(canvas, isEmpty) {
+            canvas.style.visibility = isEmpty ? 'hidden' : 'visible';
+            canvas.parentElement.querySelector('.chart-empty').style.display = isEmpty ? 'flex' : 'none';
+        }
+
+        function drawAxes(ctx, width, height, max, labels, palette) {
+            const box = { left: 42, right: 14, top: 12, bottom: 34 };
+            const plotWidth = width - box.left - box.right;
+            const plotHeight = height - box.top - box.bottom;
+            ctx.font = '11px system-ui, sans-serif';
+            ctx.fillStyle = palette.muted;
+            ctx.strokeStyle = palette.grid;
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = box.top + plotHeight * i / 4;
+                ctx.beginPath(); ctx.moveTo(box.left, y); ctx.lineTo(width - box.right, y); ctx.stroke();
+                ctx.fillText(String(Math.round(max * (4 - i) / 4)), 4, y + 4);
+            }
+            const step = Math.max(1, Math.ceil(labels.length / 10));
+            labels.forEach((label, index) => {
+                if (index % step !== 0 && index !== labels.length - 1) return;
+                const x = box.left + plotWidth * (index + .5) / Math.max(1, labels.length);
+                ctx.textAlign = 'center';
+                const text = String(label);
+                const compact = text.length > 13 ? `${text.slice(0, 12)}…` : text;
+                ctx.fillText(compact, x, height - 10);
+            });
+            ctx.textAlign = 'start';
+            return { ...box, plotWidth, plotHeight };
+        }
+
+        function drawLines(canvas, labels, series) {
+            const { ctx, width, height } = setup(canvas);
+            const palette = colors();
+            const max = Math.max(1, ...series.flatMap(s => s.values.map(Number)));
+            const box = drawAxes(ctx, width, height, max, labels, palette);
+            series.forEach(item => {
+                ctx.strokeStyle = item.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                item.values.forEach((value, index) => {
+                    const x = box.left + box.plotWidth * (index + .5) / Math.max(1, labels.length);
+                    const y = box.top + box.plotHeight * (1 - Number(value) / max);
+                    if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+                ctx.fillStyle = item.color;
+                item.values.forEach((value, index) => {
+                    const x = box.left + box.plotWidth * (index + .5) / Math.max(1, labels.length);
+                    const y = box.top + box.plotHeight * (1 - Number(value) / max);
+                    ctx.beginPath();
+                    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            });
+            addCategoryHits(canvas, labels, series, box);
+            showEmpty(canvas, series.every(s => s.values.every(v => Number(v) === 0)));
+        }
+
+        function drawSignedLines(canvas, labels, series) {
+            const { ctx, width, height } = setup(canvas);
+            const palette = colors();
+            const values = series.flatMap(s => s.values.map(Number));
+            const min = Math.min(0, ...values);
+            const max = Math.max(0, ...values);
+            const range = Math.max(1, max - min);
+            const box = { left: 42, right: 14, top: 12, bottom: 34 };
+            const plotWidth = width - box.left - box.right;
+            const plotHeight = height - box.top - box.bottom;
+            const yFor = value => box.top + plotHeight * (1 - (Number(value) - min) / range);
+
+            ctx.font = '11px system-ui, sans-serif';
+            ctx.fillStyle = palette.muted;
+            ctx.strokeStyle = palette.grid;
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const value = max - range * i / 4;
+                const y = yFor(value);
+                ctx.beginPath(); ctx.moveTo(box.left, y); ctx.lineTo(width - box.right, y); ctx.stroke();
+                ctx.fillText(String(Math.round(value)), 4, y + 4);
+            }
+            ctx.strokeStyle = palette.text;
+            ctx.beginPath(); ctx.moveTo(box.left, yFor(0)); ctx.lineTo(width - box.right, yFor(0)); ctx.stroke();
+
+            const step = Math.max(1, Math.ceil(labels.length / 10));
+            labels.forEach((label, index) => {
+                if (index % step !== 0 && index !== labels.length - 1) return;
+                const x = box.left + plotWidth * (index + .5) / Math.max(1, labels.length);
+                ctx.textAlign = 'center';
+                const text = String(label);
+                ctx.fillText(text.length > 13 ? `${text.slice(0, 12)}…` : text, x, height - 10);
+            });
+            ctx.textAlign = 'start';
+
+            series.forEach(item => {
+                ctx.strokeStyle = item.color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                item.values.forEach((value, index) => {
+                    const x = box.left + plotWidth * (index + .5) / Math.max(1, labels.length);
+                    const y = yFor(value);
+                    if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+                ctx.fillStyle = item.color;
+                item.values.forEach((value, index) => {
+                    const x = box.left + plotWidth * (index + .5) / Math.max(1, labels.length);
+                    const y = yFor(value);
+                    ctx.beginPath();
+                    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            });
+            addCategoryHits(canvas, labels, series, { ...box, plotWidth, plotHeight });
+            showEmpty(canvas, series.every(s => s.values.every(v => Number(v) === 0)));
+        }
+
+        function drawBars(canvas, labels, series) {
+            const { ctx, width, height } = setup(canvas);
+            const palette = colors();
+            const max = Math.max(1, ...series.flatMap(s => s.values.map(Number)));
+            const box = drawAxes(ctx, width, height, max, labels, palette);
+            const groupWidth = box.plotWidth / Math.max(1, labels.length);
+            const barWidth = Math.max(2, Math.min(28, groupWidth * .72 / series.length));
+            series.forEach((item, seriesIndex) => {
+                ctx.fillStyle = item.color;
+                item.values.forEach((value, index) => {
+                    const number = Number(value);
+                    const x = box.left + groupWidth * index + groupWidth / 2 + (seriesIndex - (series.length - 1) / 2) * barWidth - barWidth / 2;
+                    const barHeight = box.plotHeight * number / max;
+                    ctx.fillRect(x, box.top + box.plotHeight - barHeight, Math.max(1, barWidth - 1), barHeight);
+                });
+            });
+            addCategoryHits(canvas, labels, series, box);
+            showEmpty(canvas, series.every(s => s.values.every(v => Number(v) === 0)));
+        }
+
+        function drawDonut(canvas, labels, values, paletteColors) {
+            const { ctx, width, height } = setup(canvas);
+            const palette = colors();
+            const total = values.reduce((sum, value) => sum + Number(value || 0), 0);
+            showEmpty(canvas, total === 0);
+            if (!total) return;
+            const radius = Math.min(width, height) * .34;
+            const centerX = width / 2;
+            const centerY = height / 2;
+            let angle = -Math.PI / 2;
+            values.forEach((value, index) => {
+                const next = angle + Math.PI * 2 * Number(value) / total;
+                const lineWidth = Math.max(18, radius * .34);
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, radius, angle, next);
+                ctx.strokeStyle = paletteColors[index];
+                ctx.lineWidth = lineWidth;
+                ctx.stroke();
+                if (Number(value) > 0) {
+                    canvas._chartHits.push({
+                        type: 'donut',
+                        centerX,
+                        centerY,
+                        innerRadius: radius - lineWidth / 2,
+                        outerRadius: radius + lineWidth / 2,
+                        startAngle: angle,
+                        endAngle: next,
+                        title: labels[index],
+                        values: [formatValue(value)]
+                    });
+                }
+                angle = next;
+            });
+            ctx.fillStyle = palette.text;
+            ctx.font = '600 24px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(total), centerX, centerY + 4);
+            ctx.fillStyle = palette.muted;
+            ctx.font = '11px system-ui, sans-serif';
+            ctx.fillText(data.totalLabel, centerX, centerY + 22);
+        }
+
+        function render() {
+            drawLines(document.getElementById('attendanceChart'), data.days, data.attendance);
+            drawBars(document.getElementById('adjustmentChart'), data.days, data.adjustments);
+            drawBars(document.getElementById('hoursChart'), data.departments, data.hours);
+            drawBars(document.getElementById('punchVarianceChart'), data.days, data.punchVariance);
+            drawBars(document.getElementById('absenceTypesChart'), data.days, data.absenceTypes);
+            drawSignedLines(document.getElementById('averageVarianceChart'), data.days, data.averageVariance);
+            drawBars(document.getElementById('unresolvedVariancesChart'), data.unresolvedVarianceEmployees, data.unresolvedVariances);
+            drawBars(document.getElementById('punchChangesChart'), data.days, data.punchChanges);
+            drawDonut(document.getElementById('todayChart'), data.today.labels, data.today.values, data.today.colors);
+            drawDonut(document.getElementById('vacationChart'), data.vacation.labels, data.vacation.values, data.vacation.colors);
+        }
+
+        legend('attendance', data.attendance, true);
+        legend('adjustments', data.adjustments, true);
+        legend('hours', data.hours, true);
+        legend('punchVariance', data.punchVariance, true);
+        legend('absenceTypes', data.absenceTypes, true);
+        legend('averageVariance', data.averageVariance, true);
+        legend('unresolvedVariances', data.unresolvedVariances, true);
+        legend('punchChanges', data.punchChanges, true);
+        legend('today', data.today.labels.map((label, i) => ({ label, values: [data.today.values[i]], color: data.today.colors[i] })), true);
+        legend('vacation', data.vacation.labels.map((label, i) => ({ label, values: [data.vacation.values[i]], color: data.vacation.colors[i] })), true);
+        document.querySelectorAll('.chart-canvas-wrap canvas').forEach(canvas => {
+            canvases.push(canvas);
+            bindHover(canvas);
+        });
+        const resizeObserver = new ResizeObserver(render);
+        canvases.forEach(canvas => resizeObserver.observe(canvas.parentElement));
+        new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        render();
+    })();
+</script>
+}

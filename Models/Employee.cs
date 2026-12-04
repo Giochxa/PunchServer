@@ -9,10 +9,23 @@ namespace PunchServerMVC.Models
         public int Id { get; set; }
         public string FullName { get; set; } = string.Empty;
         public string PersonalId { get; set; } = string.Empty;
+        public string? PersonalIdVerificationStatus { get; set; }
+        public string? PersonalIdVerificationApiFullName { get; set; }
+        public DateTime? PersonalIdVerifiedAt { get; set; }
+        public string? TimesheetNumber { get; set; }
         public string UniqueId { get; set; } = string.Empty;
+        public string? PayType { get; set; }
         // Optional fields
         // Allowed values for Gender in UI: "მდედრობითი", "მამრობითი" (or null/empty)
         public string? Gender { get; set; }
+        public string? TelephoneNumber { get; set; }
+        public string? Email { get; set; }
+        public string? Address { get; set; }
+        public string? KioskNote { get; set; }
+        [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Date)]
+        public DateTime? KioskNoteValidFrom { get; set; }
+        [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Date)]
+        public DateTime? KioskNoteValidTo { get; set; }
 
         [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Date)]
         public DateTime? BirthDate { get; set; }
@@ -25,6 +38,7 @@ namespace PunchServerMVC.Models
         public ICollection<Schedule> Schedules { get; set; } = new List<Schedule>();
         public int? OrganisationId { get; set; }
         public int? DepartmentId { get; set; }
+        public int? SubDepartmentId { get; set; }
         public DateTime? EmploymentStartDate { get; set; }
         [DateGreaterThan(nameof(EmploymentStartDate), ErrorMessage = "End date must be after start date.")]
         public DateTime? EmploymentEndDate { get; set; }
@@ -34,5 +48,6 @@ namespace PunchServerMVC.Models
         public int? RemainingVacations { get; set; }
         [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Date)]
         public DateTime? RemainingVacationsFrom { get; set; }
+        public string? WorkingDaysOverride { get; set; }
     }
 }

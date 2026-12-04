@@ -15,5 +15,6 @@ namespace PunchServerMVC.Models.ViewModels
 
         public List<Employee> Employees { get; set; } = new();
         public List<Punch> Punches { get; set; } = new();
+        public Dictionary<int, List<AuditLog>> PunchHistory { get; set; } = new();
     }
 }

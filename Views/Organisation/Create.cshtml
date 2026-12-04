@@ -1,33 +1,33 @@
 @model PunchServerMVC.Models.Organisation
 
 @{
-    ViewData["Title"] = "Create Organisation";
+    ViewData["Title"] = L["CreateOrganisation"];
 }
 
-<h2>Create Organisation</h2>
+<h2>@L["CreateOrganisation"]</h2>
 
 <form asp-action="Create" method="post">
     <div class="mb-3">
-        <label asp-for="OrganisationNumber" class="form-label"></label>
+        <label asp-for="OrganisationNumber" class="form-label">@L["OrganisationNumber"]</label>
         <input asp-for="OrganisationNumber" class="form-control" />
         <span asp-validation-for="OrganisationNumber" class="text-danger"></span>
     </div>
     <div class="mb-3">
-        <label asp-for="Name" class="form-label"></label>
+        <label asp-for="Name" class="form-label">@L["Name"]</label>
         <input asp-for="Name" class="form-control" />
     </div>
     <div class="mb-3">
-        <label asp-for="Description" class="form-label"></label>
+        <label asp-for="Description" class="form-label">@L["Description"]</label>
         <input asp-for="Description" class="form-control" />
     </div>
     <div class="mb-3">
-        <label asp-for="LogoUrl" class="form-label"></label>
+        <label asp-for="LogoUrl" class="form-label">@L["LogoUrl"]</label>
         <input asp-for="LogoUrl" class="form-control" />
     </div>
     <div class="form-check">
         <input asp-for="IsActive" class="form-check-input" />
-        <label asp-for="IsActive" class="form-check-label">Is Active</label>
+        <label asp-for="IsActive" class="form-check-label">@L["IsActive"]</label>
     </div>
-    <button type="submit" class="btn btn-success mt-3">Save</button>
-    <a asp-action="Index" class="btn btn-secondary mt-3">Cancel</a>
+    <button type="submit" class="btn btn-success mt-3">@L["Save"]</button>
+    <a asp-action="Index" class="btn btn-secondary mt-3">@L["Cancel"]</a>
 </form>

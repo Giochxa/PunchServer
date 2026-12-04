@@ -1,0 +1,61 @@
+@model PunchServerMVC.Models.ViewModels.ChartDetailsViewModel
+
+@{
+    ViewData["Title"] = L[Model.TitleKey];
+}
+
+@section Styles {
+    <style>
+        .chart-details-wrap {
+            max-height: calc(100vh - 230px);
+            overflow: auto;
+        }
+        .chart-details-table { min-width: 900px; }
+        .chart-details-table thead { position: sticky; top: 0; z-index: 2; }
+    </style>
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="mb-1">@L[Model.TitleKey]</h2>
+        <div class="text-muted">@(Model.ChartKey == "today" ? DateTime.Today.ToString("dd.MM.yyyy") : Model.MonthValue)</div>
+    </div>
+    <a asp-action="Index"
+       asp-route-monthValue="@Model.MonthValue"
+       asp-route-organisationId="@Model.OrganisationId"
+       asp-route-departmentId="@Model.DepartmentId"
+       asp-route-subDepartmentId="@Model.SubDepartmentId"
+       asp-route-employeeId="@Model.EmployeeId"
+       class="btn btn-outline-secondary">@L["BackToCharts"]</a>
+</div>
+
+<div class="chart-details-wrap">
+    <table class="table table-sm table-bordered table-hover align-middle chart-details-table">
+        <thead>
+            <tr>
+                @foreach (var columnKey in Model.ColumnKeys)
+                {
+                    <th>@L[columnKey]</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr><td colspan="@Model.ColumnKeys.Count" class="text-center text-muted py-4">@L["NoData"]</td></tr>
+            }
+            else
+            {
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>
+                        @foreach (var cell in row.Cells)
+                        {
+                            <td class="@cell.CssClass">@(cell.Localize ? L[cell.Value].Value : cell.Value)</td>
+                        }
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

@@ -2,6 +2,8 @@
 
 @{
     ViewData["Title"] = "Create Vacation";
+    var vacationEmployeeData = ViewBag.VacationEmployeeData ?? new List<object>();
+    var vacationHolidayDates = ViewBag.VacationHolidayDates ?? new List<string>();
 }
 
 <h2>Create Vacation</h2>
@@ -28,14 +30,20 @@
     <div class="row">
         <div class="col-md-6 mb-3">
             <label asp-for="Vacation.StartDate" class="form-label">Start Date</label>
-            <input asp-for="Vacation.StartDate" type="date" class="form-control" />
+            <input asp-for="Vacation.StartDate" type="date" class="form-control vacation-date-input" />
             <span asp-validation-for="Vacation.StartDate" class="text-danger"></span>
         </div>
         <div class="col-md-6 mb-3">
             <label asp-for="Vacation.EndDate" class="form-label">End Date</label>
-            <input asp-for="Vacation.EndDate" type="date" class="form-control" />
+            <input asp-for="Vacation.EndDate" type="date" class="form-control vacation-date-input" />
             <span asp-validation-for="Vacation.EndDate" class="text-danger"></span>
         </div>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Vacation.VacationDays" class="form-label">@L["VacationDays"]</label>
+        <input asp-for="Vacation.VacationDays" type="number" min="1" class="form-control" id="Vacation_VacationDays" />
+        <span asp-validation-for="Vacation.VacationDays" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
@@ -71,6 +79,61 @@
                 allowClear: true,
                 minimumResultsForSearch: 0
             });
+
+            $emp.on('change', updateVacationDays);
         });
+
+        const vacationEmployeeData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(vacationEmployeeData));
+        const vacationHolidayDates = new Set(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(vacationHolidayDates)));
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+        function countCalendarDays(startValue, endValue) {
+            const start = new Date(`${startValue}T00:00:00`);
+            const end = new Date(`${endValue}T00:00:00`);
+            if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 0;
+            return Math.floor((end - start) / 86400000) + 1;
+        }
+
+        function formatLocalDate(date) {
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${date.getFullYear()}-${month}-${day}`;
+        }
+
+        function updateVacationDays() {
+            const employeeId = Number(document.getElementById('vacationEmployeeId')?.value || 0);
+            const startValue = document.getElementById('Vacation_StartDate')?.value;
+            const endValue = document.getElementById('Vacation_EndDate')?.value;
+            const daysInput = document.getElementById('Vacation_VacationDays');
+            if (!employeeId || !startValue || !endValue || !daysInput) return;
+
+            const employee = vacationEmployeeData.find(e => e.id === employeeId);
+            const workingDays = new Set(employee?.workingDays || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+            const start = new Date(`${startValue}T00:00:00`);
+            const end = new Date(`${endValue}T00:00:00`);
+            if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+                daysInput.value = 0;
+                daysInput.max = 0;
+                return;
+            }
+
+            if (start.getTime() === end.getTime()) {
+                daysInput.value = 1;
+                daysInput.max = 1;
+                return;
+            }
+
+            let count = 0;
+            for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+                const iso = formatLocalDate(date);
+                if (workingDays.has(dayNames[date.getDay()]) && !vacationHolidayDates.has(iso)) count++;
+            }
+
+            daysInput.value = count;
+            daysInput.max = countCalendarDays(startValue, endValue);
+        }
+
+        document.querySelectorAll('.vacation-date-input').forEach(input => input.addEventListener('change', updateVacationDays));
+        updateVacationDays();
     </script>
 }

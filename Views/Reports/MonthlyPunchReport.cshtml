@@ -4,29 +4,38 @@
 @using System.Globalization
 
 @{
-    ViewData["Title"] = "Report";
-    bool hasRows = Model?.Rows?.Any() == true;
-    bool singleDay = Model?.Day.HasValue == true;
-    int daysInMonth = DateTime.DaysInMonth(Model.Year, Model.Month);
+    ViewData["Title"] = L["Report"];
+    var report = Model!;
+    bool hasRows = report.Rows.Any();
+    bool singleDay = report.Day.HasValue;
+    int daysInMonth = DateTime.DaysInMonth(report.Year, report.Month);
     var dayNumbers = hasRows
-        ? (singleDay ? new List<int> { Model.Day!.Value } : Enumerable.Range(1, daysInMonth).ToList())
+        ? (singleDay ? new List<int> { report.Day!.Value } : Enumerable.Range(1, daysInMonth).ToList())
         : new List<int>();
-    var activeTab = (Model.ActiveTab ?? "monthly").ToLowerInvariant();
+    var activeTab = (report.ActiveTab ?? "monthly").ToLowerInvariant();
+    var canViewPrivilegedReports = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin)
+        || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR);
     const int worksheetMinHeight = 1800;
-    var salaryExportFileName = $"SalaryExport_{Model.Year}-{Model.Month:D2}.xlsx";
+    var salaryExportFileName = $"SalaryExport_{report.Year}-{report.Month:D2}.xlsx";
 }
 
-<h2 class="text-center">Report</h2>
+<h2 class="text-center">@L["Report"]</h2>
 
 <ul class="nav nav-tabs mb-3">
-    <li class="nav-item"><a class="nav-link @(activeTab == "monthly" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="monthly">Monthly Punch Report</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "worksheet" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="worksheet">Work Sheet</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "vacations" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="vacations">Vacations</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "late" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="late">Late In / Early Out</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "salary" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="salary">Salary Export</a></li>
+    <li class="nav-item"><a class="nav-link @(activeTab == "monthly" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="monthly">@L["MonthlyPunchReport"]</a></li>
+    @if (canViewPrivilegedReports)
+    {
+        <li class="nav-item"><a class="nav-link @(activeTab == "worksheet" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="worksheet">@L["WorkSheet"]</a></li>
+    }
+    <li class="nav-item"><a class="nav-link @(activeTab == "vacations" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="vacations">@L["Vacations"]</a></li>
+    <li class="nav-item"><a class="nav-link @(activeTab == "late" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="late">@L["LateInEarlyOut"]</a></li>
+    @if (canViewPrivilegedReports)
+    {
+        <li class="nav-item"><a class="nav-link @(activeTab == "salary" ? "active" : "")" asp-action="MonthlyPunchReport" asp-route-activeTab="salary">@L["SalaryExport"]</a></li>
+    }
 </ul>
 
-@if (activeTab == "worksheet")
+@if (activeTab == "worksheet" && canViewPrivilegedReports)
 {
     var worksheetYear = Model.Year > 0 ? Model.Year : DateTime.Now.Year;
     var worksheetMonth = Model.Month > 0 ? Model.Month : DateTime.Now.Month;
@@ -99,6 +108,144 @@ else if (activeTab == "vacations")
                 <td>@row.AnnualVacationLimit</td>
                 <td>@row.UsedVacationDays</td>
                 <td>@row.RemainingVacationDays</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+else if (activeTab == "houradjustments" && canViewPrivilegedReports)
+{
+    var adjustmentMonthValue = $"{Model.Year:D4}-{Model.Month:D2}";
+
+    <form method="get" class="row g-2 mb-3">
+        <input type="hidden" name="activeTab" value="houradjustments" />
+
+        <div class="col-md-2">
+            <label class="form-label">Organisation</label>
+            <select name="organisationId" class="form-select">
+                <option value="">Organisation</option>
+                @foreach (var o in Model.Organisations)
+                {
+                    <option value="@o.Id" selected="@(Model.OrganisationId == o.Id ? "selected" : null)">@o.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Department</label>
+            <select name="departmentId" class="form-select">
+                <option value="">Department</option>
+                @foreach (var d in Model.Departments)
+                {
+                    <option value="@d.Id" selected="@(Model.DepartmentId == d.Id ? "selected" : null)">@d.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">Employee</label>
+            <select id="employeeIdHourAdjustmentFilter" name="employeeId" class="form-select">
+                <option value="">Employee</option>
+                @foreach (var e in Model.Employees)
+                {
+                    <option value="@e.Id" selected="@(Model.EmployeeId == e.Id ? "selected" : null)">@e.FullName (@e.PersonalId)</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Month</label>
+            <input type="month" name="salaryMonthValue" value="@adjustmentMonthValue" class="form-control" />
+        </div>
+
+        <div class="col-md-auto d-flex align-items-end">
+            <button type="submit" class="btn btn-primary text-nowrap">Filter</button>
+        </div>
+
+        <div class="col-md-auto d-flex align-items-end">
+            <a asp-action="MonthlyPunchReport" asp-route-activeTab="houradjustments" class="btn btn-outline-secondary text-nowrap">Reset</a>
+        </div>
+    </form>
+
+    <form asp-action="SaveHourAdjustments" method="post" class="row g-2 align-items-end mb-4">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="activeTab" value="houradjustments" />
+        <input type="hidden" name="organisationId" value="@Model.OrganisationId" />
+        <input type="hidden" name="departmentId" value="@Model.DepartmentId" />
+        <input type="hidden" name="employeeId" value="@Model.EmployeeId" />
+        <input type="hidden" name="salaryMonthValue" value="@adjustmentMonthValue" />
+
+        <div class="col-md-2">
+            <label class="form-label">Date</label>
+            <input type="date" name="date" value="@($"{Model.Year:D4}-{Model.Month:D2}-01")" class="form-control" required />
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Type</label>
+            <select name="adjustmentType" id="reportHourAdjustmentType" class="form-select" required>
+                <option value="Overtime">Overtime +</option>
+                <option value="LateComing">Late coming -</option>
+            </select>
+        </div>
+
+        <div class="col-md-1">
+            <label class="form-label">Hours</label>
+            <input type="number" name="hours" id="reportHourAdjustmentHours" min="1" max="9" step="1" class="form-control" required />
+        </div>
+
+        <div class="col-md-4">
+            <label class="form-label">Employees</label>
+            <select id="hourAdjustmentEmployeeIds" name="employeeIds" class="form-select" multiple required>
+                @foreach (var e in Model.Employees)
+                {
+                    <option value="@e.Id">@e.FullName (@e.PersonalId)</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">Note</label>
+            <input type="text" name="note" class="form-control" />
+        </div>
+
+        <div class="col-md-1">
+            <button type="submit" class="btn btn-success w-100">Save</button>
+        </div>
+    </form>
+
+    <table class="table table-bordered table-sm align-middle">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Department</th>
+                <th>Employee</th>
+                <th>Overtime</th>
+                <th>Late coming</th>
+                <th>Note</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var row in Model.HourAdjustmentRows)
+        {
+            <tr>
+                <td>@row.Date.ToString("dd.MM.yyyy")</td>
+                <td>@row.DepartmentName</td>
+                <td>@row.EmployeeName</td>
+                <td class="text-success fw-semibold">@(row.OvertimeHours.HasValue ? $"+{row.OvertimeHours} სთ" : "")</td>
+                <td class="text-danger fw-semibold">@(row.LateComingHours.HasValue ? $"-{row.LateComingHours} სთ" : "")</td>
+                <td>@row.Note</td>
+                <td class="text-end">
+                    <form asp-action="DeleteHourAdjustment" method="post" class="ps-action-group justify-content-end">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" value="@row.Id" />
+                        <input type="hidden" name="organisationId" value="@Model.OrganisationId" />
+                        <input type="hidden" name="departmentId" value="@Model.DepartmentId" />
+                        <input type="hidden" name="employeeId" value="@Model.EmployeeId" />
+                        <input type="hidden" name="salaryMonthValue" value="@adjustmentMonthValue" />
+                        <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]" onclick="return confirm('@L["DeleteHourAdjustmentConfirm"]')"><span class="ps-icon">&#128465;</span></button>
+                    </form>
+                </td>
             </tr>
         }
         </tbody>
@@ -200,7 +347,7 @@ else if (activeTab == "late")
         </table>
     }
 }
-else if (activeTab == "salary")
+else if (activeTab == "salary" && canViewPrivilegedReports)
 {
     var salaryMonthValue = $"{Model.Year:D4}-{Model.Month:D2}";
     var hasSalaryRows = Model.SalaryRows?.Any() == true;
@@ -230,7 +377,18 @@ else if (activeTab == "salary")
             </select>
         </div>
 
-        <div class="col-md-3">
+        <div class="col-md-2">
+            <label class="form-label">@L["SubDepartment"]</label>
+            <select name="subDepartmentId" class="form-select">
+                <option value="">@L["All"]</option>
+                @foreach (var subDepartment in Model.SubDepartments)
+                {
+                    <option value="@subDepartment.Id" selected="@(Model.SubDepartmentId == subDepartment.Id ? "selected" : null)">@subDepartment.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-2">
             <label class="form-label">Employee</label>
             <select id="employeeIdSalaryReport" name="employeeId" class="form-select">
                 <option value="">Employee</option>
@@ -238,6 +396,16 @@ else if (activeTab == "salary")
                 {
                     <option value="@e.Id" selected="@(Model.EmployeeId == e.Id ? "selected" : null)">@e.FullName (@e.PersonalId)</option>
                 }
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label class="form-label">@L["PayType"]</label>
+            <select name="payType" class="form-select">
+                <option value="">@L["AllPayTypes"]</option>
+                <option value="FixedSalary" selected="@(Model.PayType == "FixedSalary" ? "selected" : null)">@L["FixedSalary"]</option>
+                <option value="FixedWithOvertime" selected="@(Model.PayType == "FixedWithOvertime" ? "selected" : null)">@L["FixedWithOvertime"]</option>
+                <option value="HourlyPay" selected="@(Model.PayType == "HourlyPay" ? "selected" : null)">@L["HourlyPay"]</option>
             </select>
         </div>
 
@@ -267,6 +435,7 @@ else if (activeTab == "salary")
                     <tr>
                         <th>პერიოდი</th>
                         <th>თანამშრომელი</th>
+                        <th>ტაბელის ნომერი</th>
                         <th>მომხმარებელი</th>
                         <th>თანამშრომელთა სამუშაო გრაფიკები</th>
                         <th>შეცვლის ბრძანების ტიპი</th>
@@ -290,14 +459,17 @@ else if (activeTab == "salary")
                         <th>კალენდრის დასასრული</th>
                         <th>აქტიურია</th>
                         <th>განთავისუფლება</th>
+                        <th>შემოსვლა</th>
+                        <th>გასვლა</th>
                     </tr>
                 </thead>
                 <tbody>
-                @foreach (var row in Model.SalaryRows)
+                @foreach (var row in report.SalaryRows)
                 {
                     <tr>
                         <td>@row.PeriodDate.ToString("dd.MM.yyyy")</td>
                         <td>@row.EmployeeName</td>
+                        <td>@row.TimesheetNumber</td>
                         <td>@row.User</td>
                         <td>@row.ScheduleName</td>
                         <td>@row.ChangeCommandType</td>
@@ -321,6 +493,8 @@ else if (activeTab == "salary")
                         <td>@(row.CalendarEnd?.ToString("dd.MM.yyyy HH:mm:ss") ?? "")</td>
                         <td>@row.Active</td>
                         <td>@row.Release</td>
+                        <td>@(row.ActualPunchIn?.ToString("dd.MM.yyyy HH:mm:ss") ?? "")</td>
+                        <td>@(row.ActualPunchOut?.ToString("dd.MM.yyyy HH:mm:ss") ?? "")</td>
                     </tr>
                 }
                 </tbody>
@@ -407,7 +581,7 @@ else
                         <td>@row.PersonalId</td>
                         @foreach (var d in dayNumbers)
                         {
-                            var day = row.Days.FirstOrDefault(x => (x.PunchIn?.Day ?? x.PunchOut?.Day) == d);
+                            var day = row.Days.FirstOrDefault(x => x.DayNumber == d);
                             <td>
                                 @if (day?.PunchIn != null)
                                 {
@@ -464,18 +638,38 @@ else
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-    @if ((hasRows && activeTab == "monthly") || (activeTab == "salary" && Model.SalaryRows?.Any() == true))
+    @if ((hasRows && activeTab == "monthly") || (canViewPrivilegedReports && activeTab == "salary" && Model.SalaryRows?.Any() == true))
     {
         <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
     }
     <script>
         $(function () {
-            $('#employeeIdReport, #employeeIdVacationReport, #employeeIdLateReport, #employeeIdSalaryReport').select2({
+            $('#employeeIdReport, #employeeIdVacationReport, #employeeIdLateReport, #employeeIdSalaryReport, #employeeIdHourAdjustmentFilter').select2({
                 width: 'resolve',
                 placeholder: 'Employee',
                 allowClear: true,
                 minimumResultsForSearch: 0
             });
+            $('#hourAdjustmentEmployeeIds').select2({
+                width: 'resolve',
+                placeholder: 'Employees',
+                minimumResultsForSearch: 0
+            });
+
+            function syncReportHourAdjustmentMax() {
+                const type = document.getElementById('reportHourAdjustmentType');
+                const hours = document.getElementById('reportHourAdjustmentHours');
+                if (!type || !hours) return;
+
+                const max = type.value === 'LateComing' ? 15 : 9;
+                hours.max = max;
+                if (Number(hours.value) > max) {
+                    hours.value = max;
+                }
+            }
+
+            $('#reportHourAdjustmentType').on('change', syncReportHourAdjustmentMax);
+            syncReportHourAdjustmentMax();
         });
     </script>
     @if (hasRows && activeTab == "monthly")
@@ -580,7 +774,7 @@ else
                         @for (var i = 0; i < dayNumbers.Count; i++)
                         {
                             var dayNumber = dayNumbers[i];
-                            var day = row.Days.FirstOrDefault(x => (x.PunchIn?.Day ?? x.PunchOut?.Day) == dayNumber);
+                            var day = row.Days.FirstOrDefault(x => x.DayNumber == dayNumber);
                             var punchInIso = day?.PunchIn?.ToString("yyyy-MM-ddTHH:mm:ss");
                             var punchOutIso = day?.PunchOut?.ToString("yyyy-MM-ddTHH:mm:ss");
                             var differenceText = day?.DifferenceHours?.ToString("0.##") ?? "";
@@ -652,7 +846,7 @@ else
             })();
         </script>
     }
-    @if (activeTab == "salary" && Model.SalaryRows?.Any() == true)
+    @if (canViewPrivilegedReports && activeTab == "salary" && Model.SalaryRows?.Any() == true)
     {
         <script>
             (function () {
@@ -670,10 +864,10 @@ else
                             const cell = worksheet[address];
                             if (!cell || cell.v === null || cell.v === undefined || cell.v === '') continue;
 
-                            if ([5, 6, 12, 13, 14, 16, 23].includes(c) && !isNaN(Number(cell.v))) {
+                            if ([6, 7, 13, 14, 15, 17, 24].includes(c) && !isNaN(Number(cell.v))) {
                                 cell.v = Number(cell.v);
                                 cell.t = 'n';
-                                if (c === 23) {
+                                if (c === 24) {
                                     cell.z = '0';
                                 } else {
                                     delete cell.z;
@@ -685,11 +879,12 @@ else
                     }
 
                     worksheet['!cols'] = [
-                        { wch: 12 }, { wch: 28 }, { wch: 14 }, { wch: 24 }, { wch: 20 },
+                        { wch: 12 }, { wch: 28 }, { wch: 16 }, { wch: 14 }, { wch: 24 }, { wch: 20 },
                         { wch: 12 }, { wch: 12 }, { wch: 24 }, { wch: 16 }, { wch: 16 },
                         { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 14 },
                         { wch: 22 }, { wch: 16 }, { wch: 30 }, { wch: 22 }, { wch: 18 },
-                        { wch: 18 }, { wch: 18 }, { wch: 22 }, { wch: 10 }, { wch: 16 }
+                        { wch: 18 }, { wch: 18 }, { wch: 22 }, { wch: 10 }, { wch: 16 },
+                        { wch: 22 }, { wch: 22 }
                     ];
 
                     const workbook = XLSX.utils.book_new();

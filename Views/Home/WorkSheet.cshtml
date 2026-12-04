@@ -11,7 +11,8 @@
 
 @{
     const int MaxDays = 31;
-    var daysInMonth = DateTime.DaysInMonth(Model.Year, Model.Month);
+    var sheet = Model!;
+    var daysInMonth = DateTime.DaysInMonth(sheet.Year, sheet.Month);
 
     // Lists from controller
     var organisations = ViewBag.Organisations as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
@@ -20,7 +21,7 @@
     int? selectedOrgId = ViewBag.SelectedOrganisationId as int?;
     int? selectedDeptId = ViewBag.SelectedDepartmentId as int?;
 
-    var monthValue = $"{Model.Year:D4}-{Model.Month:D2}";
+    var monthValue = $"{sheet.Year:D4}-{sheet.Month:D2}";
     ViewData["Title"] = "Work Sheet";
 
     string GetStatus(IReadOnlyList<PunchServerMVC.Models.ViewModels.WorkSheetDayEntry> entries, int day)
@@ -397,6 +398,90 @@
 
                 var table = document.createElement('table');
                 table.id = 'export-composite';
+                var organisationName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.OrganisationName ?? string.Empty));
+                var departmentName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(string.IsNullOrWhiteSpace(Model.Department) ? "-" : Model.Department));
+                var identificationCode = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.IdentificationCode ?? string.Empty));
+                var formDate = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.FormDate.ToString("dd.MM.yyyy")));
+                var periodText = @Html.Raw(System.Text.Json.JsonSerializer.Serialize($"{Model.PeriodStart:dd.MM.yyyy} - {Model.PeriodEnd:dd.MM.yyyy}"));
+
+                var textAttachment = '\u10D3\u10D0\u10DC\u10D0\u10E0\u10D7\u10D8 N2';
+                var textTitle = '\u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD \u10D3\u10E0\u10DD\u10D8\u10E1 \u10D0\u10E6\u10E0\u10D8\u10EA\u10EE\u10D5\u10D8\u10E1 \u10E4\u10DD\u10E0\u10DB\u10D0';
+                var textOrganisation = '\u10DD\u10E0\u10D2\u10D0\u10DC\u10D8\u10D6\u10D0\u10EA\u10D8\u10D8\u10E1 \u10D3\u10D0\u10E1\u10D0\u10EE\u10D4\u10DA\u10D4\u10D1\u10D0';
+                var textStructure = '\u10E1\u10E2\u10E0\u10E3\u10E5\u10E2\u10E3\u10E0\u10E3\u10DA\u10D8 \u10D4\u10E0\u10D7\u10D4\u10E3\u10DA\u10D8';
+                var textIdCode = '\u10E1\u10D0\u10D8\u10D3\u10D4\u10DC\u10E2\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10DD \u10D9\u10DD\u10D3\u10D8';
+                var textFormDate = '\u10E8\u10D4\u10D3\u10D2\u10D4\u10DC\u10D8\u10E1 \u10D7\u10D0\u10E0\u10D8\u10E6\u10D8';
+                var textPeriod = '\u10E1\u10D0\u10D0\u10DC\u10D2\u10D0\u10E0\u10D8\u10E8\u10DD \u10DE\u10D4\u10E0\u10D8\u10DD\u10D3\u10D8';
+
+                table.appendChild(tr([td('', TOTAL_COLS - 7, 1), td(textAttachment, 7, 1)]));
+                table.appendChild(tr([td(textTitle, TOTAL_COLS, 1)]));
+                table.appendChild(tr([td('', TOTAL_COLS, 1)]));
+
+                var LEFT = 30;
+                var RIGHT = TOTAL_COLS - LEFT;
+                table.appendChild(tr([td(textOrganisation, 8, 1), td(organisationName, LEFT - 8, 1), td(textFormDate, RIGHT, 1)]));
+                table.appendChild(tr([td(textStructure, 8, 1), td(departmentName, LEFT - 8, 1), td('', RIGHT, 1)]));
+                table.appendChild(tr([td(textIdCode, 8, 1), td(identificationCode, LEFT - 8, 1), td(formDate, RIGHT, 1)]));
+                table.appendChild(tr([td('', LEFT, 1), td(textPeriod, RIGHT, 1)]));
+                table.appendChild(tr([td('', LEFT, 1), td(periodText, RIGHT, 1)]));
+                table.appendChild(tr([td('', TOTAL_COLS, 1)]));
+
+                var source = document.querySelector('#print-area table.t12');
+                if (source) {
+                    var cloned = source.cloneNode(true);
+                    var headRow1 = cloned.tHead && cloned.tHead.rows && cloned.tHead.rows[0];
+                    if (headRow1 && headRow1.cells && headRow1.cells.length >= 2) {
+                        headRow1.cells[1].colSpan = 2;
+                    }
+
+                    var theadRows = cloned.tHead ? cloned.tHead.rows : null;
+                    if (theadRows && theadRows.length) {
+                        var lastHeadRow = theadRows[theadRows.length - 1];
+                        if (lastHeadRow && lastHeadRow.cells && lastHeadRow.cells.length >= 2) {
+                            lastHeadRow.cells[1].colSpan = 2;
+                        }
+                    }
+
+                    var bodyRows = cloned.tBodies && cloned.tBodies[0] ? cloned.tBodies[0].rows : [];
+                    Array.prototype.forEach.call(bodyRows, function (row) {
+                        var nameTd = row.querySelector('td.namepos');
+                        if (!nameTd) return;
+
+                        var nm = nameTd.querySelector('.nm');
+                        var pos = nameTd.querySelector('.pos');
+                        var nameText = nm ? nm.textContent.trim() : nameTd.textContent.trim();
+                        var posText = pos ? pos.textContent.trim() : "";
+
+                        nameTd.textContent = nameText;
+                        var posTd = document.createElement('td');
+                        posTd.textContent = posText;
+                        posTd.className = "left";
+                        row.insertBefore(posTd, nameTd.nextSibling);
+                    });
+
+                    cloned.querySelectorAll('tr').forEach(function (r) {
+                        table.appendChild(r.cloneNode(true));
+                    });
+                }
+
+                table.appendChild(tr([td('', TOTAL_COLS, 1)]));
+                table.appendChild(tr([
+                    td('\u10DE\u10D0\u10E1\u10E3\u10EE\u10D8\u10E1\u10DB\u10D2\u10D4\u10D1\u10D4\u10DA\u10D8 \u10DE\u10D8\u10E0\u10D8', 16, 1),
+                    td('\u10DD\u10E0\u10D2\u10D0\u10DC\u10D8\u10D6\u10D0\u10EA\u10D8\u10D8\u10E1/\u10E1\u10E2\u10E0\u10E3\u10E5\u10E2\u10E3\u10E0\u10E3\u10DA\u10D8 \u10D4\u10E0\u10D7\u10D4\u10E3\u10DA\u10D8\u10E1 \u10EE\u10D4\u10DA\u10DB\u10EB\u10E6\u10D5\u10D0\u10DC\u10D4\u10DA\u10D8', 16, 1),
+                    td('', TOTAL_COLS - 32, 1)
+                ]));
+                table.appendChild(tr([
+                    td('\u10D7\u10D0\u10DC\u10D0\u10DB\u10D3\u10D4\u10D1\u10DD\u10D1\u10D0 ___________________________', 16, 1),
+                    td('\u10D7\u10D0\u10DC\u10D0\u10DB\u10D3\u10D4\u10D1\u10DD\u10D1\u10D0 ___________________________', 16, 1),
+                    td('\u00AB ____ \u00BB ____________________ 20____ \u10EC.', TOTAL_COLS - 32, 1)
+                ]));
+                table.appendChild(tr([
+                    td('\u10EE\u10D4\u10DA\u10DB\u10DD\u10EC\u10D4\u10E0\u10D0 ______________________________', 16, 1),
+                    td('\u10EE\u10D4\u10DA\u10DB\u10DD\u10EC\u10D4\u10E0\u10D0 ______________________________', 16, 1),
+                    td('', TOTAL_COLS - 32, 1)
+                ]));
+
+                document.body.appendChild(table);
+                return table;
 
                 // --- Title area ---
                 table.appendChild(tr([
@@ -515,6 +600,41 @@ if (source) {
                     td('ხელმოწერა ______________________________', 16, 1),
                     td('', TOTAL_COLS - 32, 1)
                 ]));
+
+                if (table.rows.length >= 7) {
+                    table.rows[0].cells[1].textContent = 'დანართი N2';
+                    table.rows[1].cells[0].textContent = 'სამუშაო დროის აღრიცხვის ფორმა';
+                    table.rows[3].cells[0].textContent = 'ორგანიზაციის დასახელება';
+                    table.rows[3].cells[1].textContent = organisationName;
+                    table.rows[3].cells[2].textContent = 'შედგენის თარიღი';
+                    table.rows[4].cells[0].textContent = 'სტრუქტურული ერთეული';
+                    table.rows[4].cells[1].textContent = departmentName;
+                    table.rows[4].cells[2].textContent = formDate;
+                    table.rows[5].cells[1].textContent = 'საანგარიშო პერიოდი';
+                    table.rows[6].cells[1].textContent = periodText;
+                }
+
+                if (table.rows.length >= 5) {
+                    if (table.rows[4].cells[0].textContent !== '\u10E1\u10E2\u10E0\u10E3\u10E5\u10E2\u10E3\u10E0\u10E3\u10DA\u10D8 \u10D4\u10E0\u10D7\u10D4\u10E3\u10DA\u10D8') {
+                        table.rows[4].parentNode.insertBefore(tr([
+                            td('\u10E1\u10E2\u10E0\u10E3\u10E5\u10E2\u10E3\u10E0\u10E3\u10DA\u10D8 \u10D4\u10E0\u10D7\u10D4\u10E3\u10DA\u10D8', 8, 1),
+                            td(departmentName, LEFT - 8, 1),
+                            td('', RIGHT, 1)
+                        ]), table.rows[4]);
+                    }
+                    table.rows[0].cells[1].textContent = '\u10D3\u10D0\u10DC\u10D0\u10E0\u10D7\u10D8 N2';
+                    table.rows[1].cells[0].textContent = '\u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD \u10D3\u10E0\u10DD\u10D8\u10E1 \u10D0\u10E6\u10E0\u10D8\u10EA\u10EE\u10D5\u10D8\u10E1 \u10E4\u10DD\u10E0\u10DB\u10D0';
+                    table.rows[3].cells[0].textContent = '\u10DD\u10E0\u10D2\u10D0\u10DC\u10D8\u10D6\u10D0\u10EA\u10D8\u10D8\u10E1 \u10D3\u10D0\u10E1\u10D0\u10EE\u10D4\u10DA\u10D4\u10D1\u10D0';
+                    table.rows[3].cells[1].textContent = organisationName;
+                    table.rows[3].cells[2].textContent = '\u10E8\u10D4\u10D3\u10D2\u10D4\u10DC\u10D8\u10E1 \u10D7\u10D0\u10E0\u10D8\u10E6\u10D8';
+                    table.rows[4].cells[0].textContent = '\u10E1\u10E2\u10E0\u10E3\u10E5\u10E2\u10E3\u10E0\u10E3\u10DA\u10D8 \u10D4\u10E0\u10D7\u10D4\u10E3\u10DA\u10D8';
+                    table.rows[4].cells[1].textContent = departmentName;
+                    table.rows[5].cells[0].textContent = '\u10E1\u10D0\u10D8\u10D3\u10D4\u10DC\u10E2\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10DD \u10D9\u10DD\u10D3\u10D8';
+                    table.rows[5].cells[1].textContent = identificationCode;
+                    table.rows[5].cells[2].textContent = formDate;
+                    table.rows[6].cells[1].textContent = '\u10E1\u10D0\u10D0\u10DC\u10D2\u10D0\u10E0\u10D8\u10E8\u10DD \u10DE\u10D4\u10E0\u10D8\u10DD\u10D3\u10D8';
+                    table.rows[7].cells[1].textContent = periodText;
+                }
 
                 document.body.appendChild(table);
                 return table;
@@ -911,7 +1031,7 @@ ws["!cols"][sigCol] = { wch: 22 };   // adjust (e.g. 26) if you want wider
 
         <tbody>
             @{ int idx = 1; }
-            @foreach (var emp in Model.EmployeeSheets)
+            @foreach (var emp in sheet.EmployeeSheets)
             {
                 <tr>
                     <td>@idx</td>

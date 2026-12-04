@@ -1,38 +1,51 @@
 @model PunchServerMVC.Models.ViewModels.DepartmentFormViewModel
 
 @{
-    ViewData["Title"] = "Create Department";
+    ViewData["Title"] = L["CreateDepartment"];
+    var selectedWorkingDays = PunchServerMVC.Services.VacationDayCalculator.ParseWorkingDays(Model.Department.WorkingDays);
 }
 
-<h2>Create Department</h2>
+<h2>@L["CreateDepartment"]</h2>
 
 <form asp-action="Create" method="post">
     <div class="mb-3">
-        <label asp-for="Department.Name" class="form-label"></label>
+        <label asp-for="Department.Name" class="form-label">@L["Name"]</label>
         <input asp-for="Department.Name" class="form-control" />
         <span asp-validation-for="Department.Name" class="text-danger"></span>
     </div>
     <div class="mb-3">
-        <label asp-for="Department.Description" class="form-label"></label>
+        <label asp-for="Department.Description" class="form-label">@L["Description"]</label>
         <input asp-for="Department.Description" class="form-control" />
     </div>
     <div class="mb-3">
-        <label asp-for="Department.OrganisationId" class="form-label">Organisation</label>
+        <label asp-for="Department.OrganisationId" class="form-label">@L["Organisation"]</label>
         <select asp-for="Department.OrganisationId" class="form-select"
                 asp-items="@(new SelectList(Model.Organisations, "Id", "Name"))">
-            <option value="">-- Select Organisation --</option>
+            <option value="">-- @L["SelectOrganisation"] --</option>
         </select>
         <span asp-validation-for="Department.OrganisationId" class="text-danger"></span>
     </div>
     <div class="mb-3">
-        <label asp-for="Department.VacationsPerYear" class="form-label">Vacations Per Year</label>
+        <label asp-for="Department.VacationsPerYear" class="form-label">@L["VacationsPerYear"]</label>
         <input asp-for="Department.VacationsPerYear" type="number" min="0" class="form-control" />
         <span asp-validation-for="Department.VacationsPerYear" class="text-danger"></span>
     </div>
+    <div class="mb-3">
+        <label class="form-label">@L["WorkingDays"]</label>
+        <div>
+            @foreach (DayOfWeek day in Enum.GetValues(typeof(DayOfWeek)))
+            {
+                <label class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="workingDays" value="@day" checked="@(selectedWorkingDays.Contains(day))" />
+                    <span class="form-check-label">@L[day.ToString()]</span>
+                </label>
+            }
+        </div>
+    </div>
     <div class="form-check">
         <input asp-for="Department.IsActive" class="form-check-input" />
-        <label asp-for="Department.IsActive" class="form-check-label">Is Active</label>
+        <label asp-for="Department.IsActive" class="form-check-label">@L["IsActive"]</label>
     </div>
-    <button type="submit" class="btn btn-success mt-3">Save</button>
-    <a asp-action="Index" class="btn btn-secondary mt-3">Cancel</a>
+    <button type="submit" class="btn btn-success mt-3">@L["Save"]</button>
+    <a asp-action="Index" class="btn btn-secondary mt-3">@L["Cancel"]</a>
 </form>

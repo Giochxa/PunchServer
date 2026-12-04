@@ -27,5 +27,7 @@ namespace PunchServerMVC.Models
         public int? OrganisationId { get; set; }
 
         public int? VacationsPerYear { get; set; }
+
+        public string? WorkingDays { get; set; }
     }
 }

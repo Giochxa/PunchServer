@@ -33,16 +33,17 @@ namespace PunchServerMVC.Models.ViewModels
         public bool IsPunch { get; set; }
 
         // Common
-        public string EmployeeName { get; set; }
+        public string EmployeeName { get; set; } = string.Empty;
 
         // For punches
         public int? PunchId { get; set; } // ADDED for CRUD operations
         public DateTime PunchTime { get; set; }
-        public string PunchType { get; set; } // ADDED for In/Out display
+        public string PunchType { get; set; } = string.Empty; // ADDED for In/Out display
         public string? Note { get; set; }
         public bool IsManualCreated { get; set; }
         public bool IsManualEdited { get; set; }
         public bool IsAutoPunchOut { get; set; }
+        public bool IsWebPunch { get; set; }
         public string? PunchImageUrl { get; set; }
         public DateTime? PunchCreatedAt { get; set; }
 
@@ -53,6 +54,7 @@ namespace PunchServerMVC.Models.ViewModels
         public string ScheduleType { get; set; } = string.Empty;
         public string? ScheduleNote { get; set; }
         public bool IsNightShift { get; set; }
+        public bool IsOvernightShift { get; set; }
         public bool IsScheduleContinuation { get; set; }
         public int? EmployeeId { get; set; }
         public bool IsLate { get; set; }
@@ -66,6 +68,13 @@ namespace PunchServerMVC.Models.ViewModels
         public DateTime? VacationStartDate { get; set; }
         public DateTime? VacationEndDate { get; set; }
         public string? VacationNotes { get; set; }
+
+        // For manual hour adjustments
+        public bool IsHourAdjustment { get; set; }
+        public int? HourAdjustmentId { get; set; }
+        public int? OvertimeHours { get; set; }
+        public int? LateComingHours { get; set; }
+        public string? HourAdjustmentNote { get; set; }
     }
 
     public class CalendarDayInfo
@@ -84,5 +93,6 @@ namespace PunchServerMVC.Models.ViewModels
         public List<CalendarEntry> Punches { get; set; } = new();
         public List<CalendarEntry> Schedules { get; set; } = new();
         public List<CalendarEntry> Vacations { get; set; } = new();
+        public List<CalendarEntry> HourAdjustments { get; set; } = new();
     }
 }

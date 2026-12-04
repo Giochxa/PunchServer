@@ -1,0 +1,88 @@
+@model PunchServerMVC.Models.ViewModels.ScheduledWorkedDetailsViewModel
+
+@{
+    ViewData["Title"] = L["ScheduledWorkedDetails"];
+    var scheduledTotal = Model.Rows
+        .GroupBy(row => row.DepartmentName)
+        .Sum(group => Math.Round(group.Sum(row => row.ScheduledHours), 1));
+    var workedTotal = Model.Rows
+        .GroupBy(row => row.DepartmentName)
+        .Sum(group => Math.Round(group.Sum(row => row.WorkedHours), 1));
+    var differenceTotal = workedTotal - scheduledTotal;
+}
+
+@section Styles {
+    <style>
+        .scheduled-worked-details-wrap {
+            max-height: calc(100vh - 230px);
+            overflow: auto;
+        }
+
+        .scheduled-worked-details-table {
+            min-width: 980px;
+        }
+
+        .scheduled-worked-details-table thead {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+    </style>
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h2 class="mb-1">@L["ScheduledWorkedDetails"]</h2>
+        <div class="text-muted">@Model.MonthValue</div>
+    </div>
+    <a asp-action="Index"
+       asp-route-monthValue="@Model.MonthValue"
+       asp-route-organisationId="@Model.OrganisationId"
+       asp-route-departmentId="@Model.DepartmentId"
+       asp-route-subDepartmentId="@Model.SubDepartmentId"
+       asp-route-employeeId="@Model.EmployeeId"
+       class="btn btn-outline-secondary">
+        @L["BackToCharts"]
+    </a>
+</div>
+
+<div class="scheduled-worked-details-wrap">
+    <table class="table table-sm table-bordered table-hover align-middle scheduled-worked-details-table">
+        <thead>
+            <tr>
+                <th>@L["Date"]</th>
+                <th>@L["Department"]</th>
+                <th>@L["Employee"]</th>
+                <th class="text-end">@L["ScheduledHours"]</th>
+                <th>@L["PunchIn"]</th>
+                <th>@L["PunchOut"]</th>
+                <th class="text-end">@L["WorkedHours"]</th>
+                <th class="text-end">@L["Difference"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    <td>@row.Date.ToString("dd.MM.yyyy")</td>
+                    <td>@row.DepartmentName</td>
+                    <td>@row.EmployeeName</td>
+                    <td class="text-end">@row.ScheduledHours.ToString("0.##")</td>
+                    <td>@(row.PunchIn?.ToString("dd.MM.yyyy HH:mm") ?? "-")</td>
+                    <td>@(row.PunchOut?.ToString("dd.MM.yyyy HH:mm") ?? "-")</td>
+                    <td class="text-end">@row.WorkedHours.ToString("0.##")</td>
+                    <td class="text-end @(row.Difference < 0 ? "text-danger" : row.Difference > 0 ? "text-success" : "")">@row.Difference.ToString("+0.##;-0.##;0")</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="fw-semibold">
+                <td colspan="3">@L["Total"]</td>
+                <td class="text-end">@scheduledTotal.ToString("0.##")</td>
+                <td colspan="2"></td>
+                <td class="text-end">@workedTotal.ToString("0.##")</td>
+                <td class="text-end @(differenceTotal < 0 ? "text-danger" : differenceTotal > 0 ? "text-success" : "")">@differenceTotal.ToString("+0.##;-0.##;0")</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>

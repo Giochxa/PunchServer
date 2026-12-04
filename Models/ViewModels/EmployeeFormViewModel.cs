@@ -8,6 +8,7 @@ namespace PunchServerMVC.Models.ViewModels
         public Employee Employee { get; set; } = new();
         public List<Organisation> Organisations { get; set; } = new();
         public List<Department> Departments { get; set; } = new();
+        public List<SubDepartment> SubDepartments { get; set; } = new();
         public PunchLogViewModel PunchLog { get; set; } = new();
         public string? EffectivePhotoUrl { get; set; }
     }

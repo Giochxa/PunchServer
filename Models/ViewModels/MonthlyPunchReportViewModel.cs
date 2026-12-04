@@ -9,6 +9,7 @@ namespace PunchServerMVC.Models.ViewModels
         public string ActiveTab { get; set; } = "monthly";
         public int? OrganisationId { get; set; }
         public int? DepartmentId { get; set; }
+        public int? SubDepartmentId { get; set; }
         public int? EmployeeId { get; set; }
         public int Year { get; set; }
         public int Month { get; set; }
@@ -21,12 +22,15 @@ namespace PunchServerMVC.Models.ViewModels
         public int? LateInMinutes { get; set; }
         public int? EarlyOutMinutes { get; set; }
         public int? OvertimeMinutes { get; set; }
+        public string? PayType { get; set; }
         public List<Organisation> Organisations { get; set; } = new();
         public List<Department> Departments { get; set; } = new();
+        public List<SubDepartment> SubDepartments { get; set; } = new();
         public List<Employee> Employees { get; set; } = new();
 
         public List<MonthlyPunchRow> Rows { get; set; } = new();
         public List<VacationReportRow> VacationRows { get; set; } = new();
+        public List<HourAdjustmentReportRow> HourAdjustmentRows { get; set; } = new();
         public List<LateEarlyReportRow> LateRows { get; set; } = new();
         public List<SalaryExportRow> SalaryRows { get; set; } = new();
     }
@@ -46,7 +50,7 @@ namespace PunchServerMVC.Models.ViewModels
         public DateTime? PunchIn { get; set; }
         public DateTime? PunchOut { get; set; }
         public double? DifferenceHours { get; set; }
-        public int DayNumber => PunchIn?.Day ?? PunchOut?.Day ?? 0;
+        public int DayNumber { get; set; }
     }
 
     public class VacationReportRow
@@ -71,10 +75,32 @@ namespace PunchServerMVC.Models.ViewModels
         public int OvertimeMinutes { get; set; }
     }
 
+    public class HourAdjustmentReportRow
+    {
+        public int Id { get; set; }
+        public DateTime Date { get; set; }
+        public int EmployeeId { get; set; }
+        public string EmployeeName { get; set; } = string.Empty;
+        public string DepartmentName { get; set; } = string.Empty;
+        public int? OvertimeHours { get; set; }
+        public int? LateComingHours { get; set; }
+        public string Note { get; set; } = string.Empty;
+        public List<HourAdjustmentHistoryItem> History { get; set; } = new();
+    }
+
+    public class HourAdjustmentHistoryItem
+    {
+        public DateTime TimestampUtc { get; set; }
+        public string ActorName { get; set; } = string.Empty;
+        public string Action { get; set; } = string.Empty;
+        public string Details { get; set; } = string.Empty;
+    }
+
     public class SalaryExportRow
     {
         public DateTime PeriodDate { get; set; }
         public string EmployeeName { get; set; } = string.Empty;
+        public string TimesheetNumber { get; set; } = string.Empty;
         public string User { get; set; } = string.Empty;
         public string ScheduleName { get; set; } = string.Empty;
         public string ChangeCommandType { get; set; } = string.Empty;
@@ -98,6 +124,8 @@ namespace PunchServerMVC.Models.ViewModels
         public DateTime? CalendarEnd { get; set; }
         public int Active { get; set; } = 1;
         public string Release { get; set; } = string.Empty;
+        public DateTime? ActualPunchIn { get; set; }
+        public DateTime? ActualPunchOut { get; set; }
     }
 
 }

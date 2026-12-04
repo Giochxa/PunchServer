@@ -1,18 +1,81 @@
 @model PunchServerMVC.Models.ViewModels.EmployeeFormViewModel
 
 @{
-    ViewData["Title"] = "Edit Employee";
+    ViewData["Title"] = L["EditEmployee"];
     var activeTab = ((ViewBag.ActiveTab as string) ?? "details").ToLowerInvariant();
     var hidePunchImages = (ViewBag.HidePunchImages as bool?) ?? false;
     var hideProfilePictures = (ViewBag.HideProfilePictures as bool?) ?? false;
+    var clearEmployeeNoteConfirm = System.Text.Json.JsonSerializer.Serialize(L["ClearEmployeeNoteConfirm"].Value);
+    var personalIdVerificationStatus = Model.Employee.PersonalIdVerificationStatus ?? "";
+    var personalIdVerificationMessage = personalIdVerificationStatus switch
+    {
+        "match" => L["PersonalIdVerified"].Value,
+        "found" => L["PersonalIdFullNameFound"].Value,
+        "mismatch" => L["PersonalIdNameMismatch"].Value,
+        "notFound" => L["PersonalIdNotFound"].Value,
+        "invalid" => L["PersonalIdVerificationInvalid"].Value,
+        "error" => L["PersonalIdVerificationUnavailable"].Value,
+        _ => L["VerifyPersonalId"].Value
+    };
+    var personalIdVerificationApiFullName = Model.Employee.PersonalIdVerificationApiFullName ?? "";
+    var employeeWorkingDaysOverride = PunchServerMVC.Services.VacationDayCalculator.ParseWorkingDays(Model.Employee.WorkingDaysOverride);
+    var useWorkingDaysOverride = !string.IsNullOrWhiteSpace(Model.Employee.WorkingDaysOverride);
+    var weekDaysMondayFirst = new[]
+    {
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday,
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday
+    };
 }
 
-<h2>Edit Employee</h2>
+<h2>@L["EditEmployee"]</h2>
+<style>
+    .age-warning {
+        color: #dc3545 !important;
+        border-color: #dc3545 !important;
+    }
+
+    .inline-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+    }
+
+    #verifyPersonalIdButton {
+        width: 42px;
+        min-width: 42px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+    }
+</style>
 
 <ul class="nav nav-tabs mb-3" role="tablist">
-    <li class="nav-item"><button class="nav-link @(activeTab == "details" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#employee-details" type="button">Details</button></li>
-    <li class="nav-item"><button class="nav-link @(activeTab == "punchlog" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#employee-punchlog" type="button">Punch Log</button></li>
+    <li class="nav-item"><button class="nav-link @(activeTab == "details" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#employee-details" type="button">@L["Details"]</button></li>
+    <li class="nav-item"><button class="nav-link @(activeTab == "notes" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#employee-notes" type="button">@L["Notes"]</button></li>
+    <li class="nav-item"><button class="nav-link @(activeTab == "punchlog" ? "active" : "")" data-bs-toggle="tab" data-bs-target="#employee-punchlog" type="button">@L["PunchLog"]</button></li>
 </ul>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
 
 <div class="tab-content">
     <div class="tab-pane fade @(activeTab == "details" ? "show active" : "")" id="employee-details">
@@ -22,133 +85,258 @@
 
             <input type="hidden" asp-for="Employee.Id" />
             <input type="hidden" asp-for="Employee.PhotoUrl" />
-
-            @if (!hideProfilePictures && !string.IsNullOrWhiteSpace(Model.EffectivePhotoUrl))
-            {
-                var photoPath = $"/profile_images/{Model.EffectivePhotoUrl}";
-                <div class="mb-3">
-                    <label class="form-label d-block">Profile Picture</label>
-                    <img src="@photoPath"
-                         alt="Profile picture"
-                         style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #dee2e6;" />
-                </div>
-            }
+            <input type="hidden" id="verifyPersonalIdOnSave" name="verifyPersonalIdOnSave" value="false" />
 
             @if (!hideProfilePictures)
             {
-                <div class="mb-3">
-                    <label class="form-label">Change Profile Picture</label>
-                    <input type="file" name="profileImage" class="form-control" accept="image/*" />
+                <div class="row mb-3 align-items-end">
+                    <div class="col-md-auto">
+                        <label class="form-label d-block">@L["ProfilePicture"]</label>
+                        @if (!string.IsNullOrWhiteSpace(Model.EffectivePhotoUrl))
+                        {
+                            var photoPath = $"/profile_images/{Model.EffectivePhotoUrl}";
+                            <img src="@photoPath"
+                                 alt="Profile picture"
+                                 style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #dee2e6;" />
+                        }
+                    </div>
+                    <div class="col-md-auto">
+                        <label class="form-label d-block">@L["ChangeProfilePicture"]</label>
+                        <div class="d-flex align-items-center gap-2">
+                            <label for="profileImageInput" class="btn btn-outline-secondary mb-0">@L["ChooseFile"]</label>
+                            <span id="profileImageFileName" class="text-muted">@L["NoFileChosen"]</span>
+                        </div>
+                        <input id="profileImageInput" type="file" name="profileImage" class="d-none" accept="image/*" />
+                    </div>
                 </div>
             }
 
             <div class="mb-3">
-                <label asp-for="Employee.FullName">Full Name</label>
+                <label asp-for="Employee.FullName">@L["FullName"]</label>
                 <input asp-for="Employee.FullName" class="form-control" />
                 <span asp-validation-for="Employee.FullName" class="text-danger"></span>
             </div>
 
-            <div class="mb-3">
-                <label asp-for="Employee.UniqueId">Unique Id</label>
-                <input asp-for="Employee.UniqueId" class="form-control" />
-                <span asp-validation-for="Employee.UniqueId" class="text-danger"></span>
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label asp-for="Employee.UniqueId">@L["UniqueId"]</label>
+                    <input asp-for="Employee.UniqueId" class="form-control" />
+                    <span asp-validation-for="Employee.UniqueId" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.PersonalId">@L["PersonalId"]</label>
+                    <div class="input-group">
+                        <input asp-for="Employee.PersonalId" class="form-control personal-id-input" inputmode="numeric" />
+                        <button type="button" id="verifyPersonalIdButton" class="btn btn-outline-secondary" title="@L["VerifyPersonalId"]" aria-label="@L["VerifyPersonalId"]">
+                            <span id="personalIdVerificationButtonIcon">?</span>
+                        </button>
+                    </div>
+                    <span asp-validation-for="Employee.PersonalId" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.TimesheetNumber">@L["TimesheetNumber"]</label>
+                    <input asp-for="Employee.TimesheetNumber" class="form-control" />
+                    <span asp-validation-for="Employee.TimesheetNumber" class="text-danger"></span>
+                </div>
             </div>
 
-            <div class="mb-3">
-                <label asp-for="Employee.PersonalId">Personal Id</label>
-                <input asp-for="Employee.PersonalId" class="form-control" />
-                <span asp-validation-for="Employee.PersonalId" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Employee.Gender">Gender</label>
+            <div class="row mb-3">
+                <div class="col-md-4">
+            <div class="mb-0">
+                <label asp-for="Employee.Gender" class="form-label">@L["Gender"]</label>
                 <select asp-for="Employee.Gender" class="form-select">
-                    <option value="">-- Select Gender --</option>
+                    <option value="">-- @L["SelectGender"] --</option>
                     <option value="მდედრობითი">მდედრობითი</option>
                     <option value="მამრობითი">მამრობითი</option>
                 </select>
                 <span asp-validation-for="Employee.Gender" class="text-danger"></span>
             </div>
-
-            <div class="mb-3">
-                <label asp-for="Employee.BirthDate">Birth Date</label>
-                <input asp-for="Employee.BirthDate" type="date" class="form-control" />
-                <span asp-validation-for="Employee.BirthDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.BirthDate" class="form-label">@L["BirthDate"]</label>
+                    <input asp-for="Employee.BirthDate" type="date" class="form-control" id="birthDateInput" />
+                    <span asp-validation-for="Employee.BirthDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label for="ageDisplay" class="form-label">@L["Age"]</label>
+                    <input id="ageDisplay" class="form-control bg-light" readonly />
+                </div>
             </div>
 
-            <div class="mb-3">
-                <label asp-for="Employee.OrganisationId">Organisation</label>
-                <select asp-for="Employee.OrganisationId" class="form-select" id="organisationDropdown"
-                        asp-items="@(new SelectList(Model.Organisations, "Id", "Name", Model.Employee.OrganisationId))">
-                    <option value="">-- Select Organisation --</option>
-                </select>
-                <span asp-validation-for="Employee.OrganisationId" class="text-danger"></span>
+            <div class="row mb-3 align-items-start">
+                <div class="col-md-4">
+                    <label asp-for="Employee.TelephoneNumber" class="form-label">@L["TelephoneNumber"]</label>
+                    <input asp-for="Employee.TelephoneNumber" class="form-control georgian-mobile-input" type="tel" inputmode="tel" placeholder="+995 5XX XX XX XX" />
+                    <span asp-validation-for="Employee.TelephoneNumber" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.Email" class="form-label">@L["Email"]</label>
+                    <input asp-for="Employee.Email" class="form-control" type="email" />
+                    <span asp-validation-for="Employee.Email" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.Address" class="form-label">@L["Address"]</label>
+                    <textarea asp-for="Employee.Address" class="form-control auto-grow-textarea" rows="1"></textarea>
+                    <span asp-validation-for="Employee.Address" class="text-danger"></span>
+                </div>
             </div>
 
-            <div class="mb-3">
-                <label asp-for="Employee.DepartmentId">Department</label>
-                <select asp-for="Employee.DepartmentId" class="form-select" id="departmentDropdown">
-                    <option value="">-- Select Department --</option>
-                    @if (Model.Employee.OrganisationId != null)
-                    {
-                        foreach (var dept in Model.Departments.Where(d => d.OrganisationId == Model.Employee.OrganisationId))
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label asp-for="Employee.OrganisationId" class="form-label">@L["Organisation"]</label>
+                    <select asp-for="Employee.OrganisationId" class="form-select" id="organisationDropdown"
+                            asp-items="@(new SelectList(Model.Organisations, "Id", "Name", Model.Employee.OrganisationId))">
+                        <option value="">-- @L["SelectOrganisation"] --</option>
+                    </select>
+                    <span asp-validation-for="Employee.OrganisationId" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.DepartmentId" class="form-label">@L["Department"]</label>
+                    <select asp-for="Employee.DepartmentId" class="form-select" id="departmentDropdown">
+                        <option value="">-- @L["SelectDepartment"] --</option>
+                        @if (Model.Employee.OrganisationId != null)
                         {
-                            <option value="@dept.Id" selected="@(dept.Id == Model.Employee.DepartmentId)">@dept.Name</option>
+                            foreach (var dept in Model.Departments.Where(d => d.OrganisationId == Model.Employee.OrganisationId))
+                            {
+                                <option value="@dept.Id" selected="@(dept.Id == Model.Employee.DepartmentId)">@dept.Name</option>
+                            }
                         }
-                    }
-                </select>
-                <span asp-validation-for="Employee.DepartmentId" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Employee.EmploymentStartDate">Employment Start Date</label>
-                <input asp-for="Employee.EmploymentStartDate" type="date" class="form-control" />
-                <span asp-validation-for="Employee.EmploymentStartDate" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Employee.EmploymentEndDate">Employment End Date</label>
-                <input asp-for="Employee.EmploymentEndDate" type="date" class="form-control" />
-                <span asp-validation-for="Employee.EmploymentEndDate" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Employee.Position"></label>
-                <input asp-for="Employee.Position" class="form-control" />
-                <span asp-validation-for="Employee.Position" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Employee.VacationsPerYear" class="form-label">Vacations Per Year</label>
-                <input asp-for="Employee.VacationsPerYear" type="number" class="form-control" />
-                <span asp-validation-for="Employee.VacationsPerYear" class="text-danger"></span>
+                    </select>
+                    <span asp-validation-for="Employee.DepartmentId" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.SubDepartmentId" class="form-label">@L["SubDepartment"]</label>
+                    <select asp-for="Employee.SubDepartmentId" class="form-select" id="subDepartmentDropdown">
+                        <option value="">-- @L["SelectSubDepartment"] --</option>
+                        @if (Model.Employee.DepartmentId != null)
+                        {
+                            foreach (var subDepartment in Model.SubDepartments.Where(s => s.DepartmentId == Model.Employee.DepartmentId && s.IsActive))
+                            {
+                                <option value="@subDepartment.Id" selected="@(subDepartment.Id == Model.Employee.SubDepartmentId)">@subDepartment.Name</option>
+                            }
+                        }
+                    </select>
+                    <span asp-validation-for="Employee.SubDepartmentId" class="text-danger"></span>
+                </div>
             </div>
 
             <div class="row mb-3">
                 <div class="col-md-6">
-                    <label asp-for="Employee.RemainingVacations" class="form-label">Remaining Vacations</label>
+                    <label asp-for="Employee.EmploymentStartDate">@L["EmploymentStartDate"]</label>
+                    <input asp-for="Employee.EmploymentStartDate" type="date" class="form-control" />
+                    <span asp-validation-for="Employee.EmploymentStartDate" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Employee.EmploymentEndDate">@L["EmploymentEndDate"]</label>
+                    <input asp-for="Employee.EmploymentEndDate" type="date" class="form-control" />
+                    <span asp-validation-for="Employee.EmploymentEndDate" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label asp-for="Employee.Position" class="form-label">@L["Position"]</label>
+                    <input asp-for="Employee.Position" class="form-control" />
+                    <span asp-validation-for="Employee.Position" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Employee.PayType" class="form-label">@L["PayType"]</label>
+                    <select asp-for="Employee.PayType" class="form-select">
+                        <option value=""></option>
+                        <option value="FixedSalary">@L["FixedSalary"]</option>
+                        <option value="FixedWithOvertime">@L["FixedWithOvertime"]</option>
+                        <option value="HourlyPay">@L["HourlyPay"]</option>
+                    </select>
+                    <span asp-validation-for="Employee.PayType" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <label asp-for="Employee.VacationsPerYear" class="form-label">@L["VacationsPerYear"]</label>
+                    <input asp-for="Employee.VacationsPerYear" type="number" class="form-control" />
+                    <span asp-validation-for="Employee.VacationsPerYear" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Employee.RemainingVacations" class="form-label">@L["RemainingVacations"]</label>
                     <input asp-for="Employee.RemainingVacations" type="number" class="form-control" />
                     <span asp-validation-for="Employee.RemainingVacations" class="text-danger"></span>
                 </div>
-                <div class="col-md-6">
-                    <label asp-for="Employee.RemainingVacationsFrom" class="form-label">Remaining Vacations from</label>
+                <div class="col-md-4">
+                    <label asp-for="Employee.RemainingVacationsFrom" class="form-label">@L["RemainingVacationsFrom"]</label>
                     <input asp-for="Employee.RemainingVacationsFrom" type="date" class="form-control" />
                     <span asp-validation-for="Employee.RemainingVacationsFrom" class="text-danger"></span>
                 </div>
             </div>
 
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="useWorkingDaysOverride" name="useWorkingDaysOverride" value="true" checked="@useWorkingDaysOverride" />
+                <label class="form-check-label" for="useWorkingDaysOverride">@L["OverrideDepartmentWorkingDays"]</label>
+            </div>
+
+            <div class="mb-3" id="workingDaysOverridePanel">
+                <label class="form-label">@L["WorkingDays"]</label>
+                <div>
+                    @foreach (var day in weekDaysMondayFirst)
+                    {
+                        <label class="form-check form-check-inline">
+                            <input class="form-check-input" type="checkbox" name="workingDaysOverride" value="@day" checked="@(employeeWorkingDaysOverride.Contains(day))" />
+                            <span class="form-check-label">@L[day.ToString()]</span>
+                        </label>
+                    }
+                </div>
+            </div>
+
             <div class="form-check mb-3">
                 <input asp-for="Employee.IsActive" class="form-check-input" />
-                <label asp-for="Employee.IsActive" class="form-check-label">Is Active</label>
+                <label asp-for="Employee.IsActive" class="form-check-label">@L["IsActive"]</label>
             </div>
 
             <div class="form-check mb-3">
                 <input asp-for="Employee.DoesNotNeedSchedule" class="form-check-input" />
-                <label asp-for="Employee.DoesNotNeedSchedule" class="form-check-label">Does Not Need Schedule</label>
+                <label asp-for="Employee.DoesNotNeedSchedule" class="form-check-label">@L["DoesNotNeedSchedule"]</label>
             </div>
 
-            <button type="submit" class="btn btn-success">Save</button>
-            <a href="/Employees" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-success">@L["Save"]</button>
+            <a href="/Employees" class="btn btn-secondary">@L["Cancel"]</a>
+        </form>
+    </div>
+
+    <div class="tab-pane fade @(activeTab == "notes" ? "show active" : "")" id="employee-notes">
+        <form asp-action="SaveNote" method="post" class="card">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Employee.Id" />
+            <div class="card-header">
+                <strong>@L["Notes"]</strong>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="kioskNote" class="form-label">@L["EmployeeKioskNote"]</label>
+                    <textarea id="kioskNote" name="kioskNote" class="form-control auto-grow-textarea" rows="4" required>@Model.Employee.KioskNote</textarea>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="kioskNoteValidFrom" class="form-label">@L["KioskNoteValidFrom"]</label>
+                        <input id="kioskNoteValidFrom" name="kioskNoteValidFrom" type="date" class="form-control" value="@Model.Employee.KioskNoteValidFrom?.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label for="kioskNoteValidTo" class="form-label">@L["KioskNoteValidTo"]</label>
+                        <input id="kioskNoteValidTo" name="kioskNoteValidTo" type="date" class="form-control" value="@Model.Employee.KioskNoteValidTo?.ToString("yyyy-MM-dd")" required />
+                    </div>
+                </div>
+
+                <div class="text-end inline-actions justify-content-end">
+                    <button type="submit"
+                            asp-action="ClearNote"
+                            formnovalidate
+                            class="btn btn-outline-danger"
+                            onclick='return confirm(@Html.Raw(clearEmployeeNoteConfirm));'>
+                        @L["Clear"]
+                    </button>
+                    <button type="submit" class="btn btn-success">@L["Save"]</button>
+                </div>
+            </div>
         </form>
     </div>
 
@@ -157,42 +345,42 @@
             <input type="hidden" name="id" value="@Model.Employee.Id" />
             <input type="hidden" name="activeTab" value="punchlog" />
             <div class="col-md-3">
-                <label class="form-label">From</label>
+                <label class="form-label">@L["From"]</label>
                 <input type="date" name="from" class="form-control" value="@Model.PunchLog.From.ToString("yyyy-MM-dd")" />
             </div>
             <div class="col-md-3">
-                <label class="form-label">To</label>
+                <label class="form-label">@L["To"]</label>
                 <input type="date" name="to" class="form-control" value="@Model.PunchLog.To.ToString("yyyy-MM-dd")" />
             </div>
             <div class="col-md-3">
-                <label class="form-label">Punch Type</label>
+                <label class="form-label">@L["PunchType"]</label>
                 <select name="punchType" class="form-select">
-                    <option value="" selected="@(string.IsNullOrWhiteSpace(Model.PunchLog.PunchType))">All</option>
-                    <option value="In" selected="@(Model.PunchLog.PunchType == "In")">In</option>
-                    <option value="Out" selected="@(Model.PunchLog.PunchType == "Out")">Out</option>
+                    <option value="" selected="@(string.IsNullOrWhiteSpace(Model.PunchLog.PunchType))">@L["All"]</option>
+                    <option value="In" selected="@(Model.PunchLog.PunchType == "In")">@L["In"]</option>
+                    <option value="Out" selected="@(Model.PunchLog.PunchType == "Out")">@L["Out"]</option>
                 </select>
             </div>
             <div class="col-md-3 d-flex align-items-end">
-                <button type="submit" class="btn btn-outline-primary me-2">Filter</button>
-                <a asp-action="Edit" asp-route-id="@Model.Employee.Id" asp-route-activeTab="punchlog" class="btn btn-outline-secondary">Reset</a>
+                <button type="submit" class="btn btn-outline-primary me-2">@L["Filter"]</button>
+                <a asp-action="Edit" asp-route-id="@Model.Employee.Id" asp-route-activeTab="punchlog" class="btn btn-outline-secondary">@L["Reset"]</a>
             </div>
         </form>
 
         <table class="table table-bordered table-sm align-middle">
             <thead>
                 <tr>
-                    <th>Timestamp</th>
-                    <th>Punch Type</th>
-                    <th>Created At</th>
-                    <th>Manual</th>
-                    <th>Note</th>
+                    <th>@L["Timestamp"]</th>
+                    <th>@L["PunchType"]</th>
+                    <th>@L["CreatedAt"]</th>
+                    <th>@L["Manual"]</th>
+                    <th>@L["Note"]</th>
                     @if (!hidePunchImages)
                     {
-                        <th>Image</th>
+                        <th>@L["Image"]</th>
                     }
                     @if (!hideProfilePictures)
                     {
-                        <th>Profile</th>
+                        <th>@L["Profile"]</th>
                     }
                 </tr>
             </thead>
@@ -200,14 +388,14 @@
             @foreach (var punch in Model.PunchLog.Punches)
             {
                 string manualText =
-                    punch.IsAutoPunchOut ? "Auto Ⓑ" :
-                    punch.IsManualEdited ? "Edited manually" :
-                    punch.IsManualCreated ? "Added manually" :
-                    "Auto";
+                    punch.IsAutoPunchOut ? L["AutoPunchOut"].Value :
+                    punch.IsManualEdited ? L["EditedManually"].Value :
+                    punch.IsManualCreated ? L["AddedManually"].Value :
+                    L["Auto"].Value;
 
                 <tr>
                     <td>@punch.Timestamp.ToString("dd/MM/yyyy HH:mm:ss")</td>
-                    <td>@punch.PunchType</td>
+                    <td>@(string.Equals(punch.PunchType, "In", StringComparison.OrdinalIgnoreCase) ? L["In"] : string.Equals(punch.PunchType, "Out", StringComparison.OrdinalIgnoreCase) ? L["Out"] : punch.PunchType)</td>
                     <td>@punch.CreatedAt.ToString("dd/MM/yyyy HH:mm:ss")</td>
                     <td>@manualText</td>
                     <td>@punch.Note</td>
@@ -216,7 +404,7 @@
                         <td>
                             @if (!string.IsNullOrWhiteSpace(punch.ImageUrl))
                             {
-                                <img src="/punch_images/@punch.ImageUrl" alt="Punch Image" style="width:100px;height:auto;" onerror="this.style.display='none'" />
+                                <img src="/punch_images/@punch.ImageUrl" alt="@L["PunchImage"]" style="width:100px;height:auto;" onerror="this.style.display='none'" />
                             }
                         </td>
                     }
@@ -233,7 +421,7 @@
                                     <input type="hidden" name="to" value="@Model.PunchLog.To.ToString("yyyy-MM-dd")" />
                                     <input type="hidden" name="punchType" value="@Model.PunchLog.PunchType" />
                                     <input type="hidden" name="activeTab" value="punchlog" />
-                                    <button type="submit" class="btn btn-sm btn-outline-primary">Set as Profile</button>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">@L["SetAsProfile"]</button>
                                 </form>
                             }
                         </td>
@@ -249,7 +437,8 @@
     <script>
         function loadDepartments(orgId, selectedDeptId) {
             const deptDropdown = document.getElementById('departmentDropdown');
-            deptDropdown.innerHTML = '<option value="">-- Select Department --</option>';
+            deptDropdown.innerHTML = '<option value="">-- @L["SelectDepartment"] --</option>';
+            resetSubDepartments();
 
             if (!orgId) return;
 
@@ -267,17 +456,230 @@
                 .catch(err => console.error('Error loading departments:', err));
         }
 
+        function resetSubDepartments() {
+            const subDepartmentDropdown = document.getElementById('subDepartmentDropdown');
+            subDepartmentDropdown.innerHTML = '<option value="">-- @L["SelectSubDepartment"] --</option>';
+        }
+
+        function loadSubDepartments(departmentId, selectedSubDepartmentId) {
+            resetSubDepartments();
+            if (!departmentId) return;
+
+            const subDepartmentDropdown = document.getElementById('subDepartmentDropdown');
+            fetch(`/api/subdepartments/by-department/${departmentId}`)
+                .then(res => res.json())
+                .then(data => {
+                    data.forEach(subDepartment => {
+                        const opt = document.createElement('option');
+                        opt.value = subDepartment.id;
+                        opt.text = subDepartment.name;
+                        if (subDepartment.id == selectedSubDepartmentId) opt.selected = true;
+                        subDepartmentDropdown.appendChild(opt);
+                    });
+                })
+                .catch(err => console.error('Error loading sub-departments:', err));
+        }
+
         const orgDropdown = document.getElementById('organisationDropdown');
         orgDropdown.addEventListener('change', function () {
             loadDepartments(this.value, null);
         });
 
+        document.getElementById('departmentDropdown').addEventListener('change', function () {
+            loadSubDepartments(this.value, null);
+        });
+
         window.addEventListener('load', () => {
             const selectedOrgId = orgDropdown.value;
             const selectedDeptId = "@Model.Employee.DepartmentId";
+            const selectedSubDepartmentId = "@Model.Employee.SubDepartmentId";
             if (selectedOrgId) {
                 loadDepartments(selectedOrgId, selectedDeptId);
             }
+            if (selectedDeptId) {
+                loadSubDepartments(selectedDeptId, selectedSubDepartmentId);
+            }
         });
+
+        function calculateAge(birthDateValue) {
+            if (!birthDateValue) return null;
+
+            const birthDate = new Date(`${birthDateValue}T00:00:00`);
+            if (Number.isNaN(birthDate.getTime())) return null;
+
+            const today = new Date();
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const hasBirthdayPassed =
+                today.getMonth() > birthDate.getMonth() ||
+                (today.getMonth() === birthDate.getMonth() && today.getDate() >= birthDate.getDate());
+
+            if (!hasBirthdayPassed) age--;
+            return age;
+        }
+
+        function updateAgeDisplay() {
+            const birthDateInput = document.getElementById('birthDateInput');
+            const ageDisplay = document.getElementById('ageDisplay');
+            const age = calculateAge(birthDateInput.value);
+
+            ageDisplay.value = age === null ? '' : age;
+            ageDisplay.classList.toggle('text-danger', age !== null && (age < 17 || age > 100));
+            ageDisplay.classList.toggle('border-danger', age !== null && (age < 17 || age > 100));
+            ageDisplay.classList.toggle('age-warning', age !== null && (age < 17 || age > 100));
+        }
+
+        document.getElementById('birthDateInput').addEventListener('change', updateAgeDisplay);
+        updateAgeDisplay();
+
+        function syncWorkingDaysOverridePanel() {
+            const checkbox = document.getElementById('useWorkingDaysOverride');
+            const panel = document.getElementById('workingDaysOverridePanel');
+            if (!checkbox || !panel) return;
+            panel.style.display = checkbox.checked ? '' : 'none';
+        }
+
+        document.getElementById('useWorkingDaysOverride')?.addEventListener('change', syncWorkingDaysOverridePanel);
+        syncWorkingDaysOverridePanel();
+
+        const profileImageInput = document.getElementById('profileImageInput');
+        const profileImageFileName = document.getElementById('profileImageFileName');
+        if (profileImageInput && profileImageFileName) {
+            profileImageInput.addEventListener('change', function () {
+                profileImageFileName.textContent = this.files && this.files.length
+                    ? this.files[0].name
+                    : @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["NoFileChosen"].Value));
+            });
+        }
+
+        function setPersonalIdVerification(status, text, apiFullName) {
+            const button = document.getElementById('verifyPersonalIdButton');
+            const buttonIcon = document.getElementById('personalIdVerificationButtonIcon');
+
+            if (button) {
+                button.classList.remove('btn-outline-secondary', 'btn-outline-success', 'btn-outline-danger');
+                button.classList.add('btn-outline-secondary');
+                button.title = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["VerifyPersonalId"].Value));
+                button.setAttribute('aria-label', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["VerifyPersonalId"].Value)));
+            }
+            if (buttonIcon) {
+                buttonIcon.textContent = '?';
+            }
+
+            if (!status && !text) return;
+
+            const statusText = apiFullName ? `${text} (${apiFullName})` : text;
+            if (button) {
+                button.title = statusText;
+                button.setAttribute('aria-label', statusText);
+            }
+
+            if (status === 'checking') {
+                if (buttonIcon) buttonIcon.textContent = '...';
+            } else if (status === 'match' || status === 'found') {
+                if (button) {
+                    button.classList.remove('btn-outline-secondary');
+                    button.classList.add('btn-outline-success');
+                }
+                if (buttonIcon) buttonIcon.textContent = '\u2713';
+            } else if (status === 'mismatch') {
+                if (button) {
+                    button.classList.remove('btn-outline-secondary');
+                    button.classList.add('btn-outline-danger');
+                }
+                if (buttonIcon) buttonIcon.textContent = '!';
+            } else {
+                if (button) {
+                    button.classList.remove('btn-outline-secondary');
+                    button.classList.add('btn-outline-danger');
+                }
+                if (buttonIcon) buttonIcon.textContent = '!';
+            }
+        }
+
+        const verifyPersonalIdButton = document.getElementById('verifyPersonalIdButton');
+        const personalIdInput = document.getElementById('Employee_PersonalId');
+        const fullNameInput = document.getElementById('Employee_FullName');
+        let personalIdVerificationTimer = null;
+        let lastPersonalIdVerificationSignature = '';
+
+        async function verifyPersonalId(force = false) {
+            const button = verifyPersonalIdButton;
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const personalId = personalIdInput?.value || '';
+            const personalIdDigits = personalId.replace(/\D/g, '');
+            const fullName = fullNameInput?.value || '';
+            const signature = `${personalIdDigits}|${fullName.trim()}`;
+
+            if (personalIdDigits.length !== 11 || !fullName.trim()) {
+                if (force) {
+                    setPersonalIdVerification('invalid', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["PersonalIdVerificationInvalid"].Value)), null);
+                }
+                return;
+            }
+
+            if (!force && signature === lastPersonalIdVerificationSignature) {
+                return;
+            }
+
+            lastPersonalIdVerificationSignature = signature;
+
+            if (button) button.disabled = true;
+            setPersonalIdVerification('checking', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Checking"].Value)), null);
+
+            try {
+                const response = await fetch('@Url.Action("VerifyPersonalId", "Employees")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token || ''
+                    },
+                    body: JSON.stringify({ personalId: personalIdDigits, fullName })
+                });
+
+                const result = await response.json();
+                setPersonalIdVerification(result.status, result.message, result.apiFullName);
+                const verifyOnSaveInput = document.getElementById('verifyPersonalIdOnSave');
+                if (verifyOnSaveInput) verifyOnSaveInput.value = 'true';
+            } catch {
+                setPersonalIdVerification('error', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["PersonalIdVerificationUnavailable"].Value)), null);
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+        function queuePersonalIdVerification(force = false) {
+            clearTimeout(personalIdVerificationTimer);
+            personalIdVerificationTimer = setTimeout(() => verifyPersonalId(force), force ? 0 : 400);
+        }
+
+        verifyPersonalIdButton?.addEventListener('click', function () {
+            queuePersonalIdVerification(true);
+        });
+
+        personalIdInput?.addEventListener('input', function () {
+            setPersonalIdVerification(null, null, null);
+            const verifyOnSaveInput = document.getElementById('verifyPersonalIdOnSave');
+            if (verifyOnSaveInput) verifyOnSaveInput.value = 'false';
+            if ((this.value || '').replace(/\D/g, '').length === 11) {
+                queuePersonalIdVerification();
+            }
+        });
+
+        fullNameInput?.addEventListener('input', function () {
+            setPersonalIdVerification(null, null, null);
+            const verifyOnSaveInput = document.getElementById('verifyPersonalIdOnSave');
+            if (verifyOnSaveInput) verifyOnSaveInput.value = 'false';
+            if ((personalIdInput?.value || '').replace(/\D/g, '').length === 11) {
+                queuePersonalIdVerification();
+            }
+        });
+
+        const initialPersonalIdVerificationStatus = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(personalIdVerificationStatus));
+        if (initialPersonalIdVerificationStatus) {
+            setPersonalIdVerification(
+                initialPersonalIdVerificationStatus,
+                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(personalIdVerificationMessage)),
+                @Html.Raw(System.Text.Json.JsonSerializer.Serialize(personalIdVerificationApiFullName)));
+        }
     </script>
 }

@@ -1,0 +1,782 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Calendar" xml:space="preserve">
+    <value>Calendar</value>
+  </data>
+  <data name="Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value>  </value>
+  </data>
+  <data name="Employees" xml:space="preserve">
+    <value>Employees</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Georgian" xml:space="preserve">
+    <value>ქართული</value>
+  </data>
+  <data name="Grid" xml:space="preserve">
+    <value>Grid</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value> </value>
+  </data>
+  <data name="PunchLog" xml:space="preserve">
+    <value>Punch Log</value>
+  </data>
+  <data name="PunchServer" xml:space="preserve">
+    <value>Punch Server</value>
+  </data>
+  <data name="Report" xml:space="preserve">
+    <value>Report</value>
+  </data>
+  <data name="Schedules" xml:space="preserve">
+    <value>Schedules</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Users" xml:space="preserve">
+    <value>Users</value>
+  </data>
+  <data name="UserHistory" xml:space="preserve">
+    <value>User history</value>
+  </data>
+  <data name="Vacations" xml:space="preserve">
+    <value>Vacations</value>
+  </data>
+  <data name="Variance" xml:space="preserve">
+    <value>Variance</value>
+  </data>
+  <data name="Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="Action" xml:space="preserve"><value>Action</value></data>
+  <data name="Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Add" xml:space="preserve"><value>Add</value></data>
+  <data name="AddNewEmployee" xml:space="preserve"><value>Add New Employee</value></data>
+  <data name="AddPunch" xml:space="preserve"><value>+ Add Punch</value></data>
+  <data name="AddVacation" xml:space="preserve"><value>Add Vacation</value></data>
+  <data name="AddedManually" xml:space="preserve"><value>Added manually</value></data>
+  <data name="Administration" xml:space="preserve"><value>Administration</value></data>
+  <data name="All" xml:space="preserve"><value>All</value></data>
+  <data name="AuditLog" xml:space="preserve"><value>Audit Log</value></data>
+  <data name="AllDepartments" xml:space="preserve"><value>All Departments</value></data>
+  <data name="AllEmployees" xml:space="preserve"><value>All Employees</value></data>
+  <data name="AllOrganisations" xml:space="preserve"><value>All Organisations</value></data>
+  <data name="AllStatus" xml:space="preserve"><value>All Status</value></data>
+  <data name="Auto" xml:space="preserve"><value>Auto</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CreatedAt" xml:space="preserve"><value>Created At</value></data>
+  <data name="CurrentMonth" xml:space="preserve"><value>Current month</value></data>
+  <data name="Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Department" xml:space="preserve"><value>Department</value></data>
+  <data name="Departments" xml:space="preserve"><value>Departments</value></data>
+  <data name="SubDepartment" xml:space="preserve"><value>Sub-department</value></data>
+  <data name="SubDepartments" xml:space="preserve"><value>Sub-departments</value></data>
+  <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="EditPunch" xml:space="preserve"><value>Edit Punch</value></data>
+  <data name="EditedManually" xml:space="preserve"><value>Edited manually</value></data>
+  <data name="Employee" xml:space="preserve"><value>Employee</value></data>
+  <data name="EmployeeVacations" xml:space="preserve"><value>Employee Vacations</value></data>
+  <data name="Filter" xml:space="preserve"><value>Filter</value></data>
+  <data name="From" xml:space="preserve"><value>From</value></data>
+  <data name="FullName" xml:space="preserve"><value>Full Name</value></data>
+  <data name="Go" xml:space="preserve"><value>Go</value></data>
+  <data name="Holidays" xml:space="preserve"><value>Holidays</value></data>
+  <data name="Image" xml:space="preserve"><value>Image</value></data>
+  <data name="Inactive" xml:space="preserve"><value>Inactive</value></data>
+  <data name="LateInEarlyOut" xml:space="preserve"><value>Late In / Early Out</value></data>
+  <data name="Manual" xml:space="preserve"><value>Manual</value></data>
+  <data name="MonthlyPunchReport" xml:space="preserve"><value>Monthly Punch Report</value></data>
+  <data name="NextMonth" xml:space="preserve"><value>Next month</value></data>
+  <data name="Note" xml:space="preserve"><value>Note</value></data>
+  <data name="Notes" xml:space="preserve"><value>Notes</value></data>
+  <data name="Organisation" xml:space="preserve"><value>Organisation</value></data>
+  <data name="Organisations" xml:space="preserve"><value>Organisations</value></data>
+  <data name="PersonalId" xml:space="preserve"><value>Personal ID</value></data>
+  <data name="TimesheetNumber" xml:space="preserve"><value>Timesheet number</value></data>
+  <data name="TelephoneNumber" xml:space="preserve"><value>Telephone Number</value></data>
+  <data name="Address" xml:space="preserve"><value>Address</value></data>
+  <data name="PayType" xml:space="preserve"><value>Pay Type</value></data>
+  <data name="AllPayTypes" xml:space="preserve"><value>All pay types</value></data>
+  <data name="FixedSalary" xml:space="preserve"><value>Fixed salary</value></data>
+  <data name="FixedWithOvertime" xml:space="preserve"><value>Fixed + overtime</value></data>
+  <data name="HourlyPay" xml:space="preserve"><value>Hourly pay</value></data>
+  <data name="PreviousMonth" xml:space="preserve"><value>Previous month</value></data>
+  <data name="PunchCondition" xml:space="preserve"><value>Punch Condition</value></data>
+  <data name="PunchType" xml:space="preserve"><value>Punch Type</value></data>
+  <data name="PunchHistory" xml:space="preserve"><value>Punch history</value></data>
+  <data name="History" xml:space="preserve"><value>History</value></data>
+  <data name="NoHistory" xml:space="preserve"><value>No history.</value></data>
+  <data name="Range" xml:space="preserve"><value>Range</value></data>
+  <data name="Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="ResetToCurrentDay" xml:space="preserve"><value>Current day</value></data>
+  <data name="SalaryExport" xml:space="preserve"><value>Salary Export</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Templates" xml:space="preserve"><value>Templates</value></data>
+  <data name="Time" xml:space="preserve"><value>Time</value></data>
+  <data name="Timestamp" xml:space="preserve"><value>Timestamp</value></data>
+  <data name="To" xml:space="preserve"><value>To</value></data>
+  <data name="Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Type" xml:space="preserve"><value>Type</value></data>
+  <data name="UniqueId" xml:space="preserve"><value>Unique ID</value></data>
+  <data name="VacationTypes" xml:space="preserve"><value>Vacation Types</value></data>
+  <data name="WorkSheet" xml:space="preserve"><value>Work Sheet</value></data>
+  <data name="AddEmployee" xml:space="preserve"><value>Add Employee</value></data>
+  <data name="Age" xml:space="preserve"><value>Age</value></data>
+  <data name="BirthDate" xml:space="preserve"><value>Birth Date</value></data>
+  <data name="ChangeProfilePicture" xml:space="preserve"><value>Change Profile Picture</value></data>
+  <data name="Details" xml:space="preserve"><value>Details</value></data>
+  <data name="Actor" xml:space="preserve"><value>Actor</value></data>
+  <data name="Target" xml:space="preserve"><value>Target</value></data>
+  <data name="IpAddress" xml:space="preserve"><value>IP address</value></data>
+  <data name="Host" xml:space="preserve"><value>Host</value></data>
+  <data name="Search" xml:space="preserve"><value>Search</value></data>
+  <data name="DoesNotNeedSchedule" xml:space="preserve"><value>Does Not Need Schedule</value></data>
+  <data name="EditEmployee" xml:space="preserve"><value>Edit Employee</value></data>
+  <data name="EmploymentEndDate" xml:space="preserve"><value>Employment End Date</value></data>
+  <data name="EmploymentStartDate" xml:space="preserve"><value>Employment Start Date</value></data>
+  <data name="Gender" xml:space="preserve"><value>Gender</value></data>
+  <data name="IsActive" xml:space="preserve"><value>Is Active</value></data>
+  <data name="ProfilePicture" xml:space="preserve"><value>Profile Picture</value></data>
+  <data name="RemainingVacations" xml:space="preserve"><value>Remaining Vacations</value></data>
+  <data name="RemainingVacationsFrom" xml:space="preserve"><value>Remaining Vacations from</value></data>
+  <data name="SelectDepartment" xml:space="preserve"><value>Select Department</value></data>
+  <data name="SelectSubDepartment" xml:space="preserve"><value>Select Sub-department</value></data>
+  <data name="SelectGender" xml:space="preserve"><value>Select Gender</value></data>
+  <data name="SelectOrganisation" xml:space="preserve"><value>Select Organisation</value></data>
+  <data name="VacationsPerYear" xml:space="preserve"><value>Vacations Per Year</value></data>
+  <data name="Abbreviation" xml:space="preserve"><value>Abbreviation</value></data>
+  <data name="AddDepartment" xml:space="preserve"><value>Add Department</value></data>
+  <data name="AddSubDepartment" xml:space="preserve"><value>Add Sub-department</value></data>
+  <data name="AddHoliday" xml:space="preserve"><value>Add Holiday</value></data>
+  <data name="AddNewTemplate" xml:space="preserve"><value>Add New Template</value></data>
+  <data name="AddOrganisation" xml:space="preserve"><value>Add Organisation</value></data>
+  <data name="AddPunches" xml:space="preserve"><value>Add Punches</value></data>
+  <data name="AddSchedule" xml:space="preserve"><value>Add Schedule</value></data>
+  <data name="AddVacations" xml:space="preserve"><value>Add Vacations</value></data>
+  <data name="AddVacationType" xml:space="preserve"><value>Add Vacation Type</value></data>
+  <data name="AddVacationTypeFirst" xml:space="preserve"><value>Add at least one active vacation type to use Add Vacations.</value></data>
+  <data name="Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="ApplySelectedTypeChanges" xml:space="preserve"><value>Apply Selected Type Changes</value></data>
+  <data name="AutoPunchOut" xml:space="preserve"><value>Auto Ⓑ</value></data>
+  <data name="AutoPunchOutTitle" xml:space="preserve"><value>Auto Punch Out</value></data>
+  <data name="AutoPunchOutTimeCheck" xml:space="preserve"><value>Auto Punch Out Time Check</value></data>
+  <data name="BreakMin" xml:space="preserve"><value>Break (min)</value></data>
+  <data name="BreakMinutes" xml:space="preserve"><value>Break (minutes)</value></data>
+  <data name="CalendarPunchGraceMinutes" xml:space="preserve"><value>Calendar punch green/red grace (minutes)</value></data>
+  <data name="Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="ClearAll" xml:space="preserve"><value>Clear all</value></data>
+  <data name="CompareTypes" xml:space="preserve"><value>Compare Types</value></data>
+  <data name="CopyHolidays" xml:space="preserve"><value>Copy Holidays</value></data>
+  <data name="CountAsUsed" xml:space="preserve"><value>Count As Used</value></data>
+  <data name="Create" xml:space="preserve"><value>Create</value></data>
+  <data name="CreateSchedule" xml:space="preserve"><value>Create Schedule</value></data>
+  <data name="Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Current" xml:space="preserve"><value>Current</value></data>
+  <data name="DailyDatabaseBackupTime" xml:space="preserve"><value>Daily database backup time</value></data>
+  <data name="Days" xml:space="preserve"><value>Days</value></data>
+  <data name="DeleteThisHolidayConfirm" xml:space="preserve"><value>Are you sure you want to delete this holiday?</value></data>
+  <data name="DeleteThisPunchConfirm" xml:space="preserve"><value>Are you sure you want to delete this punch?</value></data>
+  <data name="DeleteThisScheduleConfirm" xml:space="preserve"><value>Are you sure you want to delete this schedule?</value></data>
+  <data name="DeleteThisScheduleTemplateConfirm" xml:space="preserve"><value>Are you sure you want to delete this schedule template?</value></data>
+  <data name="DeleteThisVacationConfirm" xml:space="preserve"><value>Delete this vacation?</value></data>
+  <data name="DeleteThisVacationTypeConfirm" xml:space="preserve"><value>Are you sure you want to delete this vacation type?</value></data>
+  <data name="Description" xml:space="preserve"><value>Description</value></data>
+  <data name="EditSchedule" xml:space="preserve"><value>Edit Schedule</value></data>
+  <data name="End" xml:space="preserve"><value>End</value></data>
+  <data name="EndDate" xml:space="preserve"><value>End Date</value></data>
+  <data name="ExportToExcel" xml:space="preserve"><value>Export to Excel</value></data>
+  <data name="FindMissing" xml:space="preserve"><value>Find Missing</value></data>
+  <data name="HideProfilePictures" xml:space="preserve"><value>Hide Profile Pictures</value></data>
+  <data name="HidePunchImages" xml:space="preserve"><value>Hide Punch Images</value></data>
+  <data name="In" xml:space="preserve"><value>In</value></data>
+  <data name="IntegrationValue" xml:space="preserve"><value>Integration Value</value></data>
+  <data name="LastBackup" xml:space="preserve"><value>Last backup</value></data>
+  <data name="LastRun" xml:space="preserve"><value>Last Run</value></data>
+  <data name="Message" xml:space="preserve"><value>Message</value></data>
+  <data name="MissingInLookbackMinutes" xml:space="preserve"><value>Missing In schedule lookback (minutes)</value></data>
+  <data name="MissingPunches" xml:space="preserve"><value>Missing Punches</value></data>
+  <data name="Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Never" xml:space="preserve"><value>Never</value></data>
+  <data name="NoImage" xml:space="preserve"><value>No image</value></data>
+  <data name="NoMissingPunchesFound" xml:space="preserve"><value>No missing punches found for the selected period.</value></data>
+  <data name="NoPunchTypeChangesSuggested" xml:space="preserve"><value>No punch type changes suggested for the selected period.</value></data>
+  <data name="Number" xml:space="preserve"><value>Number</value></data>
+  <data name="Out" xml:space="preserve"><value>Out</value></data>
+  <data name="Position" xml:space="preserve"><value>Position</value></data>
+  <data name="Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Next" xml:space="preserve"><value>Next</value></data>
+  <data name="Print" xml:space="preserve"><value>Print</value></data>
+  <data name="Profile" xml:space="preserve"><value>Profile</value></data>
+  <data name="ProfileImage" xml:space="preserve"><value>Profile image</value></data>
+  <data name="Proposed" xml:space="preserve"><value>Proposed</value></data>
+  <data name="PunchImage" xml:space="preserve"><value>Punch Image</value></data>
+  <data name="Reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="SaveChanges" xml:space="preserve"><value>Save Changes</value></data>
+  <data name="Schedule" xml:space="preserve"><value>Schedule</value></data>
+  <data name="ScheduleBased" xml:space="preserve"><value>schedule based</value></data>
+  <data name="ScheduleCreateTip" xml:space="preserve"><value>Tip: if only 1 employee is selected, Start Date auto-fills from their last schedule and End Date (current week's Sunday day). If multiple employees are selected and Start Date is empty, Start Date is auto-calculated per employee on save.</value></data>
+  <data name="ScheduleDepartmentFilterHelp" xml:space="preserve"><value>This filters the employee list (active employees only).</value></data>
+  <data name="ScheduleType" xml:space="preserve"><value>Schedule Type</value></data>
+  <data name="Selected" xml:space="preserve"><value>selected</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="SelectEmployee" xml:space="preserve"><value>Select Employee</value></data>
+  <data name="SelectEmployees" xml:space="preserve"><value>Select Employee(s)</value></data>
+  <data name="BulkPickByDepartment" xml:space="preserve"><value>Bulk pick by department</value></data>
+  <data name="AddDepartmentEmployees" xml:space="preserve"><value>Add department employees</value></data>
+  <data name="AddMatchingEmployees" xml:space="preserve"><value>Add matching employees</value></data>
+  <data name="SelectTemplate" xml:space="preserve"><value>Select Template</value></data>
+  <data name="SelectVacationType" xml:space="preserve"><value>Select Vacation Type</value></data>
+  <data name="SetAsProfile" xml:space="preserve"><value>Set as Profile</value></data>
+  <data name="ShiftEnd" xml:space="preserve"><value>Shift End</value></data>
+  <data name="ShiftStart" xml:space="preserve"><value>Shift Start</value></data>
+  <data name="Showing" xml:space="preserve"><value>Showing</value></data>
+  <data name="Start" xml:space="preserve"><value>Start</value></data>
+  <data name="StartDate" xml:space="preserve"><value>Start Date</value></data>
+  <data name="Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Roles" xml:space="preserve"><value>Roles</value></data>
+  <data name="Password" xml:space="preserve"><value>Password</value></data>
+  <data name="Login" xml:space="preserve"><value>Login</value></data>
+  <data name="ChangePassword" xml:space="preserve"><value>Change Password</value></data>
+  <data name="CurrentPassword" xml:space="preserve"><value>Current password</value></data>
+  <data name="NewPassword" xml:space="preserve"><value>New password</value></data>
+  <data name="ConfirmPassword" xml:space="preserve"><value>Confirm password</value></data>
+  <data name="SavePassword" xml:space="preserve"><value>Save password</value></data>
+  <data name="NewPasswordConfirmationMismatch" xml:space="preserve"><value>The new password and confirmation password do not match.</value></data>
+  <data name="PasswordRequired" xml:space="preserve"><value>The Password field is required.</value></data>
+  <data name="Incorrect password." xml:space="preserve"><value>Incorrect password.</value></data>
+  <data name="ShowPassword" xml:space="preserve"><value>Show password</value></data>
+  <data name="HidePassword" xml:space="preserve"><value>Hide password</value></data>
+  <data name="ContactHrLoginHint" xml:space="preserve"><value>Contact HR if you cannot log in.</value></data>
+  <data name="RememberMe" xml:space="preserve"><value>Remember me</value></data>
+  <data name="InvalidLoginAttempt" xml:space="preserve"><value>Invalid login attempt.</value></data>
+  <data name="InactiveUserLogin" xml:space="preserve"><value>This user is inactive.</value></data>
+  <data name="UserTemporarilyLockedOut" xml:space="preserve"><value>This user is temporarily locked out.</value></data>
+  <data name="Logout" xml:space="preserve"><value>Logout</value></data>
+  <data name="ResetPassword" xml:space="preserve"><value>Reset password</value></data>
+  <data name="NewTemporaryPassword" xml:space="preserve"><value>New temporary password</value></data>
+  <data name="ConfirmTemporaryPassword" xml:space="preserve"><value>Confirm temporary password</value></data>
+  <data name="NewTemporaryPasswordRequired" xml:space="preserve"><value>The New temporary password field is required.</value></data>
+  <data name="ConfirmTemporaryPasswordRequired" xml:space="preserve"><value>The Confirm temporary password field is required.</value></data>
+  <data name="PasswordConfirmationMismatch" xml:space="preserve"><value>The password and confirmation password do not match.</value></data>
+  <data name="MustChange" xml:space="preserve"><value>Must change</value></data>
+  <data name="Set" xml:space="preserve"><value>Set</value></data>
+  <data name="SuggestIn" xml:space="preserve"><value>Suggest IN</value></data>
+  <data name="SuggestOut" xml:space="preserve"><value>Suggest OUT</value></data>
+  <data name="SuggestedTime" xml:space="preserve"><value>Suggested Time</value></data>
+  <data name="TemplateOptional" xml:space="preserve"><value>Template (optional)</value></data>
+  <data name="ThisWeek" xml:space="preserve"><value>This week</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="VacationType" xml:space="preserve"><value>Vacation Type</value></data>
+  <data name="View" xml:space="preserve"><value>View</value></data>
+  <data name="WeekPickAnyDay" xml:space="preserve"><value>Week (pick any day, it will use Monday)</value></data>
+  <data name="WeeklyScheduleGrid" xml:space="preserve"><value>Weekly Schedule Grid</value></data>
+  <data name="WithSchedule" xml:space="preserve"><value>With schedule</value></data>
+  <data name="WithoutSchedule" xml:space="preserve"><value>Without schedule</value></data>
+  <data name="Year" xml:space="preserve"><value>Year</value></data>
+  <data name="Missing In" xml:space="preserve"><value>Missing In</value></data>
+  <data name="Missing Out" xml:space="preserve"><value>Missing Out</value></data>
+  <data name="Extra Punches" xml:space="preserve"><value>Extra Punches</value></data>
+  <data name="ExtraPunches" xml:space="preserve"><value>Extra Punches</value></data>
+  <data name="Wrong Punch Types" xml:space="preserve"><value>Wrong Punch Types</value></data>
+  <data name="Auto Punch Out" xml:space="preserve"><value>Auto Punch Out</value></data>
+  <data name="Birthdays Today" xml:space="preserve"><value>Birthdays Today</value></data>
+  <data name="Active Employees" xml:space="preserve"><value>Active Employees</value></data>
+  <data name="Currently In" xml:space="preserve"><value>Currently In</value></data>
+  <data name="In Vacation" xml:space="preserve"><value>In Vacation</value></data>
+  <data name="AddedPunches" xml:space="preserve"><value>Added Punches</value></data>
+  <data name="AutoPunchOutRuns" xml:space="preserve"><value>Auto Punch Out Runs</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Finished" xml:space="preserve"><value>Finished</value></data>
+  <data name="NoAutoPunchOutRunsYet" xml:space="preserve"><value>No Auto Punch Out runs yet.</value></data>
+  <data name="PunchId" xml:space="preserve"><value>Punch Id</value></data>
+  <data name="PunchTime" xml:space="preserve"><value>Punch Time</value></data>
+  <data name="WorkDate" xml:space="preserve"><value>Work Date</value></data>
+  <data name="ChooseFile" xml:space="preserve"><value>Choose file</value></data>
+  <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
+  <data name="Selected month" xml:space="preserve"><value>Selected Month</value></data>
+  <data name="Current day" xml:space="preserve"><value>Current day</value></data>
+  <data name="Last run" xml:space="preserve"><value>Last Run</value></data>
+  <data name="Fri-Sun" xml:space="preserve"><value>Fri-Sun</value></data>
+  <data name="Never ran" xml:space="preserve"><value>Never ran</value></data>
+  <data name="No runs for Fri-Sun" xml:space="preserve"><value>No runs for Fri-Sun</value></data>
+  <data name="No runs yet" xml:space="preserve"><value>No runs yet</value></data>
+  <data name="January" xml:space="preserve"><value>January</value></data>
+  <data name="February" xml:space="preserve"><value>February</value></data>
+  <data name="March" xml:space="preserve"><value>March</value></data>
+  <data name="April" xml:space="preserve"><value>April</value></data>
+  <data name="May" xml:space="preserve"><value>May</value></data>
+  <data name="June" xml:space="preserve"><value>June</value></data>
+  <data name="July" xml:space="preserve"><value>July</value></data>
+  <data name="August" xml:space="preserve"><value>August</value></data>
+  <data name="September" xml:space="preserve"><value>September</value></data>
+  <data name="October" xml:space="preserve"><value>October</value></data>
+  <data name="November" xml:space="preserve"><value>November</value></data>
+  <data name="December" xml:space="preserve"><value>December</value></data>
+  <data name="Monday" xml:space="preserve"><value>Monday</value></data>
+  <data name="Tuesday" xml:space="preserve"><value>Tuesday</value></data>
+  <data name="Wednesday" xml:space="preserve"><value>Wednesday</value></data>
+  <data name="Thursday" xml:space="preserve"><value>Thursday</value></data>
+  <data name="Friday" xml:space="preserve"><value>Friday</value></data>
+  <data name="Saturday" xml:space="preserve"><value>Saturday</value></data>
+  <data name="Sunday" xml:space="preserve"><value>Sunday</value></data>
+  <data name="MondayShort" xml:space="preserve"><value>Mon</value></data>
+  <data name="TuesdayShort" xml:space="preserve"><value>Tue</value></data>
+  <data name="WednesdayShort" xml:space="preserve"><value>Wed</value></data>
+  <data name="ThursdayShort" xml:space="preserve"><value>Thu</value></data>
+  <data name="FridayShort" xml:space="preserve"><value>Fri</value></data>
+  <data name="SaturdayShort" xml:space="preserve"><value>Sat</value></data>
+  <data name="SundayShort" xml:space="preserve"><value>Sun</value></data>
+  <data name="CreateOrganisation" xml:space="preserve"><value>Create Organisation</value></data>
+  <data name="EditOrganisation" xml:space="preserve"><value>Edit Organisation</value></data>
+  <data name="OrganisationNumber" xml:space="preserve"><value>Organisation Number</value></data>
+  <data name="LogoUrl" xml:space="preserve"><value>Logo URL</value></data>
+  <data name="Update" xml:space="preserve"><value>Update</value></data>
+  <data name="CreateDepartment" xml:space="preserve"><value>Create Department</value></data>
+  <data name="EditDepartment" xml:space="preserve"><value>Edit Department</value></data>
+  <data name="CreateSubDepartment" xml:space="preserve"><value>Create Sub-department</value></data>
+  <data name="EditSubDepartment" xml:space="preserve"><value>Edit Sub-department</value></data>
+  <data name="CreateTemplate" xml:space="preserve"><value>Create Template</value></data>
+  <data name="EditTemplate" xml:space="preserve"><value>Edit Template</value></data>
+  <data name="CreateScheduleTemplate" xml:space="preserve"><value>Create Schedule Template</value></data>
+  <data name="EditScheduleTemplate" xml:space="preserve"><value>Edit Schedule Template</value></data>
+  <data name="DaysOfTheWeek" xml:space="preserve"><value>Days of the Week</value></data>
+  <data name="UpcomingThisWeek" xml:space="preserve"><value>Upcoming this week</value></data>
+  <data name="SuccessAt" xml:space="preserve"><value>Success at</value></data>
+  <data name="Count" xml:space="preserve"><value>Count</value></data>
+  <data name="BackToDashboard" xml:space="preserve"><value>Back to Dashboard</value></data>
+  <data name="NoWidgetRecords" xml:space="preserve"><value>No records found for this widget.</value></data>
+  <data name="Change" xml:space="preserve"><value>Change</value></data>
+  <data name="Birthday" xml:space="preserve"><value>Birthday</value></data>
+  <data name="Punch Out" xml:space="preserve"><value>Punch Out</value></data>
+  <data name="Work Date" xml:space="preserve"><value>Work Date</value></data>
+  <data name="Dashboard Detail" xml:space="preserve"><value>Dashboard Detail</value></data>
+  <data name="Unknown widget" xml:space="preserve"><value>Unknown widget</value></data>
+  <data name="Success" xml:space="preserve"><value>Success</value></data>
+  <data name="Copy" xml:space="preserve"><value>Copy</value></data>
+  <data name="SourceDate" xml:space="preserve"><value>Source Date</value></data>
+  <data name="NewDate" xml:space="preserve"><value>New Date</value></data>
+  <data name="DateExists" xml:space="preserve"><value>Date exists</value></data>
+  <data name="New" xml:space="preserve"><value>New</value></data>
+  <data name="ConfirmCopy" xml:space="preserve"><value>Confirm Copy</value></data>
+  <data name="CopyHolidaysReview" xml:space="preserve"><value>Review holidays copied from {0} to {1}. Change dates, names, descriptions, or uncheck rows you do not want to create.</value></data>
+  <data name="FixHighlightedRows" xml:space="preserve"><value>Please fix the highlighted rows before confirming.</value></data>
+  <data name="AddedAutoOutPunches" xml:space="preserve"><value>Added {0} auto Out punch(es)</value></data>
+  <data name="No missing Out punches found." xml:space="preserve"><value>No missing Out punches found.</value></data>
+  <data name="AddPunchShort" xml:space="preserve"><value>+P</value></data>
+  <data name="AddVacationShort" xml:space="preserve"><value>+V</value></data>
+  <data name="AddScheduleShort" xml:space="preserve"><value>+S</value></data>
+  <data name="DeletePunchConfirm" xml:space="preserve"><value>Are you sure you want to delete this punch?</value></data>
+  <data name="DeleteScheduleDayConfirm" xml:space="preserve"><value>Are you sure you want to delete only the schedule for this selected day?</value></data>
+  <data name="SelectedCount" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="DeleteEmployee" xml:space="preserve"><value>Delete Employee</value></data>
+  <data name="DeleteEmployeeConfirm" xml:space="preserve"><value>Are you sure you want to delete employee: {0}?</value></data>
+  <data name="YesDelete" xml:space="preserve"><value>Yes, Delete</value></data>
+  <data name="DeleteThisDepartmentConfirm" xml:space="preserve"><value>Are you sure you want to delete this department?</value></data>
+  <data name="DeleteThisSubDepartmentConfirm" xml:space="preserve"><value>Are you sure you want to delete this sub-department?</value></data>
+  <data name="DeleteThisOrganisationConfirm" xml:space="preserve"><value>Are you sure you want to delete this organisation?</value></data>
+  <data name="CannotDeleteVacationTypeInUse" xml:space="preserve"><value>Cannot delete a vacation type that is already used by vacations.</value></data>
+  <data name="VacationTypeDeletedSuccessfully" xml:space="preserve"><value>Vacation type deleted successfully.</value></data>
+  <data name="CannotDeleteDepartmentInUse" xml:space="preserve"><value>Cannot delete a department that is already used by employees.</value></data>
+  <data name="CannotDeleteDepartmentWithSubDepartments" xml:space="preserve"><value>Cannot delete a department that has sub-departments.</value></data>
+  <data name="CannotDeleteSubDepartmentInUse" xml:space="preserve"><value>Cannot delete a sub-department that is already used by employees.</value></data>
+  <data name="DepartmentDeletedSuccessfully" xml:space="preserve"><value>Department deleted successfully.</value></data>
+  <data name="SubDepartmentDeletedSuccessfully" xml:space="preserve"><value>Sub-department deleted successfully.</value></data>
+  <data name="SubDepartmentSavedSuccessfully" xml:space="preserve"><value>Sub-department saved successfully.</value></data>
+  <data name="CannotDeleteOrganisationInUse" xml:space="preserve"><value>Cannot delete an organisation that is already used by employees or departments.</value></data>
+  <data name="OrganisationDeletedSuccessfully" xml:space="preserve"><value>Organisation deleted successfully.</value></data>
+  <data name="AdministrationSettingsSavedSuccessfully" xml:space="preserve"><value>Administration settings saved successfully.</value></data>
+  <data name="CreateHoliday" xml:space="preserve"><value>Create Holiday</value></data>
+  <data name="EditHoliday" xml:space="preserve"><value>Edit Holiday</value></data>
+  <data name="BirthDateMustBeAtLeastOneYearAgo" xml:space="preserve"><value>Birth date must be at least 1 year ago.</value></data>
+  <data name="BirthDateCannotBeMoreThan130YearsAgo" xml:space="preserve"><value>Birth date cannot be more than 130 years ago.</value></data>
+  <data name="AnotherEmployeeAlreadyHasThisUniqueId" xml:space="preserve"><value>Another employee already has this UniqueId.</value></data>
+  <data name="AnotherEmployeeAlreadyHasThisPersonalId" xml:space="preserve"><value>Another employee already has this PersonalId.</value></data>
+  <data name="EmployeePersonalIdOrUniqueIdAlreadyExists" xml:space="preserve"><value>A record with the same PersonalId or UniqueId already exists.</value></data>
+  <data name="HolidayAlreadyExistsForThisDate" xml:space="preserve"><value>A holiday already exists for this date.</value></data>
+  <data name="HolidayAddedSuccessfully" xml:space="preserve"><value>Holiday added successfully.</value></data>
+  <data name="HolidayUpdatedSuccessfully" xml:space="preserve"><value>Holiday updated successfully.</value></data>
+  <data name="HolidayDeletedSuccessfully" xml:space="preserve"><value>Holiday deleted successfully.</value></data>
+  <data name="No punches found in shift window (missing IN &amp; OUT)" xml:space="preserve"><value>No punches found in shift window (missing IN &amp; OUT)</value></data>
+  <data name="Missing OUT in shift window (day/night aware)" xml:space="preserve"><value>Missing OUT in shift window (day/night aware)</value></data>
+  <data name="Missing IN in shift window (day/night aware)" xml:space="preserve"><value>Missing IN in shift window (day/night aware)</value></data>
+  <data name="Day shift: before midpoint 13:30" xml:space="preserve"><value>Day shift: before midpoint 13:30</value></data>
+  <data name="Day shift: from midpoint 13:30" xml:space="preserve"><value>Day shift: from midpoint 13:30</value></data>
+  <data name="Night shift: morning side (&lt; 13:30)" xml:space="preserve"><value>Night shift: morning side (&lt; 13:30)</value></data>
+  <data name="Night shift: evening side (&gt;= 13:30)" xml:space="preserve"><value>Night shift: evening side (&gt;= 13:30)</value></data>
+  <data name="ActiveUsers" xml:space="preserve"><value>Active Users</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Idle" xml:space="preserve"><value>Idle</value></data>
+  <data name="LoginTime" xml:space="preserve"><value>Login time</value></data>
+  <data name="LastSeen" xml:space="preserve"><value>Last seen</value></data>
+  <data name="Device" xml:space="preserve"><value>Device</value></data>
+  <data name="CurrentSession" xml:space="preserve"><value>Current session</value></data>
+  <data name="LogoutUser" xml:space="preserve"><value>Log out user</value></data>
+  <data name="CannotLogoutCurrentSession" xml:space="preserve"><value>You cannot log out your current session from this page.</value></data>
+  <data name="UserSessionLoggedOut" xml:space="preserve"><value>User session logged out.</value></data>
+  <data name="WorkingDays" xml:space="preserve"><value>Working days</value></data>
+  <data name="OverrideDepartmentWorkingDays" xml:space="preserve"><value>Override department working days</value></data>
+  <data name="VacationDays" xml:space="preserve"><value>Vacation days</value></data>
+  <data name="HourAdjustment" xml:space="preserve"><value>Hour Adjustment</value></data>
+  <data name="HourAdjustmentHourPart" xml:space="preserve"><value>Hour</value></data>
+  <data name="HourAdjustmentAdjustmentPart" xml:space="preserve"><value>Adjustment</value></data>
+  <data name="HourAdjustments" xml:space="preserve"><value>Hour Adjustments</value></data>
+  <data name="AddHourAdjustmentShort" xml:space="preserve"><value>±Hr</value></data>
+  <data name="HourShort" xml:space="preserve"><value>Hr</value></data>
+  <data name="Hours" xml:space="preserve"><value>Hours</value></data>
+  <data name="Month" xml:space="preserve"><value>Month</value></data>
+  <data name="Overtime" xml:space="preserve"><value>Overtime</value></data>
+  <data name="LateComing" xml:space="preserve"><value>Late coming</value></data>
+  <data name="DeleteHourAdjustmentConfirm" xml:space="preserve"><value>Delete hour adjustment?</value></data>
+  <data name="ThresholdMinutes" xml:space="preserve"><value>Threshold minutes</value></data>
+  <data name="Show" xml:space="preserve"><value>Show</value></data>
+  <data name="OnlyThreshold" xml:space="preserve"><value>Only threshold</value></data>
+  <data name="PunchIn" xml:space="preserve"><value>Punch In</value></data>
+  <data name="PunchOut" xml:space="preserve"><value>Punch Out</value></data>
+  <data name="ResolutionStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="Unresolved" xml:space="preserve"><value>Unresolved</value></data>
+  <data name="HealthOk" xml:space="preserve"><value>OK</value></data>
+  <data name="Adjusted" xml:space="preserve"><value>Adjusted</value></data>
+  <data name="ResolveVariance" xml:space="preserve"><value>Resolve variance</value></data>
+  <data name="AdjustmentType" xml:space="preserve"><value>Adjustment type</value></data>
+  <data name="MarkOk" xml:space="preserve"><value>Mark as OK</value></data>
+  <data name="UndoOk" xml:space="preserve"><value>Undo OK</value></data>
+  <data name="SaveHourAdjustment" xml:space="preserve"><value>Save hour adjustment</value></data>
+  <data name="Charts" xml:space="preserve"><value>Charts</value></data>
+  <data name="DailyAttendanceTrend" xml:space="preserve"><value>Daily attendance trend</value></data>
+  <data name="SelectedMonth" xml:space="preserve"><value>Selected month</value></data>
+  <data name="CompletedShift" xml:space="preserve"><value>Completed shift</value></data>
+  <data name="Absent" xml:space="preserve"><value>Absent</value></data>
+  <data name="Vacation" xml:space="preserve"><value>Vacation</value></data>
+  <data name="LateComingAndOvertime" xml:space="preserve"><value>Late coming and overtime</value></data>
+  <data name="HoursByDay" xml:space="preserve"><value>Hours by day</value></data>
+  <data name="ScheduledVsWorkedHours" xml:space="preserve"><value>Scheduled vs worked hours</value></data>
+  <data name="ScheduledHours" xml:space="preserve"><value>Scheduled hours</value></data>
+  <data name="WorkedHours" xml:space="preserve"><value>Worked hours</value></data>
+  <data name="ByDepartment" xml:space="preserve"><value>By department</value></data>
+  <data name="AttendanceStatusToday" xml:space="preserve"><value>Attendance status today</value></data>
+  <data name="DayOff" xml:space="preserve"><value>Day off</value></data>
+  <data name="VacationUsage" xml:space="preserve"><value>Vacation usage</value></data>
+  <data name="Used" xml:space="preserve"><value>Used</value></data>
+  <data name="Planned" xml:space="preserve"><value>Planned</value></data>
+  <data name="Remaining" xml:space="preserve"><value>Remaining</value></data>
+  <data name="NoData" xml:space="preserve"><value>No data for the selected filters</value></data>
+  <data name="Total" xml:space="preserve"><value>Total</value></data>
+  <data name="CurrentlyIn" xml:space="preserve"><value>Currently in</value></data>
+  <data name="AllSubDepartments" xml:space="preserve"><value>All Sub-departments</value></data>
+  <data name="ActualPunchesVsSchedule" xml:space="preserve"><value>Actual punches vs schedule</value></data>
+  <data name="MinutesByDay" xml:space="preserve"><value>Minutes by day</value></data>
+  <data name="EarlyIn" xml:space="preserve"><value>Early in</value></data>
+  <data name="LateIn" xml:space="preserve"><value>Late in</value></data>
+  <data name="EarlyOut" xml:space="preserve"><value>Early out</value></data>
+  <data name="LateOut" xml:space="preserve"><value>Late out</value></data>
+  <data name="Difference" xml:space="preserve"><value>Difference</value></data>
+  <data name="DetailedView" xml:space="preserve"><value>Detailed view</value></data>
+  <data name="ScheduledWorkedDetails" xml:space="preserve"><value>Scheduled vs worked hours details</value></data>
+  <data name="BackToCharts" xml:space="preserve"><value>Back to Charts</value></data>
+  <data name="DailyAttendanceTrendDetails" xml:space="preserve"><value>Daily attendance details</value></data>
+  <data name="LateComingAndOvertimeDetails" xml:space="preserve"><value>Late coming and overtime details</value></data>
+  <data name="ActualPunchesVsScheduleDetails" xml:space="preserve"><value>Actual punches vs schedule details</value></data>
+  <data name="AttendanceStatusTodayDetails" xml:space="preserve"><value>Today's attendance details</value></data>
+  <data name="VacationUsageDetails" xml:space="preserve"><value>Vacation usage details</value></data>
+  <data name="ExpectedIn" xml:space="preserve"><value>Expected In</value></data>
+  <data name="ActualIn" xml:space="preserve"><value>Actual In</value></data>
+  <data name="InDifferenceMinutes" xml:space="preserve"><value>In difference (minutes)</value></data>
+  <data name="ExpectedOut" xml:space="preserve"><value>Expected Out</value></data>
+  <data name="ActualOut" xml:space="preserve"><value>Actual Out</value></data>
+  <data name="OutDifferenceMinutes" xml:space="preserve"><value>Out difference (minutes)</value></data>
+  <data name="LastPunch" xml:space="preserve"><value>Last punch</value></data>
+  <data name="SickLeave" xml:space="preserve"><value>Sick leave</value></data>
+  <data name="Absence" xml:space="preserve"><value>Absence</value></data>
+  <data name="MonthlyAbsenceTypes" xml:space="preserve"><value>Monthly absence types</value></data>
+  <data name="ArrivalVariance" xml:space="preserve"><value>Arrival variance</value></data>
+  <data name="DepartureVariance" xml:space="preserve"><value>Departure variance</value></data>
+  <data name="AverageArrivalDepartureVariance" xml:space="preserve"><value>Average arrival/departure variance</value></data>
+  <data name="MostUnresolvedVariances" xml:space="preserve"><value>Employees with most unresolved variances</value></data>
+  <data name="Threshold60Minutes" xml:space="preserve"><value>Threshold: 60 minutes</value></data>
+  <data name="AutoPunchOutResultsOverTime" xml:space="preserve"><value>Auto Punch Out results over time</value></data>
+  <data name="Runs" xml:space="preserve"><value>Runs</value></data>
+  <data name="MonthlyAbsenceTypesDetails" xml:space="preserve"><value>Monthly absence types details</value></data>
+  <data name="AverageArrivalDepartureVarianceDetails" xml:space="preserve"><value>Average arrival/departure variance details</value></data>
+  <data name="UnresolvedVariancesDetails" xml:space="preserve"><value>Unresolved variances details</value></data>
+  <data name="AutoPunchOutResultsDetails" xml:space="preserve"><value>Auto Punch Out results details</value></data>
+  <data name="AbsenceType" xml:space="preserve"><value>Absence type</value></data>
+  <data name="ExpectedTime" xml:space="preserve"><value>Expected time</value></data>
+  <data name="ActualTime" xml:space="preserve"><value>Actual time</value></data>
+  <data name="EmployeeKioskNote" xml:space="preserve"><value>Employee kiosk note</value></data>
+  <data name="KioskNoteValidFrom" xml:space="preserve"><value>Note valid from</value></data>
+  <data name="KioskNoteValidTo" xml:space="preserve"><value>Note valid to</value></data>
+  <data name="KioskIdleNote" xml:space="preserve"><value>Kiosk idle note</value></data>
+  <data name="KioskIdleSubText" xml:space="preserve"><value>Kiosk idle sub text</value></data>
+  <data name="KioskIdleNoteImageUrl" xml:space="preserve"><value>Kiosk idle note image URL</value></data>
+  <data name="Kiosk" xml:space="preserve"><value>Kiosk</value></data>
+  <data name="KioskNoteActive" xml:space="preserve"><value>Kiosk note active</value></data>
+  <data name="KioskBackgroundColor" xml:space="preserve"><value>Background color</value></data>
+  <data name="KioskTextColor" xml:space="preserve"><value>Text color</value></data>
+  <data name="KioskSubTextColor" xml:space="preserve"><value>Sub text color</value></data>
+  <data name="KioskIdleNoteTypography" xml:space="preserve"><value>Idle note typography</value></data>
+  <data name="KioskIdleSubTextTypography" xml:space="preserve"><value>Idle sub text typography</value></data>
+  <data name="Font" xml:space="preserve"><value>Font</value></data>
+  <data name="FontSize" xml:space="preserve"><value>Font size</value></data>
+  <data name="TextStyle" xml:space="preserve"><value>Text style</value></data>
+  <data name="Default" xml:space="preserve"><value>Default</value></data>
+  <data name="Normal" xml:space="preserve"><value>Normal</value></data>
+  <data name="Regular" xml:space="preserve"><value>Regular</value></data>
+  <data name="Bold" xml:space="preserve"><value>Bold</value></data>
+  <data name="Italic" xml:space="preserve"><value>Italic</value></data>
+  <data name="BoldItalic" xml:space="preserve"><value>Bold italic</value></data>
+  <data name="KioskIdleNoteImage" xml:space="preserve"><value>Kiosk idle note image</value></data>
+  <data name="CurrentKioskIdleNoteImage" xml:space="preserve"><value>Current kiosk idle note image</value></data>
+  <data name="KioskSettingsSavedSuccessfully" xml:space="preserve"><value>Kiosk settings saved successfully.</value></data>
+  <data name="Future" xml:space="preserve"><value>Future</value></data>
+  <data name="Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="WithoutNote" xml:space="preserve"><value>Without note</value></data>
+  <data name="Open" xml:space="preserve"><value>Open</value></data>
+  <data name="EmployeeNoteSavedSuccessfully" xml:space="preserve"><value>Employee note saved successfully.</value></data>
+  <data name="AddNote" xml:space="preserve"><value>Add note</value></data>
+  <data name="EmployeeNotesSavedSuccessfully" xml:space="preserve"><value>Employee notes saved successfully for {0} employee(s).</value></data>
+  <data name="EmployeeNoteRequired" xml:space="preserve"><value>Employee kiosk note is required.</value></data>
+  <data name="EmployeeNoteClearedSuccessfully" xml:space="preserve"><value>Employee note cleared successfully.</value></data>
+  <data name="ClearEmployeeNoteConfirm" xml:space="preserve"><value>Are you sure you want to clear this employee note?</value></data>
+  <data name="ManualPunchesOverTime" xml:space="preserve"><value>Manual punches over time</value></data>
+  <data name="ManualPunchesOverTimeDetails" xml:space="preserve"><value>Manual punches over time details</value></data>
+  <data name="PunchChangesOverTime" xml:space="preserve"><value>Punch changes over time</value></data>
+  <data name="PunchChangesOverTimeDetails" xml:space="preserve"><value>Punch changes over time details</value></data>
+  <data name="AutoPunchOutAdded" xml:space="preserve"><value>Auto punch out</value></data>
+  <data name="Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="KioskImageRemovedSuccessfully" xml:space="preserve"><value>Kiosk image removed successfully.</value></data>
+  <data name="NoteValidDatesRequired" xml:space="preserve"><value>Note valid from and note valid to are required.</value></data>
+  <data name="MyStatus" xml:space="preserve"><value>My status</value></data>
+  <data name="CurrentlyOut" xml:space="preserve"><value>Currently out</value></data>
+  <data name="Since" xml:space="preserve"><value>Since</value></data>
+  <data name="Duration" xml:space="preserve"><value>Duration</value></data>
+  <data name="WebPunch" xml:space="preserve"><value>Web punch</value></data>
+  <data name="ApprovePunch" xml:space="preserve"><value>Approve punch</value></data>
+  <data name="CameraUnavailable" xml:space="preserve"><value>Camera is not available. Use HTTPS or allow camera access.</value></data>
+  <data name="NoEmployeeLinked" xml:space="preserve"><value>No employee is linked to this user.</value></data>
+  <data name="EmployeeInactive" xml:space="preserve"><value>Employee is inactive.</value></data>
+  <data name="ImageRequired" xml:space="preserve"><value>Camera image is required.</value></data>
+  <data name="DuplicatePunch" xml:space="preserve"><value>A punch was already recorded in the last minute.</value></data>
+  <data name="PunchRecorded" xml:space="preserve"><value>Punch recorded</value></data>
+  <data name="My scheduled vs worked hours" xml:space="preserve"><value>My scheduled vs worked hours</value></data>
+  <data name="My vacations" xml:space="preserve"><value>My vacations</value></data>
+  <data name="Worked Hours" xml:space="preserve"><value>Worked hours</value></data>
+  <data name="Remaining Scheduled Hours" xml:space="preserve"><value>Remaining scheduled hours</value></data>
+  <data name="Used Vacations" xml:space="preserve"><value>Used vacations</value></data>
+  <data name="Scheduled Vacations" xml:space="preserve"><value>Scheduled vacations</value></data>
+  <data name="Planned Vacations" xml:space="preserve"><value>Planned vacations</value></data>
+  <data name="Remaining Vacations" xml:space="preserve"><value>Remaining vacations</value></data>
+  <data name="Scheduled Hours" xml:space="preserve"><value>Scheduled hours</value></data>
+  <data name="Scheduled" xml:space="preserve"><value>Scheduled</value></data>
+  <data name="RequestVacation" xml:space="preserve"><value>Request vacation</value></data>
+  <data name="VacationRequests" xml:space="preserve"><value>Vacation requests</value></data>
+  <data name="Requested Vacations" xml:space="preserve"><value>Requested vacations</value></data>
+  <data name="DecisionNotes" xml:space="preserve"><value>Decision notes</value></data>
+  <data name="Approve" xml:space="preserve"><value>Approve</value></data>
+  <data name="Reject" xml:space="preserve"><value>Reject</value></data>
+  <data name="Request" xml:space="preserve"><value>Request</value></data>
+  <data name="Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="ApprovedVacationWasDeleted" xml:space="preserve"><value>Approved vacation was deleted.</value></data>
+  <data name="MissingPunchRequests" xml:space="preserve"><value>Missing punch requests</value></data>
+  <data name="CannotApproveOwnRequest" xml:space="preserve"><value>You cannot approve your own request.</value></data>
+  <data name="CancelRequest" xml:space="preserve"><value>Cancel request</value></data>
+  <data name="Vacation overlaps with an existing vacation." xml:space="preserve"><value>Vacation overlaps with an existing vacation.</value></data>
+  <data name="NotAccumulatedHours" xml:space="preserve"><value>Not accumulated hours</value></data>
+  <data name="Certificate" xml:space="preserve"><value>Certificate</value></data>
+  <data name="CertificateInstallInstructions" xml:space="preserve"><value>Certificate installation instructions</value></data>
+  <data name="CertificateTrustIntro" xml:space="preserve"><value>Download and install this certificate as trusted so your browser can open Clockit securely.</value></data>
+  <data name="CertificateDownload" xml:space="preserve"><value>Certificate download</value></data>
+  <data name="DownloadCertificate" xml:space="preserve"><value>Download certificate</value></data>
+  <data name="NoCertificateFilesFound" xml:space="preserve"><value>No certificate file was found. Add a .cer, .crt, or .pem file to the app certificate folder.</value></data>
+  <data name="CertificateFolderHint" xml:space="preserve"><value>Certificates are served from the app root certificate folder. Only public certificate files are downloadable.</value></data>
+  <data name="Windows" xml:space="preserve"><value>Windows</value></data>
+  <data name="IOS" xml:space="preserve"><value>iPhone / iPad</value></data>
+  <data name="Android" xml:space="preserve"><value>Android</value></data>
+  <data name="CertificateWindowsStep1" xml:space="preserve"><value>Download the certificate file.</value></data>
+  <data name="CertificateWindowsStep2" xml:space="preserve"><value>Open it and choose Install Certificate.</value></data>
+  <data name="CertificateWindowsStep3" xml:space="preserve"><value>Select Local Machine if you have admin rights, otherwise Current User.</value></data>
+  <data name="CertificateWindowsStep4" xml:space="preserve"><value>Place it in Trusted Root Certification Authorities.</value></data>
+  <data name="CertificateWindowsStep5" xml:space="preserve"><value>Restart the browser and open https://clockit.</value></data>
+  <data name="CertificateIOSStep1" xml:space="preserve"><value>Download the certificate and allow the profile download.</value></data>
+  <data name="CertificateIOSStep2" xml:space="preserve"><value>Open Settings, tap Profile Downloaded, and install it.</value></data>
+  <data name="CertificateIOSStep3" xml:space="preserve"><value>Open Settings, General, About, Certificate Trust Settings.</value></data>
+  <data name="CertificateIOSStep4" xml:space="preserve"><value>Enable full trust for the certificate, then open https://clockit.</value></data>
+  <data name="CertificateAndroidStep1" xml:space="preserve"><value>Download the certificate file.</value></data>
+  <data name="CertificateAndroidStep2" xml:space="preserve"><value>Open Settings, Security, Encryption and credentials.</value></data>
+  <data name="CertificateAndroidStep3" xml:space="preserve"><value>Install the certificate as a CA certificate when asked.</value></data>
+  <data name="CertificateAndroidStep4" xml:space="preserve"><value>Restart the browser and open https://clockit.</value></data>
+  <data name="ConnectedKiosks" xml:space="preserve"><value>Connected kiosks</value></data>
+  <data name="HeartbeatOfflineHint" xml:space="preserve"><value>Online: under 2 minutes, delayed: 2-5 minutes, offline: over 5 minutes.</value></data>
+  <data name="DeviceId" xml:space="preserve"><value>Device ID</value></data>
+  <data name="Page" xml:space="preserve"><value>Page</value></data>
+  <data name="AppVersion" xml:space="preserve"><value>App version</value></data>
+  <data name="Error" xml:space="preserve"><value>Error</value></data>
+  <data name="Delayed" xml:space="preserve"><value>Delayed</value></data>
+  <data name="Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="NoConnectedKiosks" xml:space="preserve"><value>No kiosk heartbeat has been received yet.</value></data>
+  <data name="Email" xml:space="preserve"><value>Email</value></data>
+  <data name="MailSettings" xml:space="preserve"><value>Mail settings</value></data>
+  <data name="KioskOfflineMailNotification" xml:space="preserve"><value>Kiosk offline mail notification</value></data>
+  <data name="NotifyUsers" xml:space="preserve"><value>Notify users</value></data>
+  <data name="NotifyUsersEmailHint" xml:space="preserve"><value>Only selected employees with an email address will receive kiosk offline notifications.</value></data>
+  <data name="SmtpHost" xml:space="preserve"><value>SMTP host</value></data>
+  <data name="SmtpPort" xml:space="preserve"><value>SMTP port</value></data>
+  <data name="EnableSsl" xml:space="preserve"><value>SSL</value></data>
+  <data name="SmtpUsername" xml:space="preserve"><value>SMTP username</value></data>
+  <data name="SmtpPassword" xml:space="preserve"><value>SMTP password</value></data>
+  <data name="FromEmail" xml:space="preserve"><value>From email</value></data>
+  <data name="FromName" xml:space="preserve"><value>From name</value></data>
+  <data name="Kiosks" xml:space="preserve"><value>Kiosks</value></data>
+  <data name="Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="KioskPreview" xml:space="preserve"><value>Kiosk preview</value></data>
+  <data name="KioskOfflineThresholdMinutes" xml:space="preserve"><value>Kiosk offline threshold (minutes)</value></data>
+  <data name="SendTestEmail" xml:space="preserve"><value>Send test email</value></data>
+  <data name="TestEmailSentSuccessfully" xml:space="preserve"><value>Test email sent successfully.</value></data>
+  <data name="TestEmailFailed" xml:space="preserve"><value>Test email failed.</value></data>
+  <data name="MailSettingsIncomplete" xml:space="preserve"><value>Mail settings are incomplete or no selected user has an email address.</value></data>
+  <data name="HeartbeatOfflineHintDynamic" xml:space="preserve"><value>Online: under 2 minutes, delayed: 2-{0} minutes, offline: over {0} minutes.</value></data>
+  <data name="LastHeartbeat" xml:space="preserve"><value>Last heartbeat</value></data>
+  <data name="ReportedName" xml:space="preserve"><value>Reported name</value></data>
+  <data name="KioskNotificationHistory" xml:space="preserve"><value>Kiosk notification history</value></data>
+  <data name="NoKioskNotificationHistory" xml:space="preserve"><value>No kiosk notification history yet.</value></data>
+  <data name="Event" xml:space="preserve"><value>Event</value></data>
+  <data name="Recipients" xml:space="preserve"><value>Recipients</value></data>
+  <data name="Result" xml:space="preserve"><value>Result</value></data>
+  <data name="Failed" xml:space="preserve"><value>Failed</value></data>
+  <data name="BackOnline" xml:space="preserve"><value>Back online</value></data>
+  <data name="TestEmail" xml:space="preserve"><value>Test email</value></data>
+  <data name="SecondsAgo" xml:space="preserve"><value>{0} sec ago</value></data>
+  <data name="MinutesAgo" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="HoursAgo" xml:space="preserve"><value>{0} hr ago</value></data>
+  <data name="DaysAgo" xml:space="preserve"><value>{0} day(s) ago</value></data>
+  <data name="SystemHealth" xml:space="preserve"><value>System health</value></data>
+  <data name="AppUptime" xml:space="preserve"><value>App uptime</value></data>
+  <data name="ServerUptime" xml:space="preserve"><value>Server uptime</value></data>
+  <data name="StartedAt" xml:space="preserve"><value>Started at</value></data>
+  <data name="Restarts" xml:space="preserve"><value>Restarts</value></data>
+  <data name="PreviousStart" xml:space="preserve"><value>Previous start</value></data>
+  <data name="AppStartupHistory" xml:space="preserve"><value>App startup history</value></data>
+  <data name="ServerStartedAt" xml:space="preserve"><value>Server started at</value></data>
+  <data name="Machine" xml:space="preserve"><value>Machine</value></data>
+  <data name="Https" xml:space="preserve"><value>HTTPS</value></data>
+  <data name="CurrentRequest" xml:space="preserve"><value>Current request</value></data>
+  <data name="Configured" xml:space="preserve"><value>Configured</value></data>
+  <data name="NotConfigured" xml:space="preserve"><value>Not configured</value></data>
+  <data name="DatabaseBackup" xml:space="preserve"><value>Database backup</value></data>
+  <data name="DiskSpace" xml:space="preserve"><value>Disk space</value></data>
+  <data name="Free" xml:space="preserve"><value>free</value></data>
+  <data name="DatabaseFiles" xml:space="preserve"><value>Database files</value></data>
+  <data name="Size" xml:space="preserve"><value>Size</value></data>
+  <data name="LastUpdated" xml:space="preserve"><value>Last updated</value></data>
+  <data name="Found" xml:space="preserve"><value>Found</value></data>
+  <data name="Missing" xml:space="preserve"><value>Missing</value></data>
+  <data name="Ok" xml:space="preserve"><value>OK</value></data>
+  <data name="Runtime" xml:space="preserve"><value>Runtime</value></data>
+  <data name="Environment" xml:space="preserve"><value>Environment</value></data>
+  <data name="ContentRoot" xml:space="preserve"><value>Content root</value></data>
+  <data name="BaseDirectory" xml:space="preserve"><value>Base directory</value></data>
+  <data name="LatestKioskHeartbeat" xml:space="preserve"><value>Latest kiosk heartbeat</value></data>
+  <data name="Communications" xml:space="preserve"><value>Communications</value></data>
+  <data name="CommunicationsSettingsSavedSuccessfully" xml:space="preserve"><value>Communications settings saved successfully.</value></data>
+  <data name="KioskNotifications" xml:space="preserve"><value>Kiosk notifications</value></data>
+  <data name="TelegramSettings" xml:space="preserve"><value>Telegram settings</value></data>
+  <data name="KioskOfflineTelegramNotification" xml:space="preserve"><value>Kiosk offline Telegram notification</value></data>
+  <data name="TelegramBotToken" xml:space="preserve"><value>Telegram bot token</value></data>
+  <data name="TelegramBotTokenHint" xml:space="preserve"><value>Create a bot with @BotFather and paste the token here.</value></data>
+  <data name="TelegramChatIds" xml:space="preserve"><value>Telegram chat IDs</value></data>
+  <data name="TelegramChatIdsHint" xml:space="preserve"><value>Use one or more chat IDs separated by comma, semicolon, or new line.</value></data>
+  <data name="SendTestTelegram" xml:space="preserve"><value>Send test Telegram</value></data>
+  <data name="TestTelegramSentSuccessfully" xml:space="preserve"><value>Test Telegram message sent successfully.</value></data>
+  <data name="TestTelegramFailed" xml:space="preserve"><value>Test Telegram message failed.</value></data>
+  <data name="TelegramSettingsIncomplete" xml:space="preserve"><value>Telegram settings are incomplete.</value></data>
+  <data name="OfflineEmail" xml:space="preserve"><value>Offline email</value></data>
+  <data name="BackOnlineEmail" xml:space="preserve"><value>Back online email</value></data>
+  <data name="OfflineTelegram" xml:space="preserve"><value>Offline Telegram</value></data>
+  <data name="BackOnlineTelegram" xml:space="preserve"><value>Back online Telegram</value></data>
+  <data name="TestTelegram" xml:space="preserve"><value>Test Telegram</value></data>
+  <data name="TelegramBotCommands" xml:space="preserve"><value>Telegram bot commands</value></data>
+  <data name="TelegramCommandsHint" xml:space="preserve"><value>Allowed commands from saved chat IDs: /status, /kiosks, /backup, /help.</value></data>
+  <data name="AlertRules" xml:space="preserve"><value>Alert rules</value></data>
+  <data name="SystemAlertEmailNotification" xml:space="preserve"><value>System alert email notification</value></data>
+  <data name="SystemAlertTelegramNotification" xml:space="preserve"><value>System alert Telegram notification</value></data>
+  <data name="BackupOverdueNotification" xml:space="preserve"><value>Backup overdue notification</value></data>
+  <data name="DiskLowNotification" xml:space="preserve"><value>Disk low notification</value></data>
+  <data name="DiskLowThresholdGb" xml:space="preserve"><value>Disk low threshold (GB)</value></data>
+  <data name="SystemAlertRepeatHours" xml:space="preserve"><value>Repeat alert every (hours)</value></data>
+  <data name="BackupOverdueEmail" xml:space="preserve"><value>Backup overdue email</value></data>
+  <data name="BackupOverdueTelegram" xml:space="preserve"><value>Backup overdue Telegram</value></data>
+  <data name="DiskLowEmail" xml:space="preserve"><value>Disk low email</value></data>
+  <data name="DiskLowTelegram" xml:space="preserve"><value>Disk low Telegram</value></data>
+  <data name="Compact" xml:space="preserve"><value>Compact</value></data>
+  <data name="Detailed" xml:space="preserve"><value>Detailed</value></data>
+  <data name="SavedViews" xml:space="preserve"><value>Saved views</value></data>
+  <data name="SaveView" xml:space="preserve"><value>Save view</value></data>
+  <data name="SavedViewName" xml:space="preserve"><value>Saved view name</value></data>
+  <data name="NotificationCenter" xml:space="preserve"><value>Notifications</value></data>
+  <data name="NoNotifications" xml:space="preserve"><value>No active notifications.</value></data>
+  <data name="CalendarLegend" xml:space="preserve"><value>Calendar legend</value></data>
+  <data name="DayShift" xml:space="preserve"><value>Day shift</value></data>
+  <data name="NightShift" xml:space="preserve"><value>Night shift</value></data>
+  <data name="Holiday" xml:space="preserve"><value>Holiday</value></data>
+  <data name="ManualPunch" xml:space="preserve"><value>Manual punch</value></data>
+  <data name="EditedPunch" xml:space="preserve"><value>Edited punch</value></data>
+  <data name="AutoPunch" xml:space="preserve"><value>Auto punch</value></data>
+  <data name="TelegramChatRequests" xml:space="preserve"><value>Telegram chat requests</value></data>
+  <data name="TelegramChatRequestsHint" xml:space="preserve"><value>Ask the user to open the bot in Telegram and send /start, then approve the chat here.</value></data>
+  <data name="NoTelegramChatRequests" xml:space="preserve"><value>No Telegram chat requests yet.</value></data>
+  <data name="ApproveSelected" xml:space="preserve"><value>Approve selected</value></data>
+  <data name="LastMessage" xml:space="preserve"><value>Last message</value></data>
+  <data name="SelectTelegramChatRequests" xml:space="preserve"><value>Select at least one Telegram chat request.</value></data>
+  <data name="TelegramChatRequestsApproved" xml:space="preserve"><value>{0} Telegram chat request(s) approved.</value></data>
+  <data name="TelegramRecipients" xml:space="preserve"><value>Telegram recipients</value></data>
+  <data name="NoTelegramRecipients" xml:space="preserve"><value>No Telegram recipients yet. Approve a chat request to add one.</value></data>
+  <data name="LastResult" xml:space="preserve"><value>Last result</value></data>
+  <data name="Test" xml:space="preserve"><value>Test</value></data>
+  <data name="BackupNow" xml:space="preserve"><value>Backup now</value></data>
+  <data name="BackupCreatedSuccessfully" xml:space="preserve"><value>Backup created successfully.</value></data>
+  <data name="BackupFailed" xml:space="preserve"><value>Backup failed.</value></data>
+  <data name="DownloadBackup" xml:space="preserve"><value>Download backup</value></data>
+  <data name="DeleteSelected" xml:space="preserve"><value>Delete selected</value></data>
+  <data name="DeleteSelectedSchedulesConfirm" xml:space="preserve"><value>Delete selected schedules?</value></data>
+  <data name="Select" xml:space="preserve"><value>Select</value></data>
+  <data name="VerifyPersonalId" xml:space="preserve"><value>Verify Personal ID</value></data>
+  <data name="Checking" xml:space="preserve"><value>Checking...</value></data>
+  <data name="PersonalIdVerified" xml:space="preserve"><value>Personal ID and full name match.</value></data>
+  <data name="PersonalIdFullNameFound" xml:space="preserve"><value>Full name was found.</value></data>
+  <data name="PersonalIdNameMismatch" xml:space="preserve"><value>Personal ID was found, but the full name does not match.</value></data>
+  <data name="PersonalIdNotFound" xml:space="preserve"><value>Personal ID was not found.</value></data>
+  <data name="PersonalIdVerificationInvalid" xml:space="preserve"><value>Enter an 11 digit Personal ID and full name.</value></data>
+  <data name="PersonalIdVerificationUnavailable" xml:space="preserve"><value>Personal ID verification is unavailable.</value></data>
+  <data name="AllValidIdStatuses" xml:space="preserve"><value>All valid ID statuses</value></data>
+  <data name="ValidId" xml:space="preserve"><value>Valid ID</value></data>
+  <data name="InvalidId" xml:space="preserve"><value>Invalid ID</value></data>
+  <data name="UncheckedId" xml:space="preserve"><value>Unchecked ID</value></data>
+  <data name="EmployeeIdValidation" xml:space="preserve"><value>Employee ID validation</value></data>
+  <data name="TaxPayerPublicInfoApi" xml:space="preserve"><value>Taxpayer public info API</value></data>
+  <data name="WaybillApiFallback" xml:space="preserve"><value>Waybill API fallback</value></data>
+  <data name="WaybillServiceUser" xml:space="preserve"><value>Waybill service user</value></data>
+  <data name="WaybillServicePassword" xml:space="preserve"><value>Waybill service password</value></data>
+</root>

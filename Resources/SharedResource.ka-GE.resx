@@ -1,0 +1,780 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Calendar" xml:space="preserve">
+    <value>კალენდარი</value>
+  </data>
+  <data name="Dashboard" xml:space="preserve">
+    <value>დეშბორდი</value>
+  </data>
+  <data name="Dark" xml:space="preserve">
+    <value> </value>
+  </data>
+  <data name="Employees" xml:space="preserve">
+    <value>თანამშრომლები</value>
+  </data>
+  <data name="English" xml:space="preserve">
+    <value>English</value>
+  </data>
+  <data name="Georgian" xml:space="preserve">
+    <value>ქართული</value>
+  </data>
+  <data name="Grid" xml:space="preserve">
+    <value>ცხრილი</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>ენა</value>
+  </data>
+  <data name="Light" xml:space="preserve">
+    <value> </value>
+  </data>
+  <data name="PunchLog" xml:space="preserve">
+    <value>ჟურნალი</value>
+  </data>
+  <data name="PunchServer" xml:space="preserve">
+    <value>Punch Server</value>
+  </data>
+  <data name="Report" xml:space="preserve">
+    <value>რეპორტი</value>
+  </data>
+  <data name="Schedules" xml:space="preserve">
+    <value>გრაფიკები</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>პარამეტრები</value>
+  </data>
+  <data name="Users" xml:space="preserve">
+    <value>მომხმარებლები</value>
+  </data>
+  <data name="UserHistory" xml:space="preserve">
+    <value>მომხმარებლის ისტორია</value>
+  </data>
+  <data name="Vacations" xml:space="preserve">
+    <value>შვებულებები</value>
+  </data>
+  <data name="Actions" xml:space="preserve"><value>მოქმედებები</value></data>
+  <data name="Action" xml:space="preserve"><value>მოქმედება</value></data>
+  <data name="Active" xml:space="preserve"><value>აქტიური</value></data>
+  <data name="Add" xml:space="preserve"><value>დამატება</value></data>
+  <data name="AddNewEmployee" xml:space="preserve"><value>თანამშრომლის დამატება</value></data>
+  <data name="AddPunch" xml:space="preserve"><value>+ ფანჩი</value></data>
+  <data name="AddVacation" xml:space="preserve"><value>შვებულების დამატება</value></data>
+  <data name="AddedManually" xml:space="preserve"><value>დამატებულია ხელით</value></data>
+  <data name="Administration" xml:space="preserve"><value>ადმინისტრირება</value></data>
+  <data name="All" xml:space="preserve"><value>ყველა</value></data>
+  <data name="AuditLog" xml:space="preserve"><value>აუდიტის ჟურნალი</value></data>
+  <data name="AllDepartments" xml:space="preserve"><value>ყველა დეპარტამენტი</value></data>
+  <data name="AllEmployees" xml:space="preserve"><value>ყველა თანამშრომელი</value></data>
+  <data name="AllOrganisations" xml:space="preserve"><value>ყველა ორგანიზაცია</value></data>
+  <data name="AllStatus" xml:space="preserve"><value>ყველა სტატუსი</value></data>
+  <data name="Auto" xml:space="preserve"><value>ავტო</value></data>
+  <data name="Cancel" xml:space="preserve"><value>გაუქმება</value></data>
+  <data name="CreatedAt" xml:space="preserve"><value>შექმნის დრო</value></data>
+  <data name="CurrentMonth" xml:space="preserve"><value>მიმდინარე თვე</value></data>
+  <data name="Date" xml:space="preserve"><value>თარიღი</value></data>
+  <data name="Delete" xml:space="preserve"><value>წაშლა</value></data>
+  <data name="Department" xml:space="preserve"><value>დეპარტამენტი</value></data>
+  <data name="Departments" xml:space="preserve"><value>დეპარტამენტები</value></data>
+  <data name="SubDepartment" xml:space="preserve"><value>ქვეგანყოფილება</value></data>
+  <data name="SubDepartments" xml:space="preserve"><value>ქვეგანყოფილებები</value></data>
+  <data name="Edit" xml:space="preserve"><value>რედაქტირება</value></data>
+  <data name="EditPunch" xml:space="preserve"><value>ფანჩის რედაქტირება</value></data>
+  <data name="EditedManually" xml:space="preserve"><value>რედაქტირებულია ხელით</value></data>
+  <data name="Employee" xml:space="preserve"><value>თანამშრომელი</value></data>
+  <data name="EmployeeVacations" xml:space="preserve"><value>თანამშრომლების შვებულებები</value></data>
+  <data name="Filter" xml:space="preserve"><value>ფილტრი</value></data>
+  <data name="From" xml:space="preserve"><value>დან</value></data>
+  <data name="FullName" xml:space="preserve"><value>გვარი და სახელი</value></data>
+  <data name="Go" xml:space="preserve"><value>ძებნა</value></data>
+  <data name="Holidays" xml:space="preserve"><value>უქმე დღეები</value></data>
+  <data name="Image" xml:space="preserve"><value>სურათი</value></data>
+  <data name="Inactive" xml:space="preserve"><value>არააქტიური</value></data>
+  <data name="LateInEarlyOut" xml:space="preserve"><value>დაგვიანება / ადრე გასვლა</value></data>
+  <data name="Manual" xml:space="preserve"><value>ხელით</value></data>
+  <data name="MonthlyPunchReport" xml:space="preserve"><value>თვიური ფანჩების რეპორტი</value></data>
+  <data name="NextMonth" xml:space="preserve"><value>შემდეგი თვე</value></data>
+  <data name="Note" xml:space="preserve"><value>შენიშვნა</value></data>
+  <data name="Notes" xml:space="preserve"><value>შენიშვნები</value></data>
+  <data name="Organisation" xml:space="preserve"><value>ორგანიზაცია</value></data>
+  <data name="Organisations" xml:space="preserve"><value>ორგანიზაციები</value></data>
+  <data name="PersonalId" xml:space="preserve"><value>პირადი ნომერი</value></data>
+  <data name="TimesheetNumber" xml:space="preserve"><value>ტაბელის ნომერი</value></data>
+  <data name="TelephoneNumber" xml:space="preserve"><value>ტელეფონის ნომერი</value></data>
+  <data name="Address" xml:space="preserve"><value>მისამართი</value></data>
+  <data name="PayType" xml:space="preserve"><value>ანაზღაურების ტიპი</value></data>
+  <data name="AllPayTypes" xml:space="preserve"><value>ყველა ანაზღაურების ტიპი</value></data>
+  <data name="FixedSalary" xml:space="preserve"><value>ფიქსირებული ხელფასი</value></data>
+  <data name="FixedWithOvertime" xml:space="preserve"><value>ფიქსირებული + ზეგანაკვეთი</value></data>
+  <data name="HourlyPay" xml:space="preserve"><value>საათობრივი ანაზღაურება</value></data>
+  <data name="PreviousMonth" xml:space="preserve"><value>წინა თვე</value></data>
+  <data name="PunchCondition" xml:space="preserve"><value>ფანჩის პირობა</value></data>
+  <data name="PunchType" xml:space="preserve"><value>ფანჩის ტიპი</value></data>
+  <data name="PunchHistory" xml:space="preserve"><value>ფანჩის ისტორია</value></data>
+  <data name="History" xml:space="preserve"><value>ისტორია</value></data>
+  <data name="NoHistory" xml:space="preserve"><value>ისტორია არ არის.</value></data>
+  <data name="Range" xml:space="preserve"><value>პერიოდი</value></data>
+  <data name="Reset" xml:space="preserve"><value>გასუფთავება</value></data>
+  <data name="ResetToCurrentDay" xml:space="preserve"><value>მიმდინარე დღე</value></data>
+  <data name="SalaryExport" xml:space="preserve"><value>ხელფასის ექსპორტი</value></data>
+  <data name="Save" xml:space="preserve"><value>შენახვა</value></data>
+  <data name="Templates" xml:space="preserve"><value>შაბლონები</value></data>
+  <data name="Time" xml:space="preserve"><value>დრო</value></data>
+  <data name="Timestamp" xml:space="preserve"><value>ჩანაწერის დრო</value></data>
+  <data name="To" xml:space="preserve"><value>მდე</value></data>
+  <data name="Today" xml:space="preserve"><value>დღეს</value></data>
+  <data name="Type" xml:space="preserve"><value>ტიპი</value></data>
+  <data name="UniqueId" xml:space="preserve"><value>უნიკალური ID</value></data>
+  <data name="VacationTypes" xml:space="preserve"><value>შვებულების ტიპები</value></data>
+  <data name="WorkSheet" xml:space="preserve"><value>სამუშაო დროის აღრიცხვა</value></data>
+  <data name="AddEmployee" xml:space="preserve"><value>თანამშრომლის დამატება</value></data>
+  <data name="Age" xml:space="preserve"><value>ასაკი</value></data>
+  <data name="BirthDate" xml:space="preserve"><value>დაბადების თარიღი</value></data>
+  <data name="ChangeProfilePicture" xml:space="preserve"><value>პროფილის სურათის შეცვლა</value></data>
+  <data name="Details" xml:space="preserve"><value>დეტალები</value></data>
+  <data name="Actor" xml:space="preserve"><value>შემსრულებელი</value></data>
+  <data name="Target" xml:space="preserve"><value>სამიზნე</value></data>
+  <data name="IpAddress" xml:space="preserve"><value>IP მისამართი</value></data>
+  <data name="Host" xml:space="preserve"><value>ჰოსტი</value></data>
+  <data name="Search" xml:space="preserve"><value>ძებნა</value></data>
+  <data name="DoesNotNeedSchedule" xml:space="preserve"><value>გრაფიკი არ სჭირდება</value></data>
+  <data name="EditEmployee" xml:space="preserve"><value>თანამშრომლის რედაქტირება</value></data>
+  <data name="EmploymentEndDate" xml:space="preserve"><value>დასაქმების დასრულების თარიღი</value></data>
+  <data name="EmploymentStartDate" xml:space="preserve"><value>დასაქმების დაწყების თარიღი</value></data>
+  <data name="Gender" xml:space="preserve"><value>სქესი</value></data>
+  <data name="IsActive" xml:space="preserve"><value>აქტიურია</value></data>
+  <data name="ProfilePicture" xml:space="preserve"><value>პროფილის სურათი</value></data>
+  <data name="RemainingVacations" xml:space="preserve"><value>დარჩენილი შვებულებები</value></data>
+  <data name="RemainingVacationsFrom" xml:space="preserve"><value>დარჩენილი შვებულებები თარიღიდან</value></data>
+  <data name="SelectDepartment" xml:space="preserve"><value>აირჩიეთ დეპარტამენტი</value></data>
+  <data name="SelectSubDepartment" xml:space="preserve"><value>აირჩიეთ ქვეგანყოფილება</value></data>
+  <data name="SelectGender" xml:space="preserve"><value>აირჩიეთ სქესი</value></data>
+  <data name="SelectOrganisation" xml:space="preserve"><value>აირჩიეთ ორგანიზაცია</value></data>
+  <data name="VacationsPerYear" xml:space="preserve"><value>შვებულებები წელიწადში</value></data>
+  <data name="Abbreviation" xml:space="preserve"><value>აბრევიატურა</value></data>
+  <data name="AddDepartment" xml:space="preserve"><value>დეპარტამენტის დამატება</value></data>
+  <data name="AddSubDepartment" xml:space="preserve"><value>ქვეგანყოფილების დამატება</value></data>
+  <data name="AddHoliday" xml:space="preserve"><value>უქმე დღის დამატება</value></data>
+  <data name="AddNewTemplate" xml:space="preserve"><value>ახალი შაბლონის დამატება</value></data>
+  <data name="AddOrganisation" xml:space="preserve"><value>ორგანიზაციის დამატება</value></data>
+  <data name="AddPunches" xml:space="preserve"><value>ფანჩების დამატება</value></data>
+  <data name="AddSchedule" xml:space="preserve"><value>გრაფიკის დამატება</value></data>
+  <data name="AddVacations" xml:space="preserve"><value>შვებულებების დამატება</value></data>
+  <data name="AddVacationType" xml:space="preserve"><value>შვებულების ტიპის დამატება</value></data>
+  <data name="AddVacationTypeFirst" xml:space="preserve"><value>შვებულებების დასამატებლად ჯერ დაამატეთ მინიმუმ ერთი აქტიური შვებულების ტიპი.</value></data>
+  <data name="Apply" xml:space="preserve"><value>გამოყენება</value></data>
+  <data name="ApplySelectedTypeChanges" xml:space="preserve"><value>არჩეული ტიპების ცვლილებების გამოყენება</value></data>
+  <data name="AutoPunchOut" xml:space="preserve"><value>ავტო Ⓑ</value></data>
+  <data name="AutoPunchOutTitle" xml:space="preserve"><value>ავტო გასვლა</value></data>
+  <data name="AutoPunchOutTimeCheck" xml:space="preserve"><value>ავტო გასვლის შემოწმების დრო</value></data>
+  <data name="BreakMin" xml:space="preserve"><value>შესვენება (წთ)</value></data>
+  <data name="BreakMinutes" xml:space="preserve"><value>შესვენება (წუთები)</value></data>
+  <data name="CalendarPunchGraceMinutes" xml:space="preserve"><value>კალენდარში ფანჩის მწვანე/წითელი ზღვარი (წუთები)</value></data>
+  <data name="Clear" xml:space="preserve"><value>გასუფთავება</value></data>
+  <data name="ClearAll" xml:space="preserve"><value>ყველას გასუფთავება</value></data>
+  <data name="CompareTypes" xml:space="preserve"><value>ტიპების შედარება</value></data>
+  <data name="CopyHolidays" xml:space="preserve"><value>უქმე დღეების კოპირება</value></data>
+  <data name="CountAsUsed" xml:space="preserve"><value>გამოყენებულად ჩათვლა</value></data>
+  <data name="Create" xml:space="preserve"><value>შექმნა</value></data>
+  <data name="CreateSchedule" xml:space="preserve"><value>გრაფიკის შექმნა</value></data>
+  <data name="Created" xml:space="preserve"><value>შექმნილია</value></data>
+  <data name="Current" xml:space="preserve"><value>მიმდინარე</value></data>
+  <data name="DailyDatabaseBackupTime" xml:space="preserve"><value>მონაცემთა ბაზის ყოველდღიური ბექაფის დრო</value></data>
+  <data name="Days" xml:space="preserve"><value>დღეები</value></data>
+  <data name="DeleteThisHolidayConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ უქმე დღის წაშლა?</value></data>
+  <data name="DeleteThisPunchConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ ფანჩის წაშლა?</value></data>
+  <data name="DeleteThisScheduleConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ გრაფიკის წაშლა?</value></data>
+  <data name="DeleteThisScheduleTemplateConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ გრაფიკის შაბლონის წაშლა?</value></data>
+  <data name="DeleteThisVacationConfirm" xml:space="preserve"><value>წავშალოთ ეს შვებულება?</value></data>
+  <data name="DeleteThisVacationTypeConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ შვებულების ტიპის წაშლა?</value></data>
+  <data name="Description" xml:space="preserve"><value>აღწერა</value></data>
+  <data name="EditSchedule" xml:space="preserve"><value>გრაფიკის რედაქტირება</value></data>
+  <data name="End" xml:space="preserve"><value>დასასრული</value></data>
+  <data name="EndDate" xml:space="preserve"><value>დასრულების თარიღი</value></data>
+  <data name="ExportToExcel" xml:space="preserve"><value>Excel-ში ექსპორტი</value></data>
+  <data name="FindMissing" xml:space="preserve"><value>გამოტოვებულის ძებნა</value></data>
+  <data name="HideProfilePictures" xml:space="preserve"><value>პროფილის სურათების დამალვა</value></data>
+  <data name="HidePunchImages" xml:space="preserve"><value>ფანჩის სურათების დამალვა</value></data>
+  <data name="In" xml:space="preserve"><value>შემოსვლა</value></data>
+  <data name="IntegrationValue" xml:space="preserve"><value>ინტეგრაციის მნიშვნელობა</value></data>
+  <data name="LastBackup" xml:space="preserve"><value>ბოლო ბექაფი</value></data>
+  <data name="LastRun" xml:space="preserve"><value>ბოლო გაშვება</value></data>
+  <data name="Message" xml:space="preserve"><value>შეტყობინება</value></data>
+  <data name="MissingInLookbackMinutes" xml:space="preserve"><value>გამოტოვებული შემოსვლის გრაფიკთან შედარების დრო (წუთები)</value></data>
+  <data name="MissingPunches" xml:space="preserve"><value>გამოტოვებული ფანჩები</value></data>
+  <data name="Name" xml:space="preserve"><value>სახელი</value></data>
+  <data name="Never" xml:space="preserve"><value>არასდროს</value></data>
+  <data name="NoImage" xml:space="preserve"><value>სურათი არ არის</value></data>
+  <data name="NoMissingPunchesFound" xml:space="preserve"><value>არჩეულ პერიოდში გამოტოვებული ფანჩები ვერ მოიძებნა.</value></data>
+  <data name="NoPunchTypeChangesSuggested" xml:space="preserve"><value>არჩეულ პერიოდში ფანჩის ტიპების ცვლილებები არ არის შემოთავაზებული.</value></data>
+  <data name="Number" xml:space="preserve"><value>ნომერი</value></data>
+  <data name="Out" xml:space="preserve"><value>გასვლა</value></data>
+  <data name="Position" xml:space="preserve"><value>პოზიცია</value></data>
+  <data name="Previous" xml:space="preserve"><value>წინა</value></data>
+  <data name="Next" xml:space="preserve"><value>შემდეგი</value></data>
+  <data name="Print" xml:space="preserve"><value>ბეჭდვა</value></data>
+  <data name="Profile" xml:space="preserve"><value>პროფილი</value></data>
+  <data name="ProfileImage" xml:space="preserve"><value>პროფილის სურათი</value></data>
+  <data name="Proposed" xml:space="preserve"><value>შემოთავაზებული</value></data>
+  <data name="PunchImage" xml:space="preserve"><value>ფანჩის სურათი</value></data>
+  <data name="Reason" xml:space="preserve"><value>მიზეზი</value></data>
+  <data name="SaveChanges" xml:space="preserve"><value>ცვლილებების შენახვა</value></data>
+  <data name="Schedule" xml:space="preserve"><value>გრაფიკი</value></data>
+  <data name="ScheduleBased" xml:space="preserve"><value>გრაფიკის მიხედვით</value></data>
+  <data name="ScheduleCreateTip" xml:space="preserve"><value>რჩევა: თუ არჩეულია მხოლოდ 1 თანამშრომელი, დაწყების თარიღი შეივსება მისი ბოლო გრაფიკიდან და დასრულების თარიღი მიმდინარე კვირის კვირადღით. თუ არჩეულია რამდენიმე თანამშრომელი და დაწყების თარიღი ცარიელია, შენახვისას დაწყების თარიღი თითოეულ თანამშრომელზე ავტომატურად დაითვლება.</value></data>
+  <data name="ScheduleDepartmentFilterHelp" xml:space="preserve"><value>ეს ფილტრავს თანამშრომლების სიას (მხოლოდ აქტიური თანამშრომლები).</value></data>
+  <data name="ScheduleType" xml:space="preserve"><value>გრაფიკის ტიპი</value></data>
+  <data name="Selected" xml:space="preserve"><value>არჩეული</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>ყველას არჩევა</value></data>
+  <data name="SelectEmployee" xml:space="preserve"><value>აირჩიეთ თანამშრომელი</value></data>
+  <data name="SelectEmployees" xml:space="preserve"><value>აირჩიეთ თანამშრომელი(ები)</value></data>
+  <data name="BulkPickByDepartment" xml:space="preserve"><value>დეპარტამენტით არჩევა</value></data>
+  <data name="AddDepartmentEmployees" xml:space="preserve"><value>დეპარტამენტის თანამშრომლების დამატება</value></data>
+  <data name="AddMatchingEmployees" xml:space="preserve"><value>შესაბამისი თანამშრომლების დამატება</value></data>
+  <data name="SelectTemplate" xml:space="preserve"><value>აირჩიეთ შაბლონი</value></data>
+  <data name="SelectVacationType" xml:space="preserve"><value>აირჩიეთ შვებულების ტიპი</value></data>
+  <data name="SetAsProfile" xml:space="preserve"><value>პროფილად დაყენება</value></data>
+  <data name="ShiftEnd" xml:space="preserve"><value>ცვლის დასასრული</value></data>
+  <data name="ShiftStart" xml:space="preserve"><value>ცვლის დასაწყისი</value></data>
+  <data name="Showing" xml:space="preserve"><value>ნაჩვენებია</value></data>
+  <data name="Start" xml:space="preserve"><value>დაწყება</value></data>
+  <data name="StartDate" xml:space="preserve"><value>დაწყების თარიღი</value></data>
+  <data name="Status" xml:space="preserve"><value>სტატუსი</value></data>
+  <data name="Roles" xml:space="preserve"><value>როლები</value></data>
+  <data name="Password" xml:space="preserve"><value>პაროლი</value></data>
+  <data name="Login" xml:space="preserve"><value>შესვლა</value></data>
+  <data name="ChangePassword" xml:space="preserve"><value>პაროლის შეცვლა</value></data>
+  <data name="CurrentPassword" xml:space="preserve"><value>მიმდინარე პაროლი</value></data>
+  <data name="NewPassword" xml:space="preserve"><value>ახალი პაროლი</value></data>
+  <data name="ConfirmPassword" xml:space="preserve"><value>გაიმეორეთ პაროლი</value></data>
+  <data name="SavePassword" xml:space="preserve"><value>პაროლის შენახვა</value></data>
+  <data name="NewPasswordConfirmationMismatch" xml:space="preserve"><value>ახალი პაროლი და განმეორებული პაროლი არ ემთხვევა.</value></data>
+  <data name="PasswordRequired" xml:space="preserve"><value>პაროლის ველი აუცილებელია.</value></data>
+  <data name="Incorrect password." xml:space="preserve"><value>პაროლი არასწორია.</value></data>
+  <data name="ShowPassword" xml:space="preserve"><value>პაროლის ჩვენება</value></data>
+  <data name="HidePassword" xml:space="preserve"><value>პაროლის დამალვა</value></data>
+  <data name="ContactHrLoginHint" xml:space="preserve"><value>შესვლის დროს პრობლემის შემთხვევაში დაუკავშირდით HR-ს.</value></data>
+  <data name="RememberMe" xml:space="preserve"><value>დამიმახსოვრე</value></data>
+  <data name="InvalidLoginAttempt" xml:space="preserve"><value>შესვლის არასწორი მონაცემები.</value></data>
+  <data name="InactiveUserLogin" xml:space="preserve"><value>აღნიშნული მომხმარებელი არააქტიურია.</value></data>
+  <data name="UserTemporarilyLockedOut" xml:space="preserve"><value>აღნიშნული მომხმარებელი დროებით დაბლოკილია.</value></data>
+  <data name="Logout" xml:space="preserve"><value>გასვლა</value></data>
+  <data name="ResetPassword" xml:space="preserve"><value>პაროლის აღდგენა</value></data>
+  <data name="NewTemporaryPassword" xml:space="preserve"><value>ახალი დროებითი პაროლი</value></data>
+  <data name="ConfirmTemporaryPassword" xml:space="preserve"><value>გაიმეორეთ დროებითი პაროლი</value></data>
+  <data name="NewTemporaryPasswordRequired" xml:space="preserve"><value>ახალი დროებითი პაროლის ველი აუცილებელია.</value></data>
+  <data name="ConfirmTemporaryPasswordRequired" xml:space="preserve"><value>დროებითი პაროლის გამეორების ველი აუცილებელია.</value></data>
+  <data name="PasswordConfirmationMismatch" xml:space="preserve"><value>პაროლი და განმეორებული პაროლი არ ემთხვევა.</value></data>
+  <data name="MustChange" xml:space="preserve"><value>უნდა შეიცვალოს</value></data>
+  <data name="Set" xml:space="preserve"><value>დაყენებულია</value></data>
+  <data name="SuggestIn" xml:space="preserve"><value>შესვლის შეთავაზება</value></data>
+  <data name="SuggestOut" xml:space="preserve"><value>გასვლის შეთავაზება</value></data>
+  <data name="SuggestedTime" xml:space="preserve"><value>შემოთავაზებული დრო</value></data>
+  <data name="TemplateOptional" xml:space="preserve"><value>შაბლონი (არასავალდებულო)</value></data>
+  <data name="ThisWeek" xml:space="preserve"><value>მიმდინარე კვირა</value></data>
+  <data name="Unknown" xml:space="preserve"><value>უცნობი</value></data>
+  <data name="VacationType" xml:space="preserve"><value>შვებულების ტიპი</value></data>
+  <data name="View" xml:space="preserve"><value>ნახვა</value></data>
+  <data name="WeekPickAnyDay" xml:space="preserve"><value>კვირა (აირჩიეთ ნებისმიერი დღე, გამოყენებული იქნება ორშაბათი)</value></data>
+  <data name="WeeklyScheduleGrid" xml:space="preserve"><value>კვირის გრაფიკის ცხრილი</value></data>
+  <data name="WithSchedule" xml:space="preserve"><value>გრაფიკით</value></data>
+  <data name="WithoutSchedule" xml:space="preserve"><value>გრაფიკის გარეშე</value></data>
+  <data name="Year" xml:space="preserve"><value>წელი</value></data>
+  <data name="Missing In" xml:space="preserve"><value>გამოტოვებული შემოსვლა</value></data>
+  <data name="Missing Out" xml:space="preserve"><value>გამოტოვებული გასვლა</value></data>
+  <data name="Extra Punches" xml:space="preserve"><value>ზედმეტი ფანჩები</value></data>
+  <data name="ExtraPunches" xml:space="preserve"><value>ზედმეტი ფანჩები</value></data>
+  <data name="Wrong Punch Types" xml:space="preserve"><value>არასწორი ფანჩის ტიპები</value></data>
+  <data name="Auto Punch Out" xml:space="preserve"><value>ავტო გასვლა</value></data>
+  <data name="Birthdays Today" xml:space="preserve"><value>დაბადების დღეები დღეს</value></data>
+  <data name="Active Employees" xml:space="preserve"><value>აქტიური თანამშრომლები</value></data>
+  <data name="Currently In" xml:space="preserve"><value>ამჟამად შესულია</value></data>
+  <data name="In Vacation" xml:space="preserve"><value>შვებულებაში</value></data>
+  <data name="AddedPunches" xml:space="preserve"><value>დამატებული ფანჩები</value></data>
+  <data name="AutoPunchOutRuns" xml:space="preserve"><value>ავტო გასვლის გაშვებები</value></data>
+  <data name="Back" xml:space="preserve"><value>უკან</value></data>
+  <data name="Finished" xml:space="preserve"><value>დასრულდა</value></data>
+  <data name="NoAutoPunchOutRunsYet" xml:space="preserve"><value>ავტო გასვლის გაშვებები ჯერ არ არის.</value></data>
+  <data name="PunchId" xml:space="preserve"><value>ფანჩის Id</value></data>
+  <data name="PunchTime" xml:space="preserve"><value>ფანჩის დრო</value></data>
+  <data name="WorkDate" xml:space="preserve"><value>სამუშაო თარიღი</value></data>
+  <data name="ChooseFile" xml:space="preserve"><value>ფაილის არჩევა</value></data>
+  <data name="NoFileChosen" xml:space="preserve"><value>ფაილი არჩეული არ არის</value></data>
+  <data name="Selected month" xml:space="preserve"><value>არჩეული თვე</value></data>
+  <data name="Current day" xml:space="preserve"><value>მიმდინარე დღე</value></data>
+  <data name="Last run" xml:space="preserve"><value>ბოლო გაშვება</value></data>
+  <data name="Fri-Sun" xml:space="preserve"><value>პარ-კვი</value></data>
+  <data name="Never ran" xml:space="preserve"><value>არ გაშვებულა</value></data>
+  <data name="No runs for Fri-Sun" xml:space="preserve"><value>პარ-კვი პერიოდში გაშვება არ არის</value></data>
+  <data name="No runs yet" xml:space="preserve"><value>გაშვება ჯერ არ არის</value></data>
+  <data name="January" xml:space="preserve"><value>იანვარი</value></data>
+  <data name="February" xml:space="preserve"><value>თებერვალი</value></data>
+  <data name="March" xml:space="preserve"><value>მარტი</value></data>
+  <data name="April" xml:space="preserve"><value>აპრილი</value></data>
+  <data name="May" xml:space="preserve"><value>მაისი</value></data>
+  <data name="June" xml:space="preserve"><value>ივნისი</value></data>
+  <data name="July" xml:space="preserve"><value>ივლისი</value></data>
+  <data name="August" xml:space="preserve"><value>აგვისტო</value></data>
+  <data name="September" xml:space="preserve"><value>სექტემბერი</value></data>
+  <data name="October" xml:space="preserve"><value>ოქტომბერი</value></data>
+  <data name="November" xml:space="preserve"><value>ნოემბერი</value></data>
+  <data name="December" xml:space="preserve"><value>დეკემბერი</value></data>
+  <data name="Monday" xml:space="preserve"><value>ორშაბათი</value></data>
+  <data name="Tuesday" xml:space="preserve"><value>სამშაბათი</value></data>
+  <data name="Wednesday" xml:space="preserve"><value>ოთხშაბათი</value></data>
+  <data name="Thursday" xml:space="preserve"><value>ხუთშაბათი</value></data>
+  <data name="Friday" xml:space="preserve"><value>პარასკევი</value></data>
+  <data name="Saturday" xml:space="preserve"><value>შაბათი</value></data>
+  <data name="Sunday" xml:space="preserve"><value>კვირა</value></data>
+  <data name="MondayShort" xml:space="preserve"><value>ორშ</value></data>
+  <data name="TuesdayShort" xml:space="preserve"><value>სამ</value></data>
+  <data name="WednesdayShort" xml:space="preserve"><value>ოთხ</value></data>
+  <data name="ThursdayShort" xml:space="preserve"><value>ხუთ</value></data>
+  <data name="FridayShort" xml:space="preserve"><value>პარ</value></data>
+  <data name="SaturdayShort" xml:space="preserve"><value>შაბ</value></data>
+  <data name="SundayShort" xml:space="preserve"><value>კვი</value></data>
+  <data name="CreateOrganisation" xml:space="preserve"><value>ორგანიზაციის შექმნა</value></data>
+  <data name="EditOrganisation" xml:space="preserve"><value>ორგანიზაციის რედაქტირება</value></data>
+  <data name="OrganisationNumber" xml:space="preserve"><value>ორგანიზაციის ნომერი</value></data>
+  <data name="LogoUrl" xml:space="preserve"><value>ლოგოს URL</value></data>
+  <data name="Update" xml:space="preserve"><value>განახლება</value></data>
+  <data name="CreateDepartment" xml:space="preserve"><value>დეპარტამენტის შექმნა</value></data>
+  <data name="EditDepartment" xml:space="preserve"><value>დეპარტამენტის რედაქტირება</value></data>
+  <data name="CreateSubDepartment" xml:space="preserve"><value>ქვეგანყოფილების შექმნა</value></data>
+  <data name="EditSubDepartment" xml:space="preserve"><value>ქვეგანყოფილების რედაქტირება</value></data>
+  <data name="CreateTemplate" xml:space="preserve"><value>შაბლონის შექმნა</value></data>
+  <data name="EditTemplate" xml:space="preserve"><value>შაბლონის რედაქტირება</value></data>
+  <data name="CreateScheduleTemplate" xml:space="preserve"><value>გრაფიკის შაბლონის შექმნა</value></data>
+  <data name="EditScheduleTemplate" xml:space="preserve"><value>გრაფიკის შაბლონის რედაქტირება</value></data>
+  <data name="DaysOfTheWeek" xml:space="preserve"><value>კვირის დღეები</value></data>
+  <data name="UpcomingThisWeek" xml:space="preserve"><value>მიმდინარე კვირაში</value></data>
+  <data name="SuccessAt" xml:space="preserve"><value>წარმატებით</value></data>
+  <data name="Count" xml:space="preserve"><value>რაოდენობა</value></data>
+  <data name="BackToDashboard" xml:space="preserve"><value>დეშბორდზე დაბრუნება</value></data>
+  <data name="NoWidgetRecords" xml:space="preserve"><value>ამ ვიჯეტისთვის ჩანაწერები ვერ მოიძებნა.</value></data>
+  <data name="Change" xml:space="preserve"><value>ცვლილება</value></data>
+  <data name="Birthday" xml:space="preserve"><value>დაბადების დღე</value></data>
+  <data name="Punch Out" xml:space="preserve"><value>გასვლის ფანჩი</value></data>
+  <data name="Work Date" xml:space="preserve"><value>სამუშაო თარიღი</value></data>
+  <data name="Dashboard Detail" xml:space="preserve"><value>დეშბორდის დეტალები</value></data>
+  <data name="Unknown widget" xml:space="preserve"><value>უცნობი ვიჯეტი</value></data>
+  <data name="Success" xml:space="preserve"><value>წარმატებული</value></data>
+  <data name="Copy" xml:space="preserve"><value>კოპირება</value></data>
+  <data name="SourceDate" xml:space="preserve"><value>საწყისი თარიღი</value></data>
+  <data name="NewDate" xml:space="preserve"><value>ახალი თარიღი</value></data>
+  <data name="DateExists" xml:space="preserve"><value>თარიღი უკვე არსებობს</value></data>
+  <data name="New" xml:space="preserve"><value>ახალი</value></data>
+  <data name="ConfirmCopy" xml:space="preserve"><value>კოპირების დადასტურება</value></data>
+  <data name="CopyHolidaysReview" xml:space="preserve"><value>გადახედეთ {0}-დან {1}-ში კოპირებულ უქმე დღეებს. შეცვალეთ თარიღები, სახელები, აღწერები ან მოხსენით მონიშვნა იმ ჩანაწერებს, რომელთა შექმნაც არ გსურთ.</value></data>
+  <data name="FixHighlightedRows" xml:space="preserve"><value>დადასტურებამდე გაასწორეთ მონიშნული ჩანაწერები.</value></data>
+  <data name="AddedAutoOutPunches" xml:space="preserve"><value>დაემატა {0} ავტო გასვლის ფანჩი</value></data>
+  <data name="No missing Out punches found." xml:space="preserve"><value>გამოტოვებული გასვლის ფანჩები ვერ მოიძებნა.</value></data>
+  <data name="AddPunchShort" xml:space="preserve"><value>+ფ</value></data>
+  <data name="AddVacationShort" xml:space="preserve"><value>+შ</value></data>
+  <data name="AddScheduleShort" xml:space="preserve"><value>+გ</value></data>
+  <data name="DeletePunchConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ ფანჩის წაშლა?</value></data>
+  <data name="DeleteScheduleDayConfirm" xml:space="preserve"><value>ნამდვილად გსურთ მხოლოდ ამ არჩეული დღის გრაფიკის წაშლა?</value></data>
+  <data name="SelectedCount" xml:space="preserve"><value>არჩეულია {0}</value></data>
+  <data name="DeleteEmployee" xml:space="preserve"><value>თანამშრომლის წაშლა</value></data>
+  <data name="DeleteEmployeeConfirm" xml:space="preserve"><value>ნამდვილად გსურთ თანამშრომლის წაშლა: {0}?</value></data>
+  <data name="YesDelete" xml:space="preserve"><value>დიახ, წაშლა</value></data>
+  <data name="DeleteThisDepartmentConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ დეპარტამენტის წაშლა?</value></data>
+  <data name="DeleteThisSubDepartmentConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ ქვეგანყოფილების წაშლა?</value></data>
+  <data name="DeleteThisOrganisationConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ ორგანიზაციის წაშლა?</value></data>
+  <data name="CannotDeleteVacationTypeInUse" xml:space="preserve"><value>შვებულების ტიპის წაშლა შეუძლებელია, რადგან ის უკვე გამოიყენება შვებულებებში.</value></data>
+  <data name="VacationTypeDeletedSuccessfully" xml:space="preserve"><value>შვებულების ტიპი წარმატებით წაიშალა.</value></data>
+  <data name="CannotDeleteDepartmentInUse" xml:space="preserve"><value>დეპარტამენტის წაშლა შეუძლებელია, რადგან მას თანამშრომლები იყენებენ.</value></data>
+  <data name="CannotDeleteDepartmentWithSubDepartments" xml:space="preserve"><value>დეპარტამენტის წაშლა შეუძლებელია, რადგან მას ქვეგანყოფილებები აქვს.</value></data>
+  <data name="CannotDeleteSubDepartmentInUse" xml:space="preserve"><value>ქვეგანყოფილების წაშლა შეუძლებელია, რადგან მას თანამშრომლები იყენებენ.</value></data>
+  <data name="DepartmentDeletedSuccessfully" xml:space="preserve"><value>დეპარტამენტი წარმატებით წაიშალა.</value></data>
+  <data name="SubDepartmentDeletedSuccessfully" xml:space="preserve"><value>ქვეგანყოფილება წარმატებით წაიშალა.</value></data>
+  <data name="SubDepartmentSavedSuccessfully" xml:space="preserve"><value>ქვეგანყოფილება წარმატებით შეინახა.</value></data>
+  <data name="CannotDeleteOrganisationInUse" xml:space="preserve"><value>ორგანიზაციის წაშლა შეუძლებელია, რადგან მას თანამშრომლები ან დეპარტამენტები იყენებენ.</value></data>
+  <data name="OrganisationDeletedSuccessfully" xml:space="preserve"><value>ორგანიზაცია წარმატებით წაიშალა.</value></data>
+  <data name="AdministrationSettingsSavedSuccessfully" xml:space="preserve"><value>ადმინისტრაციის პარამეტრები წარმატებით შეინახა.</value></data>
+  <data name="CreateHoliday" xml:space="preserve"><value>უქმე დღის დამატება</value></data>
+  <data name="EditHoliday" xml:space="preserve"><value>უქმე დღის რედაქტირება</value></data>
+  <data name="BirthDateMustBeAtLeastOneYearAgo" xml:space="preserve"><value>დაბადების თარიღი მინიმუმ 1 წლით ადრე უნდა იყოს.</value></data>
+  <data name="BirthDateCannotBeMoreThan130YearsAgo" xml:space="preserve"><value>დაბადების თარიღი 130 წელზე მეტი ხნის წინ ვერ იქნება.</value></data>
+  <data name="AnotherEmployeeAlreadyHasThisUniqueId" xml:space="preserve"><value>ამ UniqueId-ს უკვე სხვა თანამშრომელი იყენებს.</value></data>
+  <data name="AnotherEmployeeAlreadyHasThisPersonalId" xml:space="preserve"><value>ამ PersonalId-ს უკვე სხვა თანამშრომელი იყენებს.</value></data>
+  <data name="EmployeePersonalIdOrUniqueIdAlreadyExists" xml:space="preserve"><value>იგივე PersonalId ან UniqueId უკვე არსებობს.</value></data>
+  <data name="HolidayAlreadyExistsForThisDate" xml:space="preserve"><value>ამ თარიღზე უქმე დღე უკვე არსებობს.</value></data>
+  <data name="HolidayAddedSuccessfully" xml:space="preserve"><value>უქმე დღე წარმატებით დაემატა.</value></data>
+  <data name="HolidayUpdatedSuccessfully" xml:space="preserve"><value>უქმე დღე წარმატებით განახლდა.</value></data>
+  <data name="HolidayDeletedSuccessfully" xml:space="preserve"><value>უქმე დღე წარმატებით წაიშალა.</value></data>
+  <data name="No punches found in shift window (missing IN &amp; OUT)" xml:space="preserve"><value>ცვლის დროის ფანჯარაში ფანჩები ვერ მოიძებნა (გამოტოვებულია შემოსვლაც და გასვლაც)</value></data>
+  <data name="Missing OUT in shift window (day/night aware)" xml:space="preserve"><value>ცვლის დროის ფანჯარაში გამოტოვებულია გასვლა (დღის/ღამის გათვალისწინებით)</value></data>
+  <data name="Missing IN in shift window (day/night aware)" xml:space="preserve"><value>ცვლის დროის ფანჯარაში გამოტოვებულია შემოსვლა (დღის/ღამის გათვალისწინებით)</value></data>
+  <data name="Day shift: before midpoint 13:30" xml:space="preserve"><value>დღის ცვლა: შუა წერტილამდე 13:30</value></data>
+  <data name="Day shift: from midpoint 13:30" xml:space="preserve"><value>დღის ცვლა: შუა წერტილიდან 13:30</value></data>
+  <data name="Night shift: morning side (&lt; 13:30)" xml:space="preserve"><value>ღამის ცვლა: დილის მხარე (&lt; 13:30)</value></data>
+  <data name="Night shift: evening side (&gt;= 13:30)" xml:space="preserve"><value>ღამის ცვლა: საღამოს მხარე (&gt;= 13:30)</value></data>
+  <data name="ActiveUsers" xml:space="preserve"><value>აქტიური მომხმარებლები</value></data>
+  <data name="Refresh" xml:space="preserve"><value>განახლება</value></data>
+  <data name="Online" xml:space="preserve"><value>ონლაინ</value></data>
+  <data name="Idle" xml:space="preserve"><value>უმოქმედო</value></data>
+  <data name="LoginTime" xml:space="preserve"><value>შესვლის დრო</value></data>
+  <data name="LastSeen" xml:space="preserve"><value>ბოლო აქტივობა</value></data>
+  <data name="Device" xml:space="preserve"><value>მოწყობილობა</value></data>
+  <data name="CurrentSession" xml:space="preserve"><value>მიმდინარე სესია</value></data>
+  <data name="LogoutUser" xml:space="preserve"><value>მომხმარებლის გასვლა</value></data>
+  <data name="CannotLogoutCurrentSession" xml:space="preserve"><value>ამ გვერდიდან მიმდინარე სესიას ვერ გათიშავთ.</value></data>
+  <data name="UserSessionLoggedOut" xml:space="preserve"><value>მომხმარებლის სესია გათიშულია.</value></data>
+  <data name="WorkingDays" xml:space="preserve"><value>სამუშაო დღეები</value></data>
+  <data name="OverrideDepartmentWorkingDays" xml:space="preserve"><value>დეპარტამენტის სამუშაო დღეების გადაფარვა</value></data>
+  <data name="VacationDays" xml:space="preserve"><value>შვებულების დღეები</value></data>
+  <data name="HourAdjustment" xml:space="preserve"><value>საათების კორექტირება</value></data>
+  <data name="HourAdjustmentHourPart" xml:space="preserve"><value>საათების</value></data>
+  <data name="HourAdjustmentAdjustmentPart" xml:space="preserve"><value>კორექტირება</value></data>
+  <data name="HourAdjustments" xml:space="preserve"><value>საათების კორექტირება</value></data>
+  <data name="AddHourAdjustmentShort" xml:space="preserve"><value>±სთ</value></data>
+  <data name="HourShort" xml:space="preserve"><value>სთ</value></data>
+  <data name="Hours" xml:space="preserve"><value>საათი</value></data>
+  <data name="Month" xml:space="preserve"><value>თვე</value></data>
+  <data name="Overtime" xml:space="preserve"><value>ზეგანაკვეთი</value></data>
+  <data name="LateComing" xml:space="preserve"><value>დაგვიანება</value></data>
+  <data name="DeleteHourAdjustmentConfirm" xml:space="preserve"><value>წავშალო საათების კორექტირება?</value></data>
+  <data name="Variance" xml:space="preserve"><value>გადახრები</value></data>
+  <data name="ThresholdMinutes" xml:space="preserve"><value>ზღვარი წუთებში</value></data>
+  <data name="PunchIn" xml:space="preserve"><value>შემოსვლა</value></data>
+  <data name="PunchOut" xml:space="preserve"><value>გასვლა</value></data>
+  <data name="Show" xml:space="preserve"><value>ჩვენება</value></data>
+  <data name="OnlyThreshold" xml:space="preserve"><value>მხოლოდ ზღვარი</value></data>
+  <data name="ResolutionStatus" xml:space="preserve"><value>სტატუსი</value></data>
+  <data name="Unresolved" xml:space="preserve"><value>მოუგვარებელი</value></data>
+  <data name="Ok" xml:space="preserve"><value>გავლილია</value></data>
+  <data name="Adjusted" xml:space="preserve"><value>კორექტირებულია</value></data>
+  <data name="ResolveVariance" xml:space="preserve"><value>გადახრის დამუშავება</value></data>
+  <data name="AdjustmentType" xml:space="preserve"><value>კორექტირების ტიპი</value></data>
+  <data name="MarkOk" xml:space="preserve"><value>გავლილია</value></data>
+  <data name="SaveHourAdjustment" xml:space="preserve"><value>საათების კორექტირების შენახვა</value></data>
+  <data name="UndoOk" xml:space="preserve"><value>გავლილია-ს გაუქმება</value></data>
+  <data name="Charts" xml:space="preserve"><value>დიაგრამა</value></data>
+  <data name="DailyAttendanceTrend" xml:space="preserve"><value>ყოველდღიური დასწრების დინამიკა</value></data>
+  <data name="SelectedMonth" xml:space="preserve"><value>არჩეული თვე</value></data>
+  <data name="CompletedShift" xml:space="preserve"><value>დასრულებული ცვლა</value></data>
+  <data name="Absent" xml:space="preserve"><value>გაცდენა</value></data>
+  <data name="Vacation" xml:space="preserve"><value>შვებულება</value></data>
+  <data name="LateComingAndOvertime" xml:space="preserve"><value>დაგვიანება და ზეგანაკვეთური</value></data>
+  <data name="HoursByDay" xml:space="preserve"><value>საათები დღეების მიხედვით</value></data>
+  <data name="ScheduledVsWorkedHours" xml:space="preserve"><value>გრაფიკის და ნამუშევარი საათების შედარება</value></data>
+  <data name="ScheduledHours" xml:space="preserve"><value>გრაფიკის საათები</value></data>
+  <data name="WorkedHours" xml:space="preserve"><value>ნამუშევარი საათები</value></data>
+  <data name="ByDepartment" xml:space="preserve"><value>დეპარტამენტების მიხედვით</value></data>
+  <data name="AttendanceStatusToday" xml:space="preserve"><value>დღევანდელი დასწრების სტატუსი</value></data>
+  <data name="DayOff" xml:space="preserve"><value>დასვენების დღე</value></data>
+  <data name="VacationUsage" xml:space="preserve"><value>შვებულების გამოყენება</value></data>
+  <data name="Used" xml:space="preserve"><value>გამოყენებული</value></data>
+  <data name="Planned" xml:space="preserve"><value>დაგეგმილი</value></data>
+  <data name="Remaining" xml:space="preserve"><value>დარჩენილი</value></data>
+  <data name="NoData" xml:space="preserve"><value>არჩეული ფილტრებისთვის მონაცემები არ არის</value></data>
+  <data name="Total" xml:space="preserve"><value>სულ</value></data>
+  <data name="CurrentlyIn" xml:space="preserve"><value>ამჟამად სამსახურში</value></data>
+  <data name="AllSubDepartments" xml:space="preserve"><value>ყველა ქვეგანყოფილება</value></data>
+  <data name="ActualPunchesVsSchedule" xml:space="preserve"><value>ფაქტობრივი ფანჩების შედარება გრაფიკთან</value></data>
+  <data name="MinutesByDay" xml:space="preserve"><value>წუთები დღეების მიხედვით</value></data>
+  <data name="EarlyIn" xml:space="preserve"><value>ადრე შემოსვლა</value></data>
+  <data name="LateIn" xml:space="preserve"><value>გვიან შემოსვლა</value></data>
+  <data name="EarlyOut" xml:space="preserve"><value>ადრე გასვლა</value></data>
+  <data name="LateOut" xml:space="preserve"><value>გვიან გასვლა</value></data>
+  <data name="Difference" xml:space="preserve"><value>სხვაობა</value></data>
+  <data name="DetailedView" xml:space="preserve"><value>დეტალური ნახვა</value></data>
+  <data name="ScheduledWorkedDetails" xml:space="preserve"><value>გრაფიკის და ნამუშევარი საათების დეტალური მონაცემები</value></data>
+  <data name="BackToCharts" xml:space="preserve"><value>დიაგრამებზე დაბრუნება</value></data>
+  <data name="DailyAttendanceTrendDetails" xml:space="preserve"><value>ყოველდღიური დასწრების დეტალური მონაცემები</value></data>
+  <data name="LateComingAndOvertimeDetails" xml:space="preserve"><value>დაგვიანებისა და ზეგანაკვეთურის დეტალური მონაცემები</value></data>
+  <data name="ActualPunchesVsScheduleDetails" xml:space="preserve"><value>ფაქტობრივი ფანჩებისა და გრაფიკის დეტალური შედარება</value></data>
+  <data name="AttendanceStatusTodayDetails" xml:space="preserve"><value>დღევანდელი დასწრების დეტალური მონაცემები</value></data>
+  <data name="VacationUsageDetails" xml:space="preserve"><value>შვებულების გამოყენების დეტალური მონაცემები</value></data>
+  <data name="ExpectedIn" xml:space="preserve"><value>მოსალოდნელი შემოსვლა</value></data>
+  <data name="ActualIn" xml:space="preserve"><value>ფაქტობრივი შემოსვლა</value></data>
+  <data name="InDifferenceMinutes" xml:space="preserve"><value>შემოსვლის სხვაობა (წუთი)</value></data>
+  <data name="ExpectedOut" xml:space="preserve"><value>მოსალოდნელი გასვლა</value></data>
+  <data name="ActualOut" xml:space="preserve"><value>ფაქტობრივი გასვლა</value></data>
+  <data name="OutDifferenceMinutes" xml:space="preserve"><value>გასვლის სხვაობა (წუთი)</value></data>
+  <data name="LastPunch" xml:space="preserve"><value>ბოლო ფანჩი</value></data>
+  <data name="SickLeave" xml:space="preserve"><value>ბიულეტინი</value></data>
+  <data name="Absence" xml:space="preserve"><value>გაცდენა</value></data>
+  <data name="MonthlyAbsenceTypes" xml:space="preserve"><value>თვიური გაცდენების ტიპები</value></data>
+  <data name="ArrivalVariance" xml:space="preserve"><value>მოსვლის გადახრა</value></data>
+  <data name="DepartureVariance" xml:space="preserve"><value>გასვლის გადახრა</value></data>
+  <data name="AverageArrivalDepartureVariance" xml:space="preserve"><value>მოსვლა/გასვლის საშუალო გადახრა</value></data>
+  <data name="MostUnresolvedVariances" xml:space="preserve"><value>ყველაზე მეტი მოუგვარებელი გადახრა</value></data>
+  <data name="Threshold60Minutes" xml:space="preserve"><value>ზღვარი: 60 წუთი</value></data>
+  <data name="AutoPunchOutResultsOverTime" xml:space="preserve"><value>ავტო გასვლის შედეგები დროში</value></data>
+  <data name="Runs" xml:space="preserve"><value>გაშვებები</value></data>
+  <data name="MonthlyAbsenceTypesDetails" xml:space="preserve"><value>თვიური გაცდენების ტიპების დეტალები</value></data>
+  <data name="AverageArrivalDepartureVarianceDetails" xml:space="preserve"><value>მოსვლა/გასვლის საშუალო გადახრის დეტალები</value></data>
+  <data name="UnresolvedVariancesDetails" xml:space="preserve"><value>მოუგვარებელი გადახრების დეტალები</value></data>
+  <data name="AutoPunchOutResultsDetails" xml:space="preserve"><value>ავტო გასვლის შედეგების დეტალები</value></data>
+  <data name="AbsenceType" xml:space="preserve"><value>გაცდენის ტიპი</value></data>
+  <data name="ExpectedTime" xml:space="preserve"><value>მოსალოდნელი დრო</value></data>
+  <data name="ActualTime" xml:space="preserve"><value>ფაქტობრივი დრო</value></data>
+  <data name="EmployeeKioskNote" xml:space="preserve"><value>თანამშრომლის კიოსკის შენიშვნა</value></data>
+  <data name="KioskNoteValidFrom" xml:space="preserve"><value>შენიშვნა მოქმედებს დან</value></data>
+  <data name="KioskNoteValidTo" xml:space="preserve"><value>შენიშვნა მოქმედებს მდე</value></data>
+  <data name="KioskIdleNote" xml:space="preserve"><value>კიოსკის უმოქმედო ეკრანის შენიშვნა</value></data>
+  <data name="KioskIdleSubText" xml:space="preserve"><value>კიოსკის უმოქმედო ეკრანის ქვეტექსტი</value></data>
+  <data name="KioskIdleNoteImageUrl" xml:space="preserve"><value>კიოსკის შენიშვნის სურათის URL</value></data>
+  <data name="Kiosk" xml:space="preserve"><value>კიოსკი</value></data>
+  <data name="KioskNoteActive" xml:space="preserve"><value>კიოსკის შენიშვნა აქტიურია</value></data>
+  <data name="KioskBackgroundColor" xml:space="preserve"><value>ფონის ფერი</value></data>
+  <data name="KioskTextColor" xml:space="preserve"><value>ტექსტის ფერი</value></data>
+  <data name="KioskSubTextColor" xml:space="preserve"><value>ქვეტექსტის ფერი</value></data>
+  <data name="KioskIdleNoteTypography" xml:space="preserve"><value>უმოქმედო ეკრანის შენიშვნის ტექსტი</value></data>
+  <data name="KioskIdleSubTextTypography" xml:space="preserve"><value>უმოქმედო ეკრანის ქვეტექსტი</value></data>
+  <data name="Font" xml:space="preserve"><value>შრიფტი</value></data>
+  <data name="FontSize" xml:space="preserve"><value>შრიფტის ზომა</value></data>
+  <data name="TextStyle" xml:space="preserve"><value>ტექსტის სტილი</value></data>
+  <data name="Default" xml:space="preserve"><value>ნაგულისხმევი</value></data>
+  <data name="Normal" xml:space="preserve"><value>ჩვეულებრივი</value></data>
+  <data name="Regular" xml:space="preserve"><value>ჩვეულებრივი</value></data>
+  <data name="Bold" xml:space="preserve"><value>მუქი</value></data>
+  <data name="Italic" xml:space="preserve"><value>დახრილი</value></data>
+  <data name="BoldItalic" xml:space="preserve"><value>მუქი დახრილი</value></data>
+  <data name="KioskIdleNoteImage" xml:space="preserve"><value>კიოსკის უმოქმედო ეკრანის სურათი</value></data>
+  <data name="CurrentKioskIdleNoteImage" xml:space="preserve"><value>მიმდინარე კიოსკის უმოქმედო ეკრანის სურათი</value></data>
+  <data name="KioskSettingsSavedSuccessfully" xml:space="preserve"><value>კიოსკის პარამეტრები წარმატებით შეინახა.</value></data>
+  <data name="Future" xml:space="preserve"><value>მომავალი</value></data>
+  <data name="Expired" xml:space="preserve"><value>ვადაგასული</value></data>
+  <data name="WithoutNote" xml:space="preserve"><value>შენიშვნის გარეშე</value></data>
+  <data name="Open" xml:space="preserve"><value>გახსნა</value></data>
+  <data name="EmployeeNoteSavedSuccessfully" xml:space="preserve"><value>თანამშრომლის შენიშვნა წარმატებით შეინახა.</value></data>
+  <data name="AddNote" xml:space="preserve"><value>შენიშვნის დამატება</value></data>
+  <data name="EmployeeNotesSavedSuccessfully" xml:space="preserve"><value>თანამშრომლის შენიშვნა წარმატებით შეინახა {0} თანამშრომლისთვის.</value></data>
+  <data name="EmployeeNoteRequired" xml:space="preserve"><value>თანამშრომლის კიოსკის შენიშვნა აუცილებელია.</value></data>
+  <data name="EmployeeNoteClearedSuccessfully" xml:space="preserve"><value>თანამშრომლის შენიშვნა წარმატებით გასუფთავდა.</value></data>
+  <data name="ClearEmployeeNoteConfirm" xml:space="preserve"><value>ნამდვილად გსურთ ამ თანამშრომლის შენიშვნის გასუფთავება?</value></data>
+  <data name="ManualPunchesOverTime" xml:space="preserve"><value>ხელით დამატებული და რედაქტირებული ფანჩები დროში</value></data>
+  <data name="ManualPunchesOverTimeDetails" xml:space="preserve"><value>ხელით დამატებული და რედაქტირებული ფანჩების დეტალები</value></data>
+  <data name="PunchChangesOverTime" xml:space="preserve"><value>ფანჩების ცვლილებები დროში</value></data>
+  <data name="PunchChangesOverTimeDetails" xml:space="preserve"><value>ფანჩების ცვლილებების დეტალები</value></data>
+  <data name="AutoPunchOutAdded" xml:space="preserve"><value>ავტო გასვლა</value></data>
+  <data name="Source" xml:space="preserve"><value>წყარო</value></data>
+  <data name="Remove" xml:space="preserve"><value>წაშლა</value></data>
+  <data name="KioskImageRemovedSuccessfully" xml:space="preserve"><value>კიოსკის სურათი წარმატებით წაიშალა.</value></data>
+  <data name="NoteValidDatesRequired" xml:space="preserve"><value>შენიშვნის მოქმედების საწყისი და საბოლოო თარიღები აუცილებელია.</value></data>
+  <data name="MyStatus" xml:space="preserve"><value>ჩემი სტატუსი</value></data>
+  <data name="CurrentlyOut" xml:space="preserve"><value>ამჟამად გასულია</value></data>
+  <data name="Since" xml:space="preserve"><value>დროიდან</value></data>
+  <data name="Duration" xml:space="preserve"><value>ხანგრძლივობა</value></data>
+  <data name="WebPunch" xml:space="preserve"><value>ვებ ფანჩი</value></data>
+  <data name="ApprovePunch" xml:space="preserve"><value>ფანჩის დადასტურება</value></data>
+  <data name="CameraUnavailable" xml:space="preserve"><value>კამერა მიუწვდომელია. გამოიყენეთ HTTPS ან დაუშვით კამერაზე წვდომა.</value></data>
+  <data name="NoEmployeeLinked" xml:space="preserve"><value>ამ მომხმარებელზე თანამშრომელი მიბმული არ არის.</value></data>
+  <data name="EmployeeInactive" xml:space="preserve"><value>თანამშრომელი არააქტიურია.</value></data>
+  <data name="ImageRequired" xml:space="preserve"><value>კამერის სურათი აუცილებელია.</value></data>
+  <data name="DuplicatePunch" xml:space="preserve"><value>ბოლო წუთში ფანჩი უკვე დაფიქსირდა.</value></data>
+  <data name="PunchRecorded" xml:space="preserve"><value>ფანჩი დაფიქსირდა</value></data>
+  <data name="My scheduled vs worked hours" xml:space="preserve"><value>ჩემი გრაფიკი VS ნამუშევარი სთ</value></data>
+  <data name="My vacations" xml:space="preserve"><value>ჩემი შვებულებები</value></data>
+  <data name="Worked Hours" xml:space="preserve"><value>ნამუშევარი სთ</value></data>
+  <data name="Remaining Scheduled Hours" xml:space="preserve"><value>დარჩენილი გრაფიკის სთ</value></data>
+  <data name="Used Vacations" xml:space="preserve"><value>გამოყენებული შვებულება</value></data>
+  <data name="Scheduled Vacations" xml:space="preserve"><value>დაგეგმილი შვებულება</value></data>
+  <data name="Planned Vacations" xml:space="preserve"><value>დაგეგმილი შვებულება</value></data>
+  <data name="Remaining Vacations" xml:space="preserve"><value>დარჩენილი შვებულება</value></data>
+  <data name="Scheduled Hours" xml:space="preserve"><value>გრაფიკის საათები</value></data>
+  <data name="Scheduled" xml:space="preserve"><value>დაგეგმილი</value></data>
+  <data name="RequestVacation" xml:space="preserve"><value>შვებულების მოთხოვნა</value></data>
+  <data name="VacationRequests" xml:space="preserve"><value>შვებულების მოთხოვნები</value></data>
+  <data name="Requested Vacations" xml:space="preserve"><value>მოთხოვნილი შვებულებები</value></data>
+  <data name="DecisionNotes" xml:space="preserve"><value>გადაწყვეტილების შენიშვნა</value></data>
+  <data name="Approve" xml:space="preserve"><value>დადასტურება</value></data>
+  <data name="Reject" xml:space="preserve"><value>უარყოფა</value></data>
+  <data name="Request" xml:space="preserve"><value>მოთხოვნა</value></data>
+  <data name="Pending" xml:space="preserve"><value>მოლოდინში</value></data>
+  <data name="Approved" xml:space="preserve"><value>დადასტურებული</value></data>
+  <data name="Rejected" xml:space="preserve"><value>უარყოფილი</value></data>
+  <data name="ApprovedVacationWasDeleted" xml:space="preserve"><value>დადასტურებული შვებულება წაშლილია.</value></data>
+  <data name="MissingPunchRequests" xml:space="preserve"><value>გამოტოვებული ფანჩების მოთხოვნები</value></data>
+  <data name="CannotApproveOwnRequest" xml:space="preserve"><value>საკუთარ მოთხოვნას ვერ დაადასტურებთ.</value></data>
+  <data name="CancelRequest" xml:space="preserve"><value>მოთხოვნის გაუქმება</value></data>
+  <data name="Vacation overlaps with an existing vacation." xml:space="preserve"><value>შვებულება ემთხვევა უკვე არსებულ შვებულებას.</value></data>
+  <data name="NotAccumulatedHours" xml:space="preserve"><value>შეუსრულებელი სთ</value></data>
+  <data name="Certificate" xml:space="preserve"><value>სერტიფიკატი</value></data>
+  <data name="CertificateInstallInstructions" xml:space="preserve"><value>სერტიფიკატის ინსტალაციის ინსტრუქცია</value></data>
+  <data name="CertificateTrustIntro" xml:space="preserve"><value>ჩამოტვირთეთ და დააინსტალირეთ ეს სერტიფიკატი სანდოდ, რომ ბრაუზერმა Clockit უსაფრთხოდ გახსნას.</value></data>
+  <data name="CertificateDownload" xml:space="preserve"><value>სერტიფიკატის ჩამოტვირთვა</value></data>
+  <data name="DownloadCertificate" xml:space="preserve"><value>სერტიფიკატის ჩამოტვირთვა</value></data>
+  <data name="NoCertificateFilesFound" xml:space="preserve"><value>სერტიფიკატის ფაილი ვერ მოიძებნა. დაამატეთ .cer, .crt ან .pem ფაილი აპის certificate საქაღალდეში.</value></data>
+  <data name="CertificateFolderHint" xml:space="preserve"><value>სერტიფიკატები მიეწოდება აპის root-ში არსებულ certificate საქაღალდიდან. ჩამოტვირთვადია მხოლოდ საჯარო სერტიფიკატის ფაილები.</value></data>
+  <data name="Windows" xml:space="preserve"><value>Windows</value></data>
+  <data name="IOS" xml:space="preserve"><value>iPhone / iPad</value></data>
+  <data name="Android" xml:space="preserve"><value>Android</value></data>
+  <data name="CertificateWindowsStep1" xml:space="preserve"><value>ჩამოტვირთეთ სერტიფიკატის ფაილი.</value></data>
+  <data name="CertificateWindowsStep2" xml:space="preserve"><value>გახსენით და აირჩიეთ Install Certificate.</value></data>
+  <data name="CertificateWindowsStep3" xml:space="preserve"><value>თუ გაქვთ ადმინისტრატორის უფლება, აირჩიეთ Local Machine, სხვა შემთხვევაში Current User.</value></data>
+  <data name="CertificateWindowsStep4" xml:space="preserve"><value>მიუთითეთ Trusted Root Certification Authorities.</value></data>
+  <data name="CertificateWindowsStep5" xml:space="preserve"><value>გადატვირთეთ ბრაუზერი და გახსენით https://clockit.</value></data>
+  <data name="CertificateIOSStep1" xml:space="preserve"><value>ჩამოტვირთეთ სერტიფიკატი და დაუშვით პროფილის ჩამოტვირთვა.</value></data>
+  <data name="CertificateIOSStep2" xml:space="preserve"><value>გახსენით Settings, დააჭირეთ Profile Downloaded-ს და დააინსტალირეთ.</value></data>
+  <data name="CertificateIOSStep3" xml:space="preserve"><value>გახსენით Settings, General, About, Certificate Trust Settings.</value></data>
+  <data name="CertificateIOSStep4" xml:space="preserve"><value>ჩართეთ სრული ნდობა ამ სერტიფიკატისთვის და გახსენით https://clockit.</value></data>
+  <data name="CertificateAndroidStep1" xml:space="preserve"><value>ჩამოტვირთეთ სერტიფიკატის ფაილი.</value></data>
+  <data name="CertificateAndroidStep2" xml:space="preserve"><value>გახსენით Settings, Security, Encryption and credentials.</value></data>
+  <data name="CertificateAndroidStep3" xml:space="preserve"><value>მოთხოვნისას დააინსტალირეთ სერტიფიკატი როგორც CA certificate.</value></data>
+  <data name="CertificateAndroidStep4" xml:space="preserve"><value>გადატვირთეთ ბრაუზერი და გახსენით https://clockit.</value></data>
+  <data name="ConnectedKiosks" xml:space="preserve"><value>დაკავშირებული კიოსკები</value></data>
+  <data name="HeartbeatOfflineHint" xml:space="preserve"><value>ონლაინ: 2 წუთამდე, დაგვიანებული: 2-5 წუთი, ოფლაინ: 5 წუთზე მეტი.</value></data>
+  <data name="DeviceId" xml:space="preserve"><value>მოწყობილობის ID</value></data>
+  <data name="Page" xml:space="preserve"><value>გვერდი</value></data>
+  <data name="AppVersion" xml:space="preserve"><value>აპის ვერსია</value></data>
+  <data name="Error" xml:space="preserve"><value>შეცდომა</value></data>
+  <data name="Delayed" xml:space="preserve"><value>დაგვიანებული</value></data>
+  <data name="Offline" xml:space="preserve"><value>ოფლაინ</value></data>
+  <data name="NoConnectedKiosks" xml:space="preserve"><value>კიოსკის heartbeat ჯერ არ მიღებულა.</value></data>
+  <data name="Email" xml:space="preserve"><value>ელფოსტა</value></data>
+  <data name="MailSettings" xml:space="preserve"><value>ელფოსტის პარამეტრები</value></data>
+  <data name="KioskOfflineMailNotification" xml:space="preserve"><value>კიოსკის ოფლაინ ელფოსტის შეტყობინება</value></data>
+  <data name="NotifyUsers" xml:space="preserve"><value>შეტყობინების მიმღები მომხმარებლები</value></data>
+  <data name="NotifyUsersEmailHint" xml:space="preserve"><value>კიოსკის ოფლაინ შეტყობინებას მიიღებენ მხოლოდ არჩეული თანამშრომლები, რომლებსაც ელფოსტა აქვთ მითითებული.</value></data>
+  <data name="SmtpHost" xml:space="preserve"><value>SMTP ჰოსტი</value></data>
+  <data name="SmtpPort" xml:space="preserve"><value>SMTP პორტი</value></data>
+  <data name="EnableSsl" xml:space="preserve"><value>SSL</value></data>
+  <data name="SmtpUsername" xml:space="preserve"><value>SMTP მომხმარებელი</value></data>
+  <data name="SmtpPassword" xml:space="preserve"><value>SMTP პაროლი</value></data>
+  <data name="FromEmail" xml:space="preserve"><value>გამგზავნის ელფოსტა</value></data>
+  <data name="FromName" xml:space="preserve"><value>გამგზავნის სახელი</value></data>
+  <data name="Kiosks" xml:space="preserve"><value>კიოსკები</value></data>
+  <data name="Preview" xml:space="preserve"><value>გადახედვა</value></data>
+  <data name="KioskPreview" xml:space="preserve"><value>კიოსკის გადახედვა</value></data>
+  <data name="KioskOfflineThresholdMinutes" xml:space="preserve"><value>კიოსკის ოფლაინ ზღვარი (წუთი)</value></data>
+  <data name="SendTestEmail" xml:space="preserve"><value>სატესტო ელფოსტის გაგზავნა</value></data>
+  <data name="TestEmailSentSuccessfully" xml:space="preserve"><value>სატესტო ელფოსტა წარმატებით გაიგზავნა.</value></data>
+  <data name="TestEmailFailed" xml:space="preserve"><value>სატესტო ელფოსტის გაგზავნა ვერ მოხერხდა.</value></data>
+  <data name="MailSettingsIncomplete" xml:space="preserve"><value>ელფოსტის პარამეტრები არასრულია ან არჩეულ მომხმარებლებს ელფოსტა არ აქვთ მითითებული.</value></data>
+  <data name="HeartbeatOfflineHintDynamic" xml:space="preserve"><value>ონლაინ: 2 წუთამდე, დაგვიანებული: 2-{0} წუთი, ოფლაინ: {0} წუთზე მეტი.</value></data>
+  <data name="LastHeartbeat" xml:space="preserve"><value>ბოლო heartbeat</value></data>
+  <data name="ReportedName" xml:space="preserve"><value>მოწოდებული სახელი</value></data>
+  <data name="KioskNotificationHistory" xml:space="preserve"><value>კიოსკის შეტყობინებების ისტორია</value></data>
+  <data name="NoKioskNotificationHistory" xml:space="preserve"><value>კიოსკის შეტყობინებების ისტორია ჯერ არ არის.</value></data>
+  <data name="Event" xml:space="preserve"><value>მოვლენა</value></data>
+  <data name="Recipients" xml:space="preserve"><value>მიმღებები</value></data>
+  <data name="Result" xml:space="preserve"><value>შედეგი</value></data>
+  <data name="Failed" xml:space="preserve"><value>წარუმატებელი</value></data>
+  <data name="BackOnline" xml:space="preserve"><value>დაბრუნდა ონლაინ</value></data>
+  <data name="TestEmail" xml:space="preserve"><value>სატესტო ელფოსტა</value></data>
+  <data name="SecondsAgo" xml:space="preserve"><value>{0} წმ წინ</value></data>
+  <data name="MinutesAgo" xml:space="preserve"><value>{0} წთ წინ</value></data>
+  <data name="HoursAgo" xml:space="preserve"><value>{0} სთ წინ</value></data>
+  <data name="DaysAgo" xml:space="preserve"><value>{0} დღე წინ</value></data>
+  <data name="SystemHealth" xml:space="preserve"><value>სისტემის ჯანმრთელობა</value></data>
+  <data name="AppUptime" xml:space="preserve"><value>აპის მუშაობის დრო</value></data>
+  <data name="ServerUptime" xml:space="preserve"><value>სერვერის მუშაობის დრო</value></data>
+  <data name="StartedAt" xml:space="preserve"><value>გაშვების დრო</value></data>
+  <data name="Restarts" xml:space="preserve"><value>გადატვირთვები</value></data>
+  <data name="PreviousStart" xml:space="preserve"><value>წინა გაშვება</value></data>
+  <data name="AppStartupHistory" xml:space="preserve"><value>აპის გაშვების ისტორია</value></data>
+  <data name="ServerStartedAt" xml:space="preserve"><value>სერვერის გაშვების დრო</value></data>
+  <data name="Machine" xml:space="preserve"><value>კომპიუტერი</value></data>
+  <data name="Https" xml:space="preserve"><value>HTTPS</value></data>
+  <data name="CurrentRequest" xml:space="preserve"><value>მიმდინარე მოთხოვნა</value></data>
+  <data name="Configured" xml:space="preserve"><value>კონფიგურირებულია</value></data>
+  <data name="NotConfigured" xml:space="preserve"><value>არ არის კონფიგურირებული</value></data>
+  <data name="DatabaseBackup" xml:space="preserve"><value>ბაზის სარეზერვო ასლი</value></data>
+  <data name="DiskSpace" xml:space="preserve"><value>დისკის ადგილი</value></data>
+  <data name="Free" xml:space="preserve"><value>თავისუფალი</value></data>
+  <data name="DatabaseFiles" xml:space="preserve"><value>ბაზის ფაილები</value></data>
+  <data name="Size" xml:space="preserve"><value>ზომა</value></data>
+  <data name="LastUpdated" xml:space="preserve"><value>ბოლო განახლება</value></data>
+  <data name="Found" xml:space="preserve"><value>ნაპოვნია</value></data>
+  <data name="Missing" xml:space="preserve"><value>აკლია</value></data>
+  <data name="HealthOk" xml:space="preserve"><value>კარგია</value></data>
+  <data name="Runtime" xml:space="preserve"><value>გაშვების გარემო</value></data>
+  <data name="Environment" xml:space="preserve"><value>გარემო</value></data>
+  <data name="ContentRoot" xml:space="preserve"><value>Content root</value></data>
+  <data name="BaseDirectory" xml:space="preserve"><value>Base directory</value></data>
+  <data name="LatestKioskHeartbeat" xml:space="preserve"><value>ბოლო კიოსკის heartbeat</value></data>
+  <data name="Communications" xml:space="preserve"><value>კომუნიკაციები</value></data>
+  <data name="CommunicationsSettingsSavedSuccessfully" xml:space="preserve"><value>კომუნიკაციის პარამეტრები წარმატებით შენახულია.</value></data>
+  <data name="KioskNotifications" xml:space="preserve"><value>კიოსკის შეტყობინებები</value></data>
+  <data name="TelegramSettings" xml:space="preserve"><value>Telegram პარამეტრები</value></data>
+  <data name="KioskOfflineTelegramNotification" xml:space="preserve"><value>კიოსკის ოფლაინ Telegram შეტყობინება</value></data>
+  <data name="TelegramBotToken" xml:space="preserve"><value>Telegram ბოტის ტოკენი</value></data>
+  <data name="TelegramBotTokenHint" xml:space="preserve"><value>შექმენით ბოტი @BotFather-ით და ჩასვით ტოკენი აქ.</value></data>
+  <data name="TelegramChatIds" xml:space="preserve"><value>Telegram ჩატის ID-ები</value></data>
+  <data name="TelegramChatIdsHint" xml:space="preserve"><value>მიუთითეთ ერთი ან რამდენიმე chat ID მძიმით, წერტილ-მძიმით ან ახალი ხაზით.</value></data>
+  <data name="SendTestTelegram" xml:space="preserve"><value>სატესტო Telegram-ის გაგზავნა</value></data>
+  <data name="TestTelegramSentSuccessfully" xml:space="preserve"><value>სატესტო Telegram შეტყობინება წარმატებით გაიგზავნა.</value></data>
+  <data name="TestTelegramFailed" xml:space="preserve"><value>სატესტო Telegram შეტყობინების გაგზავნა ვერ მოხერხდა.</value></data>
+  <data name="TelegramSettingsIncomplete" xml:space="preserve"><value>Telegram პარამეტრები არასრულია.</value></data>
+  <data name="OfflineEmail" xml:space="preserve"><value>ოფლაინ ელფოსტა</value></data>
+  <data name="BackOnlineEmail" xml:space="preserve"><value>ონლაინ დაბრუნების ელფოსტა</value></data>
+  <data name="OfflineTelegram" xml:space="preserve"><value>ოფლაინ Telegram</value></data>
+  <data name="BackOnlineTelegram" xml:space="preserve"><value>ონლაინ დაბრუნების Telegram</value></data>
+  <data name="TestTelegram" xml:space="preserve"><value>სატესტო Telegram</value></data>
+  <data name="TelegramBotCommands" xml:space="preserve"><value>Telegram ბოტის ბრძანებები</value></data>
+  <data name="TelegramCommandsHint" xml:space="preserve"><value>შენახული chat ID-ებიდან დაშვებული ბრძანებებია: /status, /kiosks, /backup, /help.</value></data>
+  <data name="AlertRules" xml:space="preserve"><value>გაფრთხილების წესები</value></data>
+  <data name="SystemAlertEmailNotification" xml:space="preserve"><value>სისტემური გაფრთხილება ელფოსტით</value></data>
+  <data name="SystemAlertTelegramNotification" xml:space="preserve"><value>სისტემური გაფრთხილება Telegram-ით</value></data>
+  <data name="BackupOverdueNotification" xml:space="preserve"><value>ვადაგადაცილებული backup-ის გაფრთხილება</value></data>
+  <data name="DiskLowNotification" xml:space="preserve"><value>დისკის მცირე ადგილის გაფრთხილება</value></data>
+  <data name="DiskLowThresholdGb" xml:space="preserve"><value>დისკის ზღვარი (GB)</value></data>
+  <data name="SystemAlertRepeatHours" xml:space="preserve"><value>გაფრთხილების გამეორება (საათი)</value></data>
+  <data name="BackupOverdueEmail" xml:space="preserve"><value>Backup გაფრთხილება ელფოსტით</value></data>
+  <data name="BackupOverdueTelegram" xml:space="preserve"><value>Backup გაფრთხილება Telegram-ით</value></data>
+  <data name="DiskLowEmail" xml:space="preserve"><value>დისკის გაფრთხილება ელფოსტით</value></data>
+  <data name="DiskLowTelegram" xml:space="preserve"><value>დისკის გაფრთხილება Telegram-ით</value></data>
+  <data name="Compact" xml:space="preserve"><value>კომპაქტური</value></data>
+  <data name="Detailed" xml:space="preserve"><value>დეტალური</value></data>
+  <data name="SavedViews" xml:space="preserve"><value>შენახული ხედები</value></data>
+  <data name="SaveView" xml:space="preserve"><value>ხედის შენახვა</value></data>
+  <data name="SavedViewName" xml:space="preserve"><value>შენახული ხედის სახელი</value></data>
+  <data name="NotificationCenter" xml:space="preserve"><value>შეტყობინებები</value></data>
+  <data name="NoNotifications" xml:space="preserve"><value>აქტიური შეტყობინებები არ არის.</value></data>
+  <data name="CalendarLegend" xml:space="preserve"><value>კალენდრის ლეგენდა</value></data>
+  <data name="DayShift" xml:space="preserve"><value>დღის ცვლა</value></data>
+  <data name="NightShift" xml:space="preserve"><value>ღამის ცვლა</value></data>
+  <data name="Holiday" xml:space="preserve"><value>უქმე დღე</value></data>
+  <data name="ManualPunch" xml:space="preserve"><value>ხელით დამატებული ფანჩი</value></data>
+  <data name="EditedPunch" xml:space="preserve"><value>შეცვლილი ფანჩი</value></data>
+  <data name="AutoPunch" xml:space="preserve"><value>ავტო ფანჩი</value></data>
+  <data name="TelegramChatRequests" xml:space="preserve"><value>Telegram ჩატის მოთხოვნები</value></data>
+  <data name="TelegramChatRequestsHint" xml:space="preserve"><value>მომხმარებელმა Telegram-ში გახსნას ბოტი და გაგზავნოს /start, შემდეგ დაადასტურეთ ჩატი აქ.</value></data>
+  <data name="NoTelegramChatRequests" xml:space="preserve"><value>Telegram ჩატის მოთხოვნები ჯერ არ არის.</value></data>
+  <data name="ApproveSelected" xml:space="preserve"><value>მონიშნულის დადასტურება</value></data>
+  <data name="LastMessage" xml:space="preserve"><value>ბოლო შეტყობინება</value></data>
+  <data name="SelectTelegramChatRequests" xml:space="preserve"><value>აირჩიეთ მინიმუმ ერთი Telegram ჩატის მოთხოვნა.</value></data>
+  <data name="TelegramChatRequestsApproved" xml:space="preserve"><value>{0} Telegram ჩატის მოთხოვნა დადასტურდა.</value></data>
+  <data name="TelegramRecipients" xml:space="preserve"><value>Telegram მიმღებები</value></data>
+  <data name="NoTelegramRecipients" xml:space="preserve"><value>Telegram მიმღებები ჯერ არ არის. დაამატეთ ჩატის მოთხოვნის დადასტურებით.</value></data>
+  <data name="LastResult" xml:space="preserve"><value>ბოლო შედეგი</value></data>
+  <data name="Test" xml:space="preserve"><value>ტესტი</value></data>
+  <data name="BackupNow" xml:space="preserve"><value>ბექაფი ახლა</value></data>
+  <data name="BackupCreatedSuccessfully" xml:space="preserve"><value>ბექაფი წარმატებით შეიქმნა.</value></data>
+  <data name="BackupFailed" xml:space="preserve"><value>ბექაფი ვერ მოხერხდა.</value></data>
+  <data name="DownloadBackup" xml:space="preserve"><value>ბექაფის ჩამოტვირთვა</value></data>
+  <data name="DeleteSelected" xml:space="preserve"><value>მონიშნულის წაშლა</value></data>
+  <data name="DeleteSelectedSchedulesConfirm" xml:space="preserve"><value>წაიშალოს მონიშნული გრაფიკები?</value></data>
+  <data name="Select" xml:space="preserve"><value>არჩევა</value></data>
+  <data name="VerifyPersonalId" xml:space="preserve"><value>პირადი ნომრის შემოწმება</value></data>
+  <data name="Checking" xml:space="preserve"><value>მოწმდება...</value></data>
+  <data name="PersonalIdVerified" xml:space="preserve"><value>პირადი ნომერი და სრული სახელი ემთხვევა.</value></data>
+  <data name="PersonalIdFullNameFound" xml:space="preserve"><value>სრული სახელი მოიძებნა.</value></data>
+  <data name="PersonalIdNameMismatch" xml:space="preserve"><value>პირადი ნომერი მოიძებნა, მაგრამ სრული სახელი არ ემთხვევა.</value></data>
+  <data name="PersonalIdNotFound" xml:space="preserve"><value>პირადი ნომერი ვერ მოიძებნა.</value></data>
+  <data name="PersonalIdVerificationInvalid" xml:space="preserve"><value>შეიყვანეთ 11-ნიშნა პირადი ნომერი და გვარი/სახელი.</value></data>
+  <data name="PersonalIdVerificationUnavailable" xml:space="preserve"><value>პირადი ნომრის შემოწმება დროებით მიუწვდომელია.</value></data>
+  <data name="AllValidIdStatuses" xml:space="preserve"><value>ყველა ID სტატუსი</value></data>
+  <data name="ValidId" xml:space="preserve"><value>ვალიდური ID</value></data>
+  <data name="InvalidId" xml:space="preserve"><value>არავალიდური ID</value></data>
+  <data name="UncheckedId" xml:space="preserve"><value>შეუმოწმებელი ID</value></data>
+  <data name="EmployeeIdValidation" xml:space="preserve"><value>თანამშრომლის ID-ის ვალიდაცია</value></data>
+  <data name="TaxPayerPublicInfoApi" xml:space="preserve"><value>გადამხდელის საჯარო ინფორმაციის API</value></data>
+  <data name="WaybillApiFallback" xml:space="preserve"><value>ზედნადების API fallback</value></data>
+  <data name="WaybillServiceUser" xml:space="preserve"><value>ზედნადების სერვისის მომხმარებელი</value></data>
+  <data name="WaybillServicePassword" xml:space="preserve"><value>ზედნადების სერვისის პაროლი</value></data>
+</root>

@@ -1,40 +1,247 @@
-@model PunchServerMVC.Models.ViewModels.DashboardViewModel
+﻿@model PunchServerMVC.Models.ViewModels.DashboardViewModel
+@using System.Globalization
 
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = L["Dashboard"];
     var selectedMonth = new DateTime(Model.Year, Model.Month, 1);
     var previousMonth = selectedMonth.AddMonths(-1);
     var nextMonth = selectedMonth.AddMonths(1);
+    var localizedMonthLabel = $"{L[selectedMonth.ToString("MMMM", CultureInfo.InvariantCulture)].Value} {Model.Year}";
+
+    string T(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return string.Empty;
+
+        const string upcomingPrefix = "Upcoming this week:";
+        if (text.StartsWith(upcomingPrefix, StringComparison.OrdinalIgnoreCase))
+            return $"{L["UpcomingThisWeek"].Value}: {text.Substring(upcomingPrefix.Length).Trim()}";
+
+        const string successPrefix = "Success at ";
+        if (text.StartsWith(successPrefix, StringComparison.OrdinalIgnoreCase))
+            return $"{L["SuccessAt"].Value} {text.Substring(successPrefix.Length).Trim()}";
+
+        var localized = L[text];
+        return localized.ResourceNotFound ? text : localized.Value;
+    }
+
+    bool IsBackupWarning(DateTime? lastBackupRunAt, TimeSpan? dailyBackupTimeCheck, TimeSpan? lastDatabaseBackupTimeCheck)
+    {
+        if (!dailyBackupTimeCheck.HasValue)
+        {
+            return false;
+        }
+
+        if (!lastBackupRunAt.HasValue)
+        {
+            return true;
+        }
+
+        var now = DateTime.Now;
+        if (now.TimeOfDay >= dailyBackupTimeCheck.Value)
+        {
+            return lastBackupRunAt.Value.Date != now.Date ||
+                   !lastDatabaseBackupTimeCheck.HasValue ||
+                   lastDatabaseBackupTimeCheck.Value < dailyBackupTimeCheck.Value;
+        }
+
+        return lastBackupRunAt.Value.Date < now.Date.AddDays(-1);
+    }
+
+    var isBackupWarning = IsBackupWarning(Model.LastDatabaseBackupRunAt, Model.DailyBackupTimeCheck, Model.LastDatabaseBackupTimeCheck);
+    var lastBackupText = Model.LastDatabaseBackupRunAt?.ToString("dd.MM.yyyy HH:mm:ss") ?? L["Never"].Value;
+    var lastBackupTitle = $"{L["LastBackup"]}: {lastBackupText}";
+    var lastBackupStatusClass = isBackupWarning ? "is-warning" : "is-ok";
+    var isAdmin = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin);
+    var kioskStatusClass = Model.KioskOfflineCount > 0
+        ? "dashboard-kiosk-status-offline"
+        : Model.KioskDelayedCount > 0
+            ? "dashboard-kiosk-status-delayed"
+            : "dashboard-kiosk-status-online";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="dashboard-header d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h2 class="mb-1">Dashboard</h2>
-        <div class="text-muted">Today: @Model.Today.ToString("dd.MM.yyyy")</div>
+        <h2 class="mb-1">@L["Dashboard"]</h2>
+        <div class="text-muted">@L["Today"]: @Model.Today.ToString("dd.MM.yyyy")</div>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <a class="btn btn-sm btn-outline-secondary"
-           asp-action="Dashboard"
-           asp-route-month="@previousMonth.Month"
-           asp-route-year="@previousMonth.Year"
-           title="Previous month">&lt;</a>
-        <div class="text-muted dashboard-month-label">@Model.CurrentMonthLabel</div>
-        @if (Model.CanGoNextMonth)
+    <div class="dashboard-month-wrap">
+        <div class="dashboard-header-controls">
+            <div class="dashboard-month-picker">
+                <a class="btn btn-sm btn-outline-secondary"
+                   asp-action="Dashboard"
+                   asp-route-month="@previousMonth.Month"
+                   asp-route-year="@previousMonth.Year"
+                   title="@L["PreviousMonth"]">&lt;</a>
+                <button type="button"
+                        class="dashboard-month-label"
+                        data-dashboard-month-trigger
+                        title="@L["Month"]">
+                    @localizedMonthLabel
+                </button>
+                <input type="month"
+                       class="dashboard-month-native-input"
+                       value="@selectedMonth.ToString("yyyy-MM")"
+                       max="@Model.Today.ToString("yyyy-MM")"
+                       data-dashboard-month-input
+                       aria-label="@L["Month"]" />
+                @if (Model.CanGoNextMonth)
+                {
+                    <a class="btn btn-sm btn-outline-secondary"
+                       asp-action="Dashboard"
+                       asp-route-month="@nextMonth.Month"
+                       asp-route-year="@nextMonth.Year"
+                       title="@L["NextMonth"]">&gt;</a>
+                }
+                else
+                {
+                    <span class="btn btn-sm btn-outline-secondary disabled" title="@L["CurrentMonth"]">&gt;</span>
+                }
+            </div>
+        </div>
+        <div class="dashboard-meta-row">
+            @if (isAdmin)
+            {
+                <div class="dashboard-last-backup @lastBackupStatusClass"
+                     title="@lastBackupTitle"
+                     aria-label="@lastBackupTitle">
+                    <span class="dashboard-last-backup-dot" aria-hidden="true"></span>
+                    <span>@L["Backup"]</span>
+                </div>
+            }
+            <div class="dashboard-density-toggle no-print" role="group" aria-label="@L["Dashboard"]">
+                <button type="button" data-dashboard-density="compact">@L["Compact"]</button>
+                <button type="button" data-dashboard-density="detailed">@L["Detailed"]</button>
+            </div>
+        </div>
+        @if (Model.ShowKioskStatus)
         {
-            <a class="btn btn-sm btn-outline-secondary"
-               asp-action="Dashboard"
-               asp-route-month="@nextMonth.Month"
-               asp-route-year="@nextMonth.Year"
-               title="Next month">&gt;</a>
-        }
-        else
-        {
-            <span class="btn btn-sm btn-outline-secondary disabled" title="Current month">&gt;</span>
+            var kioskTotalCount = Model.KioskOnlineCount + Model.KioskDelayedCount + Model.KioskOfflineCount;
+            <a class="dashboard-kiosk-status @kioskStatusClass d-none d-sm-inline-flex"
+               asp-controller="Settings"
+               asp-action="Index"
+               asp-route-activeTab="kiosk"
+               title="@L["Kiosk"]">
+                <span class="dashboard-kiosk-status-dot" aria-hidden="true"></span>
+                <span>@L["Kiosks"]: @Model.KioskOnlineCount/@kioskTotalCount @L["Online"]</span>
+            </a>
         }
     </div>
 </div>
 
-<div class="row g-3">
+<div class="modal fade" id="dashboardMonthModal" tabindex="-1" aria-labelledby="dashboardMonthModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content dashboard-month-modal">
+            <div class="modal-header">
+                <h5 class="modal-title" id="dashboardMonthModalLabel">@L["Month"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Close"]"></button>
+            </div>
+            <div class="modal-body">
+                <div class="dashboard-month-year-row">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-dashboard-picker-prev-year>&lt;</button>
+                    <strong data-dashboard-picker-year>@Model.Year</strong>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-dashboard-picker-next-year>&gt;</button>
+                </div>
+                <div class="dashboard-month-grid" data-dashboard-month-grid></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.WebPunchStatus != null || Model.PersonalWidgets.Any())
+{
+    var webStatus = Model.WebPunchStatus!;
+    var webPunchAvailable = webStatus.IsAvailable;
+    var webPunchStateClass = webStatus.IsIn ? "dashboard-web-punch-in" : "dashboard-web-punch-out";
+    var webPunchButtonText = webStatus.NextPunchType == "Out" ? L["PunchOut"].Value : L["PunchIn"].Value;
+    var lastPunchIso = webStatus.LastPunchAt?.ToString("O") ?? string.Empty;
+    var shiftEndText = webStatus.ShiftEnd?.ToString("HH:mm") ?? "-";
+    var shiftProgress = Math.Max(0, Math.Min(100, webStatus.ShiftProgressPercent));
+
+    <div class="row g-3 mb-3 dashboard-personal-row">
+        @if (Model.WebPunchStatus != null)
+        {
+        <div class="col-lg-4">
+    <div class="dashboard-web-punch-shell h-100 @webPunchStateClass">
+        <button type="button"
+                class="dashboard-web-punch-button"
+                data-bs-toggle="modal"
+                data-bs-target="#webPunchModal"
+                data-last-punch-at="@lastPunchIso"
+                data-is-in="@webStatus.IsIn.ToString().ToLowerInvariant()"
+                data-next-punch-type="@webStatus.NextPunchType"
+                style="--web-punch-progress:@shiftProgress.ToString(System.Globalization.CultureInfo.InvariantCulture)%"
+                @(webPunchAvailable ? null : "disabled")>
+            <span class="dashboard-web-punch-main">
+                <span class="dashboard-web-punch-kicker">@L["MyStatus"]</span>
+                <span class="dashboard-web-punch-title">@webStatus.EmployeeName</span>
+                <span class="dashboard-web-punch-state">
+                    @(webStatus.IsIn ? L["CurrentlyIn"].Value : L["CurrentlyOut"].Value)
+                </span>
+                @if (webStatus.IsIn && webStatus.LastPunchAt.HasValue)
+                {
+                    <span class="dashboard-web-punch-meta">
+                        @L["Since"] @webStatus.LastPunchAt.Value.ToString("HH:mm") - @L["Duration"] <span id="webPunchDuration">--:--</span>
+                    </span>
+                }
+                else if (!webPunchAvailable)
+                {
+                    <span class="dashboard-web-punch-meta">@T(webStatus.UnavailableReason)</span>
+                }
+                else
+                {
+                    <span class="dashboard-web-punch-meta">@L["LastPunch"]: @(webStatus.LastPunchAt?.ToString("dd.MM.yyyy HH:mm") ?? "-")</span>
+                }
+            </span>
+            <span class="dashboard-web-punch-side">
+                <span class="dashboard-web-punch-progress" aria-hidden="true">
+                    <span class="dashboard-web-punch-progress-inner">
+                        <span>@Math.Round(shiftProgress)%</span>
+                        <small>@shiftEndText</small>
+                    </span>
+                </span>
+                <span class="dashboard-web-punch-action">@webPunchButtonText</span>
+            </span>
+        </button>
+    </div>
+        </div>
+        }
+        @foreach (var pie in Model.PersonalWidgets)
+        {
+            <div class="col-lg-4">
+                <a href="@pie.ActionUrl" class="dashboard-pie-widget text-decoration-none text-reset h-100">
+                    <span class="dashboard-pie-content">
+                        <span class="dashboard-pie-kicker">@T(pie.PeriodLabel)</span>
+                        <span class="dashboard-pie-title">@T(pie.Title)</span>
+                        <span class="dashboard-pie-legend">
+                            @foreach (var segment in pie.Segments)
+                            {
+                                <span class="dashboard-pie-legend-item">
+                                    <span class="dashboard-pie-dot" style="background:@segment.Color"></span>
+                                    <span>@T(segment.Label): @(segment.DisplayValue ?? segment.Value.ToString("0.#", CultureInfo.InvariantCulture))</span>
+                                </span>
+                            }
+                        </span>
+                    </span>
+                    <span class="dashboard-pie-chart" style="--dashboard-pie-gradient:@pie.ConicGradient">
+                        <span class="dashboard-pie-chart-inner">
+                            <strong>@pie.CenterText</strong>
+                            <small>@T(pie.CenterSubText)</small>
+                        </span>
+                    </span>
+                </a>
+            </div>
+        }
+    </div>
+}
+
+@if (!Model.Widgets.Any())
+{
+    <div class="ps-empty-state">@L["NoData"]</div>
+}
+else
+{
+<div class="row g-3 dashboard-widget-grid">
     @foreach (var widget in Model.Widgets)
     {
         var isErrorState = widget.IsError && widget.Count > 0;
@@ -51,17 +258,18 @@
                 : isPositiveState
                     ? "text-success"
                     : "text-dark";
-        var isInlineSubtitle = !string.IsNullOrWhiteSpace(widget.Subtitle) && widget.Subtitle.TrimStart().StartsWith("(");
-        var formattedSubtitle = string.IsNullOrWhiteSpace(widget.Subtitle)
+        var localizedSubtitle = T(widget.Subtitle);
+        var isInlineSubtitle = !string.IsNullOrWhiteSpace(localizedSubtitle) && localizedSubtitle.TrimStart().StartsWith("(");
+        var formattedSubtitle = string.IsNullOrWhiteSpace(localizedSubtitle)
             ? string.Empty
-            : widget.Subtitle
-                .Replace("♂", "<span class=\"text-primary\">♂</span>")
-                .Replace("♀", "<span class=\"text-danger\">♀</span>");
-
+            : localizedSubtitle
+                .Replace("\u2642", "<span class=\"text-primary\">\u2642</span>")
+                .Replace("\u2640", "<span class=\"text-danger\">\u2640</span>");
         var widgetTitle = widget.Title ?? string.Empty;
         var titleSeparatorIndex = widgetTitle.IndexOf(' ');
         var widgetIcon = titleSeparatorIndex > 0 ? widgetTitle.Substring(0, titleSeparatorIndex) : string.Empty;
         var widgetTitleText = titleSeparatorIndex > 0 ? widgetTitle.Substring(titleSeparatorIndex + 1) : widgetTitle;
+        var localizedWidgetTitleText = T(widgetTitleText);
         var widgetIconClass = widget.Count == 0 ? "dashboard-widget-icon-muted" : string.Empty;
         var widgetTextClass = widget.Count == 0 ? "text-muted dashboard-widget-zero-text" : string.Empty;
 
@@ -70,14 +278,14 @@
                 <div class="card shadow-sm h-100 @cardClass dashboard-widget-card">
                     <div class="card-body dashboard-widget-body">
                         <div class="d-flex justify-content-between align-items-start gap-3 w-100">
-                            <div>
-                                <div class="text-uppercase small text-muted">@widget.PeriodLabel</div>
-                                <h5 class="card-title mb-1 @widgetTextClass">
+                            <div class="dashboard-widget-content">
+                                <div class="text-uppercase small text-muted">@T(widget.PeriodLabel)</div>
+                                <h5 class="card-title mb-1 dashboard-widget-title @widgetTextClass" data-fit-widget-title>
                                     @if (!string.IsNullOrWhiteSpace(widgetIcon))
                                     {
                                         <span class="dashboard-widget-icon @widgetIconClass">@widgetIcon</span>
                                     }
-                                    @widgetTitleText
+                                    <span class="dashboard-widget-title-text">@localizedWidgetTitleText</span>
                                     @if (isInlineSubtitle)
                                     {
                                         <span class="small text-muted ms-1">@Html.Raw(formattedSubtitle)</span>
@@ -89,7 +297,11 @@
                                 }
                                 @if (!string.IsNullOrWhiteSpace(widget.SecondaryInfo))
                                 {
-                                    <div class="small text-muted">@widget.SecondaryInfo</div>
+                                    <div class="small text-muted">@T(widget.SecondaryInfo)</div>
+                                }
+                                @if (widget.AlertCount > 0)
+                                {
+                                    <div class="small text-danger fw-semibold">@T(widget.AlertLabel): @widget.AlertCount</div>
                                 }
                             </div>
                             <div class="dashboard-widget-count @countClass">
@@ -102,10 +314,313 @@
         </div>
     }
 </div>
+}
+
+<form id="webPunchTokenForm" class="d-none">
+    @Html.AntiForgeryToken()
+</form>
+
+<div class="modal fade" id="webPunchModal" tabindex="-1" aria-labelledby="webPunchModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="webPunchModalLabel">@L["WebPunch"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Cancel"]"></button>
+            </div>
+            <div class="modal-body">
+                <div id="webPunchCameraError" class="alert alert-warning d-none"></div>
+                <video id="webPunchVideo" class="web-punch-video" autoplay playsinline muted></video>
+                <canvas id="webPunchCanvas" class="d-none"></canvas>
+                <div id="webPunchResult" class="small text-muted mt-2"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                <button type="button" id="webPunchApproveButton" class="btn btn-primary">@L["ApprovePunch"]</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <style>
+    .dashboard-web-punch-shell {
+        max-width: 100%;
+    }
+
+    .dashboard-web-punch-button {
+        align-items: center;
+        background: var(--ps-surface);
+        border: 1px solid var(--ps-border);
+        border-left: .35rem solid #0d6efd;
+        border-radius: .5rem;
+        color: var(--ps-text);
+        display: flex;
+        gap: 1rem;
+        justify-content: space-between;
+        min-height: 112px;
+        padding: 1rem 1.15rem;
+        text-align: left;
+        width: 100%;
+        box-shadow: 0 .125rem .25rem rgba(0, 0, 0, .06);
+    }
+
+    .dashboard-personal-row > [class*="col-"] {
+        display: flex;
+    }
+
+    .dashboard-personal-row .dashboard-web-punch-shell {
+        width: 100%;
+    }
+
+    .dashboard-personal-row .dashboard-web-punch-button {
+        gap: .7rem;
+        height: 100%;
+        min-height: 128px;
+        padding: .85rem;
+    }
+
+    .dashboard-web-punch-button:disabled {
+        cursor: not-allowed;
+        opacity: .7;
+    }
+
+    .dashboard-web-punch-button:not(:disabled):hover {
+        box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .08);
+        transform: translateY(-1px);
+    }
+
+    .dashboard-web-punch-in .dashboard-web-punch-button {
+        border-left-color: #198754;
+    }
+
+    .dashboard-web-punch-main {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    .dashboard-web-punch-kicker {
+        color: var(--ps-muted);
+        font-size: .75rem;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .dashboard-web-punch-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .dashboard-web-punch-state {
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .dashboard-web-punch-meta {
+        color: var(--ps-muted);
+        font-size: .9rem;
+    }
+
+    .dashboard-web-punch-side {
+        align-items: center;
+        display: flex;
+        flex: 0 0 auto;
+        flex-direction: column;
+        gap: .45rem;
+        justify-content: center;
+        margin-left: auto;
+    }
+
+    .dashboard-web-punch-progress {
+        align-items: center;
+        background: conic-gradient(#198754 var(--web-punch-progress), rgba(25, 135, 84, .15) 0);
+        border-radius: 50%;
+        display: inline-flex;
+        flex: 0 0 auto;
+        height: 76px;
+        justify-content: center;
+        width: 76px;
+    }
+
+    .dashboard-personal-row .dashboard-web-punch-progress {
+        height: 64px;
+        width: 64px;
+    }
+
+    .dashboard-web-punch-progress-inner {
+        align-items: center;
+        background: var(--ps-surface);
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        font-size: .9rem;
+        font-weight: 700;
+        height: 56px;
+        justify-content: center;
+        line-height: 1.05;
+        width: 56px;
+    }
+
+    .dashboard-personal-row .dashboard-web-punch-progress-inner {
+        height: 48px;
+        width: 48px;
+    }
+
+    .dashboard-web-punch-progress-inner small {
+        color: var(--ps-muted);
+        font-size: .7rem;
+        font-weight: 500;
+    }
+
+    .dashboard-web-punch-action {
+        border: 1px solid var(--ps-border);
+        border-radius: .375rem;
+        flex: 0 0 auto;
+        font-weight: 700;
+        padding: .45rem .75rem;
+        text-align: center;
+        white-space: nowrap;
+        width: 100%;
+    }
+
+    .dashboard-personal-row .dashboard-web-punch-action {
+        padding: .35rem .55rem;
+    }
+
+    .dashboard-pie-widget {
+        align-items: center;
+        background: var(--ps-surface);
+        border: 1px solid var(--ps-border);
+        border-radius: .5rem;
+        box-shadow: 0 .125rem .25rem rgba(0, 0, 0, .06);
+        color: var(--ps-text);
+        display: flex;
+        gap: .9rem;
+        justify-content: space-between;
+        min-height: 128px;
+        padding: .85rem;
+        transition: transform .15s ease, box-shadow .15s ease;
+        width: 100%;
+    }
+
+    .dashboard-pie-widget:hover {
+        box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .08);
+        transform: translateY(-1px);
+    }
+
+    .dashboard-pie-content {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .dashboard-pie-kicker {
+        color: var(--ps-muted);
+        font-size: .75rem;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .dashboard-pie-title {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.25;
+        margin-bottom: .4rem;
+    }
+
+    .dashboard-pie-legend {
+        display: grid;
+        gap: .15rem;
+    }
+
+    .dashboard-pie-legend-item {
+        align-items: center;
+        color: var(--ps-muted);
+        display: flex;
+        font-size: .78rem;
+        gap: .35rem;
+        min-width: 0;
+    }
+
+    .dashboard-pie-dot {
+        border-radius: 50%;
+        display: inline-block;
+        flex: 0 0 auto;
+        height: .55rem;
+        width: .55rem;
+    }
+
+    .dashboard-pie-chart {
+        align-items: center;
+        background: var(--dashboard-pie-gradient);
+        border-radius: 50%;
+        display: inline-flex;
+        flex: 0 0 auto;
+        height: 82px;
+        justify-content: center;
+        width: 82px;
+    }
+
+    .dashboard-pie-chart-inner {
+        align-items: center;
+        background: var(--ps-surface);
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        height: 60px;
+        justify-content: center;
+        line-height: 1.05;
+        width: 60px;
+    }
+
+    .dashboard-pie-chart-inner strong {
+        font-size: 1rem;
+    }
+
+    .dashboard-pie-chart-inner small {
+        color: var(--ps-muted);
+        font-size: .65rem;
+    }
+
+    .web-punch-video {
+        background: #000;
+        border-radius: .5rem;
+        min-height: 260px;
+        object-fit: cover;
+        width: 100%;
+    }
+
     .dashboard-widget-card {
         transition: transform .15s ease, box-shadow .15s ease;
+    }
+
+    .dashboard-widget-card.border-danger {
+        border-color: #dc3545 !important;
+    }
+
+    .dashboard-widget-card.border-success {
+        border-color: #198754 !important;
+    }
+
+    .dashboard-widget-card.bg-danger-subtle {
+        background-color: rgba(220, 53, 69, .12) !important;
+    }
+
+    .dashboard-widget-card.bg-success-subtle {
+        background-color: rgba(25, 135, 84, .12) !important;
+    }
+
+    html[data-theme="dark"] .dashboard-widget-card.bg-danger-subtle {
+        background-color: rgba(220, 53, 69, .18) !important;
+    }
+
+    html[data-theme="dark"] .dashboard-widget-card.bg-success-subtle {
+        background-color: rgba(25, 135, 84, .18) !important;
     }
 
     .dashboard-widget-card:hover {
@@ -119,11 +634,41 @@
         align-items: flex-start;
     }
 
+    .dashboard-widget-content {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .dashboard-widget-title {
+        align-items: center;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: .25rem;
+        line-height: 1.45;
+        max-width: 100%;
+        min-width: 0;
+        overflow: visible;
+        white-space: nowrap;
+    }
+
+    .dashboard-widget-title-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        padding-bottom: .08em;
+    }
+
+    .dashboard-widget-title .small {
+        flex: 0 0 auto;
+    }
+
     .dashboard-widget-count {
+        flex: 0 0 auto;
         font-size: 2rem;
         font-weight: 700;
         line-height: 1;
-        min-width: 3rem;
+        min-width: 2.4rem;
         text-align: right;
     }
 
@@ -143,7 +688,593 @@
     }
 
     .dashboard-month-label {
+        background: transparent;
+        border: 0;
+        color: var(--ps-muted);
+        cursor: pointer;
         min-width: 9rem;
+        padding: .25rem .35rem;
         text-align: center;
     }
+
+    .dashboard-header-controls,
+    .dashboard-month-picker {
+        align-items: center;
+        display: flex;
+        gap: .5rem;
+        justify-content: flex-end;
+    }
+
+    .dashboard-header-controls {
+        flex-wrap: wrap;
+    }
+
+    .dashboard-month-label:hover,
+    .dashboard-month-label:focus {
+        color: var(--ps-text);
+        text-decoration: underline;
+    }
+
+    .dashboard-month-wrap {
+        align-items: flex-end;
+        display: flex;
+        flex-direction: column;
+        gap: .35rem;
+        text-align: right;
+    }
+
+    .dashboard-meta-row {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .55rem;
+        justify-content: flex-end;
+    }
+
+    .dashboard-density-toggle {
+        align-items: center;
+        background: var(--ps-surface-2);
+        border: 1px solid var(--ps-border);
+        border-radius: 999px;
+        display: inline-flex;
+        gap: .15rem;
+        padding: .15rem;
+    }
+
+    .dashboard-density-toggle button {
+        background: transparent;
+        border: 0;
+        border-radius: 999px;
+        color: var(--ps-muted);
+        font-size: .75rem;
+        line-height: 1;
+        padding: .35rem .65rem;
+        transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+    }
+
+    .dashboard-density-toggle button.active {
+        background: var(--bs-primary);
+        box-shadow: 0 .25rem .8rem rgba(13, 110, 253, .22);
+        color: #fff;
+    }
+
+    .dashboard-last-backup {
+        align-items: center;
+        border: 1px solid var(--ps-border);
+        border-radius: 999px;
+        display: inline-flex;
+        font-size: .72rem;
+        gap: .35rem;
+        line-height: 1;
+        padding: .3rem .55rem;
+        white-space: nowrap;
+    }
+
+    .dashboard-last-backup.is-ok {
+        color: var(--ps-muted);
+    }
+
+    .dashboard-last-backup.is-warning {
+        border-color: rgba(220, 53, 69, .45);
+        color: #dc3545;
+        font-weight: 700;
+    }
+
+    .dashboard-last-backup-dot {
+        background: currentColor;
+        border-radius: 50%;
+        display: inline-block;
+        height: .42rem;
+        width: .42rem;
+    }
+
+    .dashboard-month-native-input {
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+        position: absolute;
+        width: 1px;
+    }
+
+    .dashboard-month-year-row {
+        align-items: center;
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: .75rem;
+    }
+
+    .dashboard-month-grid {
+        display: grid;
+        gap: .5rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .dashboard-month-grid .btn {
+        min-height: 2.4rem;
+    }
+
+    .dashboard-month-grid .btn.active {
+        pointer-events: none;
+    }
+
+    .dashboard-kiosk-status {
+        align-items: center;
+        border: 1px solid var(--ps-border);
+        border-radius: 999px;
+        color: var(--ps-text);
+        display: inline-flex;
+        font-size: .85rem;
+        font-weight: 600;
+        gap: .35rem;
+        line-height: 1;
+        margin-top: .45rem;
+        padding: .45rem .65rem;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    .dashboard-kiosk-status:hover {
+        color: var(--ps-text);
+        filter: brightness(1.05);
+    }
+
+    .dashboard-kiosk-status-dot {
+        background: currentColor;
+        border-radius: 50%;
+        display: inline-block;
+        height: .45rem;
+        width: .45rem;
+    }
+
+    .dashboard-kiosk-status-online .dashboard-kiosk-status-dot {
+        color: #198754;
+    }
+
+    .dashboard-kiosk-status-online {
+        background: rgba(25, 135, 84, .08);
+        border-color: rgba(25, 135, 84, .45);
+    }
+
+    .dashboard-kiosk-status-delayed {
+        background: rgba(255, 193, 7, .08);
+        border-color: rgba(255, 193, 7, .65);
+    }
+
+    .dashboard-kiosk-status-delayed .dashboard-kiosk-status-dot {
+        color: #ffc107;
+    }
+
+    .dashboard-kiosk-status-offline {
+        background: rgba(220, 53, 69, .12);
+        border-color: rgba(220, 53, 69, .7);
+        color: #dc3545;
+    }
+
+    .dashboard-kiosk-status-offline .dashboard-kiosk-status-dot {
+        color: #dc3545;
+    }
+
+    @@media (max-width: 575.98px) {
+        .dashboard-header {
+            align-items: flex-start !important;
+            gap: .75rem;
+        }
+
+        .dashboard-header h2 {
+            font-size: 1.45rem;
+        }
+
+        .dashboard-month-wrap {
+            flex: 0 0 auto;
+            max-width: 58%;
+        }
+
+        .dashboard-header-controls {
+            gap: .4rem;
+            justify-content: flex-end;
+        }
+
+        .dashboard-kiosk-status {
+            display: none;
+            font-size: .75rem;
+            gap: .25rem;
+            padding: .35rem .5rem;
+        }
+
+        .dashboard-month-picker {
+            gap: .35rem;
+            width: 100%;
+        }
+
+        .dashboard-month-picker .btn {
+            min-width: 2.1rem;
+            padding-left: .45rem;
+            padding-right: .45rem;
+        }
+
+        .dashboard-month-label {
+            flex: 1 1 auto;
+            font-size: .9rem;
+            min-width: 6.5rem;
+            padding-left: .1rem;
+            padding-right: .1rem;
+        }
+
+        .dashboard-last-backup {
+            font-size: .78rem;
+            line-height: 1.25;
+        }
+    }
+
+    body.dashboard-density-compact .dashboard-widget-body {
+        min-height: 72px;
+        padding-bottom: .75rem;
+        padding-top: .75rem;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-button,
+    body.dashboard-density-compact .dashboard-pie-widget {
+        min-height: 72px;
+        padding: .55rem .7rem;
+    }
+
+    body.dashboard-density-compact .dashboard-pie-legend,
+    body.dashboard-density-compact .dashboard-widget-content > .small,
+    body.dashboard-density-compact .dashboard-web-punch-meta {
+        display: none;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-button {
+        gap: .55rem;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-kicker,
+    body.dashboard-density-compact .dashboard-pie-kicker {
+        font-size: .64rem;
+        line-height: 1;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-title {
+        font-size: .98rem;
+        line-height: 1.1;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-state {
+        font-size: .86rem;
+        line-height: 1.05;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-side {
+        gap: .22rem;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-progress {
+        height: 38px;
+        width: 38px;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-progress-inner {
+        font-size: .68rem;
+        height: 29px;
+        width: 29px;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-progress-inner small {
+        display: none;
+    }
+
+    body.dashboard-density-compact .dashboard-web-punch-action {
+        border-radius: .3rem;
+        font-size: .75rem;
+        line-height: 1;
+        padding: .25rem .38rem;
+    }
+
+    body.dashboard-density-compact .dashboard-pie-widget {
+        gap: .55rem;
+    }
+
+    body.dashboard-density-compact .dashboard-pie-title {
+        font-size: .92rem;
+        line-height: 1.1;
+        margin-bottom: 0;
+    }
+
+    body.dashboard-density-compact .dashboard-pie-chart {
+        height: 50px;
+        width: 50px;
+    }
+
+    body.dashboard-density-compact .dashboard-pie-chart-inner {
+        height: 38px;
+        width: 38px;
+    }
+
+    body.dashboard-density-compact .dashboard-pie-chart-inner strong {
+        font-size: .78rem;
+    }
+
+    body.dashboard-density-compact .dashboard-pie-chart-inner small {
+        font-size: .55rem;
+        max-width: 32px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    body.dashboard-density-compact .dashboard-widget-count {
+        font-size: 1.55rem;
+    }
 </style>
+
+<script>
+    (function () {
+        const dashboardMonthTrigger = document.querySelector('[data-dashboard-month-trigger]');
+        const dashboardMonthInput = document.querySelector('[data-dashboard-month-input]');
+        const dashboardMonthModalElement = document.getElementById('dashboardMonthModal');
+        const dashboardMonthGrid = document.querySelector('[data-dashboard-month-grid]');
+        const dashboardPickerYear = document.querySelector('[data-dashboard-picker-year]');
+        const dashboardPickerPrevYear = document.querySelector('[data-dashboard-picker-prev-year]');
+        const dashboardPickerNextYear = document.querySelector('[data-dashboard-picker-next-year]');
+        const webPunchButton = document.querySelector('.dashboard-web-punch-button');
+        const webPunchModal = document.getElementById('webPunchModal');
+        const webPunchVideo = document.getElementById('webPunchVideo');
+        const webPunchCanvas = document.getElementById('webPunchCanvas');
+        const webPunchApproveButton = document.getElementById('webPunchApproveButton');
+        const webPunchCameraError = document.getElementById('webPunchCameraError');
+        const webPunchResult = document.getElementById('webPunchResult');
+        const webPunchDuration = document.getElementById('webPunchDuration');
+        const webPunchToken = document.querySelector('#webPunchTokenForm input[name="__RequestVerificationToken"]')?.value || '';
+        const webPunchLabels = {
+            cameraUnavailable: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["CameraUnavailable"].Value)),
+            imageRequired: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["ImageRequired"].Value)),
+            duplicatePunch: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["DuplicatePunch"].Value)),
+            noEmployeeLinked: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["NoEmployeeLinked"].Value)),
+            employeeInactive: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["EmployeeInactive"].Value)),
+            punchRecorded: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["PunchRecorded"].Value)),
+            approvePunch: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["ApprovePunch"].Value))
+        };
+        let webPunchStream = null;
+        const dashboardMonthNames = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(1, 12).Select(m => L[new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture)].Value).ToList()));
+        const dashboardSelectedYear = @Model.Year;
+        const dashboardSelectedMonth = @Model.Month;
+
+        document.querySelectorAll('[data-dashboard-density]').forEach(button => {
+            const density = button.dataset.dashboardDensity;
+            const savedDensity = localStorage.getItem('punchServerDashboardDensity') || 'detailed';
+
+            function applyDensity(value) {
+                document.body.classList.toggle('dashboard-density-compact', value === 'compact');
+                document.body.classList.toggle('dashboard-density-detailed', value !== 'compact');
+                document.querySelectorAll('[data-dashboard-density]').forEach(item => {
+                    item.classList.toggle('active', item.dataset.dashboardDensity === value);
+                });
+                localStorage.setItem('punchServerDashboardDensity', value);
+            }
+
+            applyDensity(savedDensity);
+            button.addEventListener('click', () => applyDensity(density));
+        });
+        const dashboardMaxYear = @Model.Today.Year;
+        const dashboardMaxMonth = @Model.Today.Month;
+        let dashboardPickerYearValue = dashboardSelectedYear;
+
+        function navigateToDashboardMonth(year, month) {
+            if (!year || !month) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('year', String(year));
+            url.searchParams.set('month', String(parseInt(month, 10)));
+            window.location.href = url.toString();
+        }
+
+        function openDesktopMonthPicker() {
+            if (!dashboardMonthInput) return;
+            if (typeof dashboardMonthInput.showPicker === 'function') {
+                dashboardMonthInput.showPicker();
+            } else {
+                dashboardMonthInput.focus();
+                dashboardMonthInput.click();
+            }
+        }
+
+        function renderDashboardMonthGrid() {
+            if (!dashboardMonthGrid || !dashboardPickerYear) return;
+            dashboardPickerYear.textContent = dashboardPickerYearValue;
+            dashboardMonthGrid.textContent = '';
+
+            dashboardMonthNames.forEach(function (monthName, index) {
+                const month = index + 1;
+                const isFuture = dashboardPickerYearValue > dashboardMaxYear ||
+                    (dashboardPickerYearValue === dashboardMaxYear && month > dashboardMaxMonth);
+                const isSelected = dashboardPickerYearValue === dashboardSelectedYear && month === dashboardSelectedMonth;
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-sm ' + (isSelected ? 'btn-primary active' : 'btn-outline-secondary');
+                button.textContent = monthName;
+                button.disabled = isFuture;
+                button.addEventListener('click', function () {
+                    navigateToDashboardMonth(dashboardPickerYearValue, month);
+                });
+                dashboardMonthGrid.appendChild(button);
+            });
+
+            if (dashboardPickerNextYear) {
+                dashboardPickerNextYear.disabled = dashboardPickerYearValue >= dashboardMaxYear;
+            }
+        }
+
+        dashboardMonthTrigger?.addEventListener('click', function () {
+            const isTouchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+            if (!isTouchDevice) {
+                openDesktopMonthPicker();
+                return;
+            }
+
+            dashboardPickerYearValue = dashboardSelectedYear;
+            renderDashboardMonthGrid();
+            if (dashboardMonthModalElement && window.bootstrap) {
+                bootstrap.Modal.getOrCreateInstance(dashboardMonthModalElement).show();
+            }
+        });
+
+        dashboardPickerPrevYear?.addEventListener('click', function () {
+            dashboardPickerYearValue--;
+            renderDashboardMonthGrid();
+        });
+
+        dashboardPickerNextYear?.addEventListener('click', function () {
+            if (dashboardPickerYearValue >= dashboardMaxYear) return;
+            dashboardPickerYearValue++;
+            renderDashboardMonthGrid();
+        });
+
+        dashboardMonthInput?.addEventListener('change', function () {
+            if (!dashboardMonthInput.value || !/^\d{4}-\d{2}$/.test(dashboardMonthInput.value)) return;
+            const parts = dashboardMonthInput.value.split('-');
+            navigateToDashboardMonth(parts[0], parts[1]);
+        });
+
+        function formatDuration(ms) {
+            if (!Number.isFinite(ms) || ms < 0) return '--:--';
+            const totalMinutes = Math.floor(ms / 60000);
+            const hours = Math.floor(totalMinutes / 60).toString().padStart(2, '0');
+            const minutes = (totalMinutes % 60).toString().padStart(2, '0');
+            return `${hours}:${minutes}`;
+        }
+
+        function updateWebPunchDuration() {
+            if (!webPunchButton || !webPunchDuration || webPunchButton.dataset.isIn !== 'true') return;
+            const lastPunchAt = new Date(webPunchButton.dataset.lastPunchAt || '');
+            if (Number.isNaN(lastPunchAt.getTime())) return;
+            webPunchDuration.textContent = formatDuration(Date.now() - lastPunchAt.getTime());
+        }
+
+        async function startWebPunchCamera() {
+            if (!webPunchVideo || !webPunchCameraError) return;
+            webPunchCameraError.classList.add('d-none');
+            webPunchCameraError.textContent = '';
+            if (webPunchResult) webPunchResult.textContent = '';
+
+            try {
+                webPunchStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+                webPunchVideo.srcObject = webPunchStream;
+            } catch {
+                webPunchCameraError.textContent = webPunchLabels.cameraUnavailable;
+                webPunchCameraError.classList.remove('d-none');
+            }
+        }
+
+        function stopWebPunchCamera() {
+            if (webPunchStream) {
+                webPunchStream.getTracks().forEach(track => track.stop());
+                webPunchStream = null;
+            }
+            if (webPunchVideo) webPunchVideo.srcObject = null;
+        }
+
+        function captureWebPunchImage() {
+            if (!webPunchVideo || !webPunchCanvas || !webPunchVideo.videoWidth) return '';
+            webPunchCanvas.width = webPunchVideo.videoWidth;
+            webPunchCanvas.height = webPunchVideo.videoHeight;
+            const context = webPunchCanvas.getContext('2d');
+            context.drawImage(webPunchVideo, 0, 0, webPunchCanvas.width, webPunchCanvas.height);
+            return webPunchCanvas.toDataURL('image/jpeg', 0.9);
+        }
+
+        async function submitWebPunch() {
+            if (!webPunchApproveButton || !webPunchResult) return;
+            const imageBase64 = captureWebPunchImage();
+            if (!imageBase64) {
+                webPunchResult.textContent = webPunchLabels.imageRequired;
+                return;
+            }
+
+            webPunchApproveButton.disabled = true;
+            webPunchResult.textContent = '';
+
+            try {
+                const response = await fetch('@Url.Action("WebPunch", "Home")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': webPunchToken
+                    },
+                    body: JSON.stringify({ imageBase64 })
+                });
+
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const key = payload.message || 'imageRequired';
+                    webPunchResult.textContent = webPunchLabels[key.charAt(0).toLowerCase() + key.slice(1)] || key;
+                    return;
+                }
+
+                webPunchResult.textContent = `${webPunchLabels.punchRecorded}: ${payload.punchType} ${payload.timestamp}`;
+                stopWebPunchCamera();
+                setTimeout(() => window.location.reload(), 700);
+            } finally {
+                webPunchApproveButton.disabled = false;
+                webPunchApproveButton.textContent = webPunchLabels.approvePunch;
+            }
+        }
+
+        if (webPunchModal) {
+            webPunchModal.addEventListener('shown.bs.modal', startWebPunchCamera);
+            webPunchModal.addEventListener('hidden.bs.modal', stopWebPunchCamera);
+        }
+
+        webPunchApproveButton?.addEventListener('click', submitWebPunch);
+        updateWebPunchDuration();
+        setInterval(updateWebPunchDuration, 30000);
+
+        function fitDashboardWidgetTitles() {
+            document.querySelectorAll('[data-fit-widget-title]').forEach(function (title) {
+                var titleText = title.querySelector('.dashboard-widget-title-text');
+                if (!titleText) {
+                    return;
+                }
+
+                title.style.fontSize = '';
+                titleText.style.textOverflow = 'ellipsis';
+
+                var currentSize = parseFloat(window.getComputedStyle(title).fontSize);
+                while (titleText.scrollWidth > titleText.clientWidth && currentSize > 9) {
+                    currentSize -= 0.5;
+                    title.style.fontSize = currentSize + 'px';
+                }
+
+                if (titleText.scrollWidth <= titleText.clientWidth) {
+                    titleText.style.textOverflow = 'clip';
+                }
+            });
+        }
+
+        window.addEventListener('load', fitDashboardWidgetTitles);
+        window.addEventListener('resize', fitDashboardWidgetTitles);
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(fitDashboardWidgetTitles);
+        }
+        setTimeout(fitDashboardWidgetTitles, 250);
+    })();
+</script>
+

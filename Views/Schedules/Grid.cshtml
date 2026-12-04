@@ -3,7 +3,7 @@
 @using PunchServerMVC.Models
 
 @{
-    ViewData["Title"] = "Weekly Schedule Grid";
+    ViewData["Title"] = L["WeeklyScheduleGrid"];
 
     var schedules = ViewBag.Schedules as List<Schedule> ?? new List<Schedule>();
 
@@ -11,7 +11,7 @@
     var weekEnd = ViewBag.WeekEnd is DateTime d2 ? d2 : weekStart.AddDays(6);
 
     int? selectedEmployeeId = ViewBag.SelectedEmployeeId as int?;
-    string selectedScheduleType = ViewBag.SelectedScheduleType as string;
+    string selectedScheduleType = ViewBag.SelectedScheduleType as string ?? string.Empty;
     string selectedScheduleStatus = ViewBag.SelectedScheduleStatus as string ?? "all";
 
 
@@ -24,6 +24,7 @@
     var departments = ViewBag.Departments as List<Department> ?? new();
     int? selectedDepartmentId = ViewBag.SelectedDepartmentId as int?;
     var holidaysInWeek = ViewBag.HolidaysInWeek as HashSet<DateTime> ?? new HashSet<DateTime>();
+    var canManageSchedules = User.IsInRole(AuthRoles.Admin) || User.IsInRole(AuthRoles.HR);
 }
 
 <style>
@@ -88,12 +89,12 @@
 
 </style>
 
-<h2>Weekly Grid Schedule</h2>
+<h2>@L["WeeklyScheduleGrid"]</h2>
 
 <form method="get" asp-action="Grid" class="row g-2 mb-3 no-print">
     <div class="col-auto">
         <label class="form-label d-block text-center fw-bold">
-    Week (pick any day, it will use Monday)
+    @L["WeekPickAnyDay"]
 </label>
         <input type="date" name="weekStart" class="form-control"
                value="@weekStart.ToString("yyyy-MM-dd")" />
@@ -101,11 +102,11 @@
 
     <div class="col-auto">
         <label class="form-label d-block text-center fw-bold">
-    Department
+    @L["Department"]
 </label>
 
         <select class="form-select" name="departmentId">
-            <option value="">All</option>
+            <option value="">@Html.Raw(L["AllEmployees"].Value)</option>
             @foreach (var d in departments)
             {
                 <option value="@d.Id"
@@ -118,11 +119,11 @@
 
     <div class="col-auto" style="min-width:320px;">
         <label class="form-label d-block text-center fw-bold">
-    Employee
+    @L["Employee"]
 </label>
 
         <select id="employeeIdGrid" class="form-select" name="employeeId">
-            <option value="">All</option>
+            <option value="">@L["All"]</option>
             @foreach (var e in allEmployees)
             {
                 <option value="@e.Id" selected="@(selectedEmployeeId == e.Id ? "selected" : null)">
@@ -134,11 +135,11 @@
 
     <div class="col-auto">
         <label class="form-label d-block text-center fw-bold">
-    Schedule Type
+    @L["ScheduleType"]
 </label>
 
         <select class="form-select" name="scheduleType">
-            <option value="">All</option>
+            <option value="">@L["All"]</option>
             @foreach (var t in scheduleTypes)
             {
                 <option value="@t" selected="@(string.Equals(selectedScheduleType, t, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
@@ -149,43 +150,46 @@
     </div>
     <div class="col-auto">
     <label class="form-label d-block text-center fw-bold">
-    Schedules
+    @L["Schedules"]
 </label>
 
     <select class="form-select" name="scheduleStatus">
-        <option value="all" selected="@(selectedScheduleStatus == "all" ? "selected" : null)">All</option>
-        <option value="with" selected="@(selectedScheduleStatus == "with" ? "selected" : null)">With schedule</option>
-        <option value="without" selected="@(selectedScheduleStatus == "without" ? "selected" : null)">Without schedule</option>
+        <option value="all" selected="@(selectedScheduleStatus == "all" ? "selected" : null)">@L["All"]</option>
+        <option value="with" selected="@(selectedScheduleStatus == "with" ? "selected" : null)">@L["WithSchedule"]</option>
+        <option value="without" selected="@(selectedScheduleStatus == "without" ? "selected" : null)">@L["WithoutSchedule"]</option>
     </select>
 </div>
 
 
     <div class="col-auto align-self-end">
-        <button type="submit" class="btn btn-primary">Apply</button>
-        <a asp-action="Grid" class="btn btn-secondary">This week</a>
-        <button type="button" class="btn btn-outline-dark" onclick="window.print()">Print</button>
+        <button type="submit" class="btn btn-primary">@L["Apply"]</button>
+        <a asp-action="Grid" class="btn btn-secondary">@L["ThisWeek"]</a>
+        <button type="button" class="btn btn-outline-dark" onclick="window.print()">@L["Print"]</button>
     </div>
 </form>
 
 <div id="gridPrintArea">
 <div class="mb-2">
-    <strong>Showing:</strong> @weekStart.ToString("dd MMM yyyy") – @weekEnd.ToString("dd MMM yyyy")
+    <strong>@L["Showing"]:</strong> @weekStart.ToString("dd MMM yyyy") – @weekEnd.ToString("dd MMM yyyy")
 </div>
 
 <table class="table table-bordered text-center">
     <thead>
         <tr>
-            <th>Employee</th>
+            <th>@L["Employee"]</th>
             @foreach (var date in weekDays)
             {
                 var isWeekend = date.DayOfWeek == DayOfWeek.Saturday || date.DayOfWeek == DayOfWeek.Sunday;
                 var isHoliday = holidaysInWeek.Contains(date.Date);
                 <th class="@((isWeekend || isHoliday) ? "weekend-header" : "")">
-                    @date.ToString("ddd")<br />
+                    @L[$"{date.DayOfWeek}Short"]<br />
                     <small>@date.ToString("dd MMM")</small>
                 </th>
             }
-            <th class="text-center print-hide" style="width:120px;">Add Schedule</th>
+            @if (canManageSchedules)
+            {
+                <th class="text-center print-hide" style="width:120px;">@L["AddSchedule"]</th>
+            }
         </tr>
         
     </thead>
@@ -236,15 +240,18 @@
                         }
                     </td>
                 }
+                @if (canManageSchedules)
+                {
                 <td class="text-center align-middle print-hide">
     <a class="btn btn-success btn-sm"
        asp-controller="Schedules"
        asp-action="Create"
        asp-route-employeeId="@emp.Id"
        asp-route-startDate="@weekStart.ToString("yyyy-MM-dd")">
-        + Scehdule
+        + @L["Schedule"]
     </a>
-</td>
+                </td>
+                }
 
             </tr>
         }
@@ -268,7 +275,7 @@
 
             $emp.select2({
                 width: '100%',
-                placeholder: 'All',
+                placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["AllEmployees"].Value)),
                 allowClear: true,
 
                 // ✅ ALWAYS show search input inside dropdown

@@ -1,0 +1,506 @@
+@model PunchServerMVC.Models.ViewModels.VarianceReportViewModel
+
+@{
+    ViewData["Title"] = L["Variance"];
+    var deleteHourAdjustmentConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteHourAdjustmentConfirm"].Value);
+    var visibleDays = Model.DisplayMode == "threshold"
+        ? Model.Days
+            .Where(day => Model.Rows.Any(row =>
+            {
+                var rowDay = row.Days.FirstOrDefault(d => d.Date.Date == day.Date);
+                return rowDay != null &&
+                       (ShouldShowCell(rowDay.PunchIn, Model.DisplayMode, Model.ResolutionFilter) ||
+                        ShouldShowCell(rowDay.PunchOut, Model.DisplayMode, Model.ResolutionFilter));
+            }))
+            .ToList()
+        : Model.Days;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <style>
+        #employeeIdVarianceFilter + .select2-container .select2-selection--single {
+            height: calc(1.5em + .75rem + 2px) !important;
+            border: 1px solid var(--ps-border);
+            border-radius: .375rem;
+        }
+
+        #employeeIdVarianceFilter + .select2-container .select2-selection__rendered {
+            line-height: calc(1.5em + .75rem) !important;
+            padding-left: .75rem;
+            padding-right: 2rem;
+        }
+
+        #employeeIdVarianceFilter + .select2-container .select2-selection__arrow {
+            height: calc(1.5em + .75rem + 2px) !important;
+            right: .5rem;
+        }
+    </style>
+}
+
+<h2>@L["Variance"]</h2>
+
+<form method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md-2">
+        <label class="form-label">@L["Month"]</label>
+        <input type="month" name="monthValue" value="@Model.MonthValue" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">@L["ThresholdMinutes"]</label>
+        <input type="number" name="thresholdMinutes" value="@Model.ThresholdMinutes" min="1" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">@L["Show"]</label>
+        <select name="displayMode" class="form-select">
+            <option value="all" selected="@(Model.DisplayMode == "all" ? "selected" : null)">@L["All"]</option>
+            <option value="threshold" selected="@(Model.DisplayMode == "threshold" ? "selected" : null)">@L["OnlyThreshold"]</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">@L["ResolutionStatus"]</label>
+        <select name="resolutionFilter" class="form-select">
+            <option value="all" selected="@(Model.ResolutionFilter == "all" ? "selected" : null)">@L["All"]</option>
+            <option value="unresolved" selected="@(Model.ResolutionFilter == "unresolved" ? "selected" : null)">@L["Unresolved"]</option>
+            <option value="ok" selected="@(Model.ResolutionFilter == "ok" ? "selected" : null)">@L["Ok"]</option>
+            <option value="adjusted" selected="@(Model.ResolutionFilter == "adjusted" ? "selected" : null)">@L["Adjusted"]</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">@L["PayType"]</label>
+        <select name="payType" class="form-select">
+            <option value="">@L["AllPayTypes"]</option>
+            <option value="FixedSalary" selected="@(Model.PayType == "FixedSalary" ? "selected" : null)">@L["FixedSalary"]</option>
+            <option value="FixedWithOvertime" selected="@(Model.PayType == "FixedWithOvertime" ? "selected" : null)">@L["FixedWithOvertime"]</option>
+            <option value="HourlyPay" selected="@(Model.PayType == "HourlyPay" ? "selected" : null)">@L["HourlyPay"]</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">@L["Organisation"]</label>
+        <select name="organisationId" class="form-select">
+            <option value="">@L["AllOrganisations"]</option>
+            @foreach (var organisation in Model.Organisations)
+            {
+                <option value="@organisation.Id" selected="@(Model.OrganisationId == organisation.Id ? "selected" : null)">@organisation.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">@L["Department"]</label>
+        <select name="departmentId" class="form-select">
+            <option value="">@L["AllDepartments"]</option>
+            @foreach (var department in Model.Departments)
+            {
+                <option value="@department.Id" selected="@(Model.DepartmentId == department.Id ? "selected" : null)">@department.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label">@L["Employee"]</label>
+        <select name="employeeId" id="employeeIdVarianceFilter" class="form-select">
+            <option value="">@Html.Raw(L["AllEmployees"].Value)</option>
+            @foreach (var employee in Model.Employees)
+            {
+                <option value="@employee.Id" selected="@(Model.EmployeeId == employee.Id ? "selected" : null)">@Html.Raw(employee.FullName)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-fill">@L["Filter"]</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">@L["Reset"]</a>
+        <button type="button" id="varianceExportBtn" class="btn btn-success text-nowrap">@L["ExportToExcel"]</button>
+    </div>
+</form>
+
+<div class="variance-table-wrap">
+    <table id="varianceExportTable" class="table table-bordered table-sm variance-table">
+        <thead>
+            <tr>
+                <th class="variance-sticky variance-left-header variance-no">N</th>
+                <th class="variance-sticky variance-left-header variance-department">@L["Department"]</th>
+                <th class="variance-sticky variance-left-header variance-employee">@L["Employee"]</th>
+                @foreach (var day in visibleDays)
+                {
+                    <th class="text-center" colspan="2">
+                        <div>@L[day.DayOfWeek.ToString()]</div>
+                        <div>@day.ToString("dd MMM")</div>
+                    </th>
+                }
+            </tr>
+            <tr>
+                <th class="variance-sticky variance-left-header variance-no variance-left-subheading" aria-hidden="true"></th>
+                <th class="variance-sticky variance-left-header variance-department variance-left-subheading" aria-hidden="true"></th>
+                <th class="variance-sticky variance-left-header variance-employee variance-left-subheading" aria-hidden="true"></th>
+                @foreach (var day in visibleDays)
+                {
+                    <th class="variance-in">@L["PunchIn"]</th>
+                    <th class="variance-out">@L["PunchOut"]</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    <td class="variance-sticky variance-no text-center">@row.RowNumber</td>
+                    <td class="variance-sticky variance-department">@row.DepartmentName</td>
+                    <td class="variance-sticky variance-employee">@row.EmployeeName</td>
+                    @foreach (var day in row.Days.Where(d => visibleDays.Any(v => v.Date == d.Date.Date)))
+                    {
+                        var showPunchIn = ShouldShowCell(day.PunchIn, Model.DisplayMode, Model.ResolutionFilter);
+                        var showPunchOut = ShouldShowCell(day.PunchOut, Model.DisplayMode, Model.ResolutionFilter);
+                        if (Model.DisplayMode == "threshold" && (showPunchIn || showPunchOut))
+                        {
+                            showPunchIn = day.PunchIn.PunchTime.HasValue;
+                            showPunchOut = day.PunchOut.PunchTime.HasValue;
+                        }
+                        <td class="variance-in @BuildCellClass(day.PunchIn)">
+                            @if (showPunchIn)
+                            {
+                                @RenderCellButton(day.PunchIn, row.EmployeeName)
+                            }
+                        </td>
+                        <td class="variance-out @BuildCellClass(day.PunchOut)">
+                            @if (showPunchOut)
+                            {
+                                @RenderCellButton(day.PunchOut, row.EmployeeName)
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<div class="modal fade" id="varianceResolutionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="Resolve" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="employeeId" id="varianceEmployeeId" />
+                <input type="hidden" name="date" id="varianceDate" />
+                <input type="hidden" name="adjustmentDate" id="varianceAdjustmentDate" />
+                <input type="hidden" name="punchType" id="variancePunchType" />
+                <input type="hidden" name="monthValue" value="@Model.MonthValue" />
+                <input type="hidden" name="thresholdMinutes" value="@Model.ThresholdMinutes" />
+                <input type="hidden" name="displayMode" value="@Model.DisplayMode" />
+                <input type="hidden" name="resolutionFilter" value="@Model.ResolutionFilter" />
+                <input type="hidden" name="payType" value="@Model.PayType" />
+                <input type="hidden" name="organisationId" value="@Model.OrganisationId" />
+                <input type="hidden" name="departmentId" value="@Model.DepartmentId" />
+                <input type="hidden" name="employeeIdFilter" value="@Model.EmployeeId" />
+
+                <div class="modal-header">
+                    <h5 class="modal-title">@L["ResolveVariance"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Cancel"]"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <div class="fw-semibold" id="varianceEmployeeName"></div>
+                        <div class="text-muted" id="varianceSummary"></div>
+                    </div>
+                    <div class="row g-2" id="varianceAdjustmentFields">
+                        <div class="col-md-6">
+                            <label class="form-label">@L["AdjustmentType"]</label>
+                            <select name="adjustmentType" id="varianceAdjustmentType" class="form-select">
+                                <option value="Overtime">@L["Overtime"]</option>
+                                <option value="LateComing">@L["LateComing"]</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">@L["Hours"]</label>
+                            <input type="number" name="hours" id="varianceAdjustmentHours" class="form-control" min="1" max="9" step="1" />
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="form-label">@L["Note"]</label>
+                        <textarea name="note" id="varianceResolutionNote" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" name="resolutionAction" value="UndoOk" id="varianceUndoOkButton" class="btn btn-outline-danger me-auto">@L["UndoOk"]</button>
+                    <button type="submit" name="resolutionAction" value="DeleteHourAdjustment" id="varianceDeleteHourAdjustmentButton" class="btn btn-outline-danger me-auto" style="display: none;" onclick="return confirm(@Html.Raw(deleteHourAdjustmentConfirm));">@L["Delete"]</button>
+                    <button type="submit" name="resolutionAction" value="Ok" id="varianceMarkOkButton" class="btn btn-outline-success">@L["MarkOk"]</button>
+                    <button type="submit" name="resolutionAction" value="HourAdjustment" id="varianceSaveHourAdjustmentButton" class="btn btn-primary">@L["SaveHourAdjustment"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@functions {
+    private static bool ShouldShowCell(PunchServerMVC.Models.ViewModels.VarianceReportCell cell, string displayMode, string resolutionFilter)
+    {
+        if (!cell.PunchTime.HasValue)
+            return false;
+
+        var matchesDisplay = displayMode != "threshold" || cell.ExceedsThreshold || cell.HasResolution || cell.AppliedAdjustmentHours.HasValue;
+        var matchesResolution = resolutionFilter switch
+        {
+            "ok" => cell.IsOk,
+            "adjusted" => string.Equals(cell.ResolutionStatus, "HourAdjustment", StringComparison.OrdinalIgnoreCase) || cell.AppliedAdjustmentHours.HasValue,
+            "unresolved" => cell.ExceedsThreshold && !cell.HasResolution,
+            _ => true
+        };
+
+        return matchesDisplay && matchesResolution;
+    }
+
+    private static string BuildCellClass(PunchServerMVC.Models.ViewModels.VarianceReportCell cell)
+    {
+        if (cell.IsOk)
+            return "variance-ok";
+        if (string.Equals(cell.ResolutionStatus, "HourAdjustment", StringComparison.OrdinalIgnoreCase) || cell.AppliedAdjustmentHours.HasValue)
+            return "variance-adjusted";
+        if (cell.ExceedsThreshold)
+            return "variance-warning";
+
+        return string.Empty;
+    }
+
+    private static string FormatCell(PunchServerMVC.Models.ViewModels.VarianceReportCell cell)
+    {
+        if (!cell.PunchTime.HasValue || !cell.DifferenceMinutes.HasValue)
+            return string.Empty;
+
+        var sign = cell.DifferenceMinutes.Value > 0 ? "+" : string.Empty;
+        return $"{cell.PunchTime.Value:HH:mm} ({sign}{cell.DifferenceMinutes.Value}m)";
+    }
+
+    private Microsoft.AspNetCore.Html.IHtmlContent RenderCellButton(PunchServerMVC.Models.ViewModels.VarianceReportCell cell, string employeeName)
+    {
+        var text = FormatCell(cell);
+        if (!cell.ExceedsThreshold && !cell.HasResolution && !cell.AppliedAdjustmentHours.HasValue)
+            return Html.Raw(System.Net.WebUtility.HtmlEncode(text));
+
+        var note = cell.AppliedAdjustmentHours.HasValue
+            ? cell.AppliedAdjustmentNote ?? cell.ResolutionNote ?? string.Empty
+            : cell.ResolutionNote ?? string.Empty;
+        var summary = $"{cell.Date:dd.MM.yyyy} {cell.PunchType} | {text}";
+        var adjustmentDateText = cell.AppliedAdjustmentDate.HasValue
+            ? cell.AppliedAdjustmentDate.Value.ToString("yyyy-MM-dd")
+            : string.Empty;
+        var adjustmentType = cell.AppliedAdjustmentType ?? cell.SuggestedAdjustmentType;
+        var adjustmentHours = cell.AppliedAdjustmentHours ?? cell.SuggestedAdjustmentHours;
+        return Html.Raw($@"<button type=""button""
+                class=""variance-cell-button""
+                data-employee-id=""{cell.EmployeeId}""
+                data-employee-name=""{System.Net.WebUtility.HtmlEncode(employeeName)}""
+                data-date=""{cell.Date:yyyy-MM-dd}""
+                data-adjustment-date=""{adjustmentDateText}""
+                data-punch-type=""{cell.PunchType}""
+                data-summary=""{System.Net.WebUtility.HtmlEncode(summary)}""
+                data-adjustment-type=""{adjustmentType}""
+                data-adjustment-hours=""{adjustmentHours}""
+                data-resolution-status=""{cell.ResolutionStatus}""
+                data-note=""{System.Net.WebUtility.HtmlEncode(note)}""
+                onclick=""openVarianceResolutionModal(this)"">{System.Net.WebUtility.HtmlEncode(text)}</button>");
+    }
+}
+
+<style>
+    .variance-table-wrap {
+        --variance-header-row-height: 49px;
+        max-height: calc(100vh - 230px);
+        overflow: auto;
+        border: 1px solid var(--ps-border);
+        position: relative;
+    }
+
+    .variance-table {
+        min-width: 1400px;
+        margin-bottom: 0;
+        white-space: nowrap;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .variance-table th,
+    .variance-table td {
+        vertical-align: middle;
+        font-size: .82rem;
+    }
+
+    .variance-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        background: var(--ps-surface-soft);
+    }
+
+    .variance-table thead tr:nth-child(2) th {
+        top: var(--variance-header-row-height);
+        z-index: 4;
+    }
+
+    .variance-sticky {
+        position: sticky;
+        z-index: 5;
+        background: var(--ps-surface);
+    }
+
+    .variance-no {
+        left: 0;
+        width: 48px;
+        min-width: 48px;
+    }
+
+    .variance-department {
+        left: 48px;
+        width: 160px;
+        min-width: 160px;
+    }
+
+    .variance-employee {
+        left: 208px;
+        width: 220px;
+        min-width: 220px;
+    }
+
+    thead .variance-sticky {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: var(--ps-surface-soft);
+        background-clip: padding-box;
+    }
+
+    thead tr:nth-child(2) .variance-sticky {
+        position: sticky;
+        top: var(--variance-header-row-height);
+        z-index: 30;
+        background: var(--ps-surface-soft);
+        background-clip: padding-box;
+    }
+
+    .variance-left-subheading {
+        height: 31px;
+        padding: 0;
+    }
+
+    .variance-left-header {
+        z-index: 50 !important;
+        background-color: var(--ps-surface-soft) !important;
+        box-shadow: 1px 0 0 var(--ps-border);
+    }
+
+    .variance-in {
+        min-width: 105px;
+        background-color: rgba(25, 135, 84, .12) !important;
+    }
+
+    .variance-out {
+        min-width: 105px;
+        background-color: rgba(220, 53, 69, .10) !important;
+    }
+
+    .variance-warning {
+        background-color: #fff200 !important;
+        color: #000 !important;
+        font-weight: 700;
+    }
+
+    .variance-ok {
+        background-color: #d8f3dc !important;
+        color: #123524 !important;
+        font-weight: 700;
+    }
+
+    .variance-adjusted {
+        background-color: #cfe2ff !important;
+        color: #052c65 !important;
+        font-weight: 700;
+    }
+
+    .variance-cell-button {
+        width: 100%;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: inherit;
+        padding: 0;
+        text-align: center;
+    }
+
+    .variance-cell-button:hover {
+        text-decoration: underline;
+    }
+</style>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script>
+        $(function () {
+            $('#employeeIdVarianceFilter').select2({
+                width: '100%',
+                placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["AllEmployees"].Value)),
+                allowClear: true
+            });
+
+            $('#employeeIdVarianceFilter').on('select2:open', function () {
+                setTimeout(function () {
+                    var el = document.querySelector('.select2-container--open .select2-search__field');
+                    if (el) el.focus();
+                }, 0);
+            });
+        });
+
+        document.getElementById('varianceExportBtn')?.addEventListener('click', function () {
+            if (typeof XLSX === 'undefined') {
+                alert('Excel export library not loaded.');
+                return;
+            }
+
+            const table = document.getElementById('varianceExportTable');
+            const workbook = XLSX.utils.book_new();
+            const worksheet = XLSX.utils.table_to_sheet(table, { raw: true });
+            worksheet['!cols'] = [
+                { wch: 6 },
+                { wch: 22 },
+                { wch: 28 },
+                ...Array.from({ length: Math.max(0, table.rows[1]?.cells.length - 3 || 0) }, () => ({ wch: 14 }))
+            ];
+
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Variance');
+            XLSX.writeFile(workbook, `Variance_${@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthValue))}.xlsx`);
+        });
+
+        function openVarianceResolutionModal(button) {
+            document.getElementById('varianceEmployeeId').value = button.dataset.employeeId || '';
+            document.getElementById('varianceDate').value = button.dataset.date || '';
+            document.getElementById('varianceAdjustmentDate').value = button.dataset.adjustmentDate || button.dataset.date || '';
+            document.getElementById('variancePunchType').value = button.dataset.punchType || '';
+            document.getElementById('varianceEmployeeName').textContent = button.dataset.employeeName || '';
+            document.getElementById('varianceSummary').textContent = button.dataset.summary || '';
+            document.getElementById('varianceAdjustmentType').value = button.dataset.adjustmentType || 'Overtime';
+            document.getElementById('varianceAdjustmentHours').value = button.dataset.adjustmentHours || '1';
+            document.getElementById('varianceResolutionNote').value = button.dataset.note || '';
+            syncVarianceAdjustmentMax();
+            const resolutionStatus = (button.dataset.resolutionStatus || '').toLowerCase();
+            const isOk = resolutionStatus === 'ok';
+            const isHourAdjustment = resolutionStatus === 'houradjustment' || !!button.dataset.adjustmentDate;
+
+            document.getElementById('varianceUndoOkButton').style.display = isOk ? '' : 'none';
+            document.getElementById('varianceDeleteHourAdjustmentButton').style.display = isHourAdjustment ? '' : 'none';
+            document.getElementById('varianceMarkOkButton').style.display = !isHourAdjustment ? '' : 'none';
+            document.getElementById('varianceSaveHourAdjustmentButton').style.display = !isOk ? '' : 'none';
+            document.getElementById('varianceAdjustmentFields').style.display = isOk ? 'none' : '';
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('varianceResolutionModal')).show();
+        }
+
+        function syncVarianceAdjustmentMax() {
+            const type = document.getElementById('varianceAdjustmentType').value;
+            const hours = document.getElementById('varianceAdjustmentHours');
+            const max = type === 'LateComing' ? 15 : 9;
+            hours.max = max;
+            if (Number(hours.value) > max) {
+                hours.value = max;
+            }
+        }
+
+        document.getElementById('varianceAdjustmentType')?.addEventListener('change', syncVarianceAdjustmentMax);
+    </script>
+}

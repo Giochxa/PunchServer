@@ -29,15 +29,17 @@
             <td>@t.Type</td>
             <td>@t.BreakMinutes</td>
             <td>
-                <a class="btn btn-sm btn-warning me-1" href="/ScheduleTemplates/Edit/@t.Id">Edit</a>
+                <span class="ps-action-group">
+                <a class="btn btn-sm btn-outline-primary ps-action-btn" href="/ScheduleTemplates/Edit/@t.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
                 <form asp-action="Delete"
       method="post"
       style="display:inline"
       onsubmit="return confirm('Are you sure you want to delete this schedule template?');">
     @Html.AntiForgeryToken()
     <input type="hidden" name="id" value="@t.Id" />
-    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+    <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
 </form>
+                </span>
 
             </td>
         </tr>

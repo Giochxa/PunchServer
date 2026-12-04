@@ -1,127 +1,290 @@
 @model PunchServerMVC.Models.ViewModels.EmployeeFormViewModel
 
 @{
-    ViewData["Title"] = "Add Employee";
+    ViewData["Title"] = L["AddEmployee"];
+    var employeeWorkingDaysOverride = PunchServerMVC.Services.VacationDayCalculator.ParseWorkingDays(Model.Employee.WorkingDaysOverride);
+    var useWorkingDaysOverride = !string.IsNullOrWhiteSpace(Model.Employee.WorkingDaysOverride);
+    var weekDaysMondayFirst = new[]
+    {
+        DayOfWeek.Monday,
+        DayOfWeek.Tuesday,
+        DayOfWeek.Wednesday,
+        DayOfWeek.Thursday,
+        DayOfWeek.Friday,
+        DayOfWeek.Saturday,
+        DayOfWeek.Sunday
+    };
 }
 
-<h2>Add New Employee</h2>
+<h2>@L["AddNewEmployee"]</h2>
 @Html.ValidationSummary(true, "", new { @class = "text-danger" })
+<style>
+    .age-warning {
+        color: #dc3545 !important;
+        border-color: #dc3545 !important;
+    }
+
+    #verifyPersonalIdButton {
+        width: 42px;
+        min-width: 42px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+    }
+</style>
 <form asp-action="Create" method="post">
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#employee-details" type="button">@L["Details"]</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#employee-notes" type="button">@L["Notes"]</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <div class="tab-pane fade show active" id="employee-details">
     <div class="form-group mb-3">
-        <label asp-for="Employee.FullName" class="form-label">Full Name</label>
+        <label asp-for="Employee.FullName" class="form-label">@L["FullName"]</label>
         <input asp-for="Employee.FullName" class="form-control" />
         <span asp-validation-for="Employee.FullName" class="text-danger"></span>
     </div>
 
-    <div class="form-group mb-3">
-        <label asp-for="Employee.UniqueId" class="form-label">Unique ID</label>
-        <input asp-for="Employee.UniqueId" class="form-control" />
-        <span asp-validation-for="Employee.UniqueId" class="text-danger"></span>
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <label asp-for="Employee.UniqueId" class="form-label">@L["UniqueId"]</label>
+            <input asp-for="Employee.UniqueId" class="form-control" />
+            <span asp-validation-for="Employee.UniqueId" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.PersonalId" class="form-label">@L["PersonalId"]</label>
+            <div class="input-group">
+                <input asp-for="Employee.PersonalId" class="form-control personal-id-input" inputmode="numeric" />
+                <button type="button" id="verifyPersonalIdButton" class="btn btn-outline-secondary" title="@L["VerifyPersonalId"]" aria-label="@L["VerifyPersonalId"]">
+                    <span id="personalIdVerificationButtonIcon">?</span>
+                </button>
+            </div>
+            <span asp-validation-for="Employee.PersonalId" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.TimesheetNumber" class="form-label">@L["TimesheetNumber"]</label>
+            <input asp-for="Employee.TimesheetNumber" class="form-control" />
+            <span asp-validation-for="Employee.TimesheetNumber" class="text-danger"></span>
+        </div>
     </div>
 
-    <div class="form-group mb-3">
-        <label asp-for="Employee.PersonalId" class="form-label">Personal ID</label>
-        <input asp-for="Employee.PersonalId" class="form-control" />
-        <span asp-validation-for="Employee.PersonalId" class="text-danger"></span>
-    </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="Employee.Gender" class="form-label">Gender</label>
+    <div class="row mb-3">
+        <div class="col-md-4">
+    <div class="form-group mb-0">
+                <label asp-for="Employee.Gender" class="form-label">@L["Gender"]</label>
         <select asp-for="Employee.Gender" class="form-select">
-            <option value="">-- Select Gender --</option>
+            <option value="">-- @L["SelectGender"] --</option>
             <option value="მდედრობითი">მდედრობითი</option>
             <option value="მამრობითი">მამრობითი</option>
         </select>
         <span asp-validation-for="Employee.Gender" class="text-danger"></span>
     </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="Employee.BirthDate" class="form-label">Birth Date</label>
-        <input asp-for="Employee.BirthDate" class="form-control" type="date" />
-        <span asp-validation-for="Employee.BirthDate" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.BirthDate" class="form-label">@L["BirthDate"]</label>
+            <input asp-for="Employee.BirthDate" class="form-control" type="date" id="birthDateInput" />
+            <span asp-validation-for="Employee.BirthDate" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label for="ageDisplay" class="form-label">@L["Age"]</label>
+            <input id="ageDisplay" class="form-control bg-light" readonly />
+        </div>
     </div>
 
-    <div class="form-group mb-3">
-        <label asp-for="Employee.OrganisationId" class="form-label">Organisation</label>
-        <select asp-for="Employee.OrganisationId" class="form-select" id="organisationDropdown"
-                asp-items="@(new SelectList(Model.Organisations, "Id", "Name", Model.Employee.OrganisationId))">
-            <option value="">-- Select Organisation --</option>
-        </select>
-        <span asp-validation-for="Employee.OrganisationId" class="text-danger"></span>
+    <div class="row mb-3 align-items-start">
+        <div class="col-md-4">
+            <label asp-for="Employee.TelephoneNumber" class="form-label">@L["TelephoneNumber"]</label>
+            <input asp-for="Employee.TelephoneNumber" class="form-control georgian-mobile-input" type="tel" inputmode="tel" placeholder="+995 5XX XX XX XX" />
+            <span asp-validation-for="Employee.TelephoneNumber" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.Email" class="form-label">@L["Email"]</label>
+            <input asp-for="Employee.Email" class="form-control" type="email" />
+            <span asp-validation-for="Employee.Email" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.Address" class="form-label">@L["Address"]</label>
+            <textarea asp-for="Employee.Address" class="form-control auto-grow-textarea" rows="1"></textarea>
+            <span asp-validation-for="Employee.Address" class="text-danger"></span>
+        </div>
     </div>
 
-    <div class="form-group mb-3">
-        <label asp-for="Employee.DepartmentId" class="form-label">Department</label>
-        <select asp-for="Employee.DepartmentId" class="form-select" id="departmentDropdown">
-            <option value="">-- Select Department --</option>
-            @if (Model.Employee.OrganisationId != null)
-            {
-                foreach (var dept in Model.Departments.Where(d => d.OrganisationId == Model.Employee.OrganisationId))
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <label asp-for="Employee.OrganisationId" class="form-label">@L["Organisation"]</label>
+            <select asp-for="Employee.OrganisationId" class="form-select" id="organisationDropdown"
+                    asp-items="@(new SelectList(Model.Organisations, "Id", "Name", Model.Employee.OrganisationId))">
+                <option value="">-- @L["SelectOrganisation"] --</option>
+            </select>
+            <span asp-validation-for="Employee.OrganisationId" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.DepartmentId" class="form-label">@L["Department"]</label>
+            <select asp-for="Employee.DepartmentId" class="form-select" id="departmentDropdown">
+                <option value="">-- @L["SelectDepartment"] --</option>
+                @if (Model.Employee.OrganisationId != null)
                 {
-                    <option value="@dept.Id">@dept.Name</option>
+                    foreach (var dept in Model.Departments.Where(d => d.OrganisationId == Model.Employee.OrganisationId))
+                    {
+                        <option value="@dept.Id">@dept.Name</option>
+                    }
                 }
-            }
-        </select>
-        <span asp-validation-for="Employee.DepartmentId" class="text-danger"></span>
-    </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="Employee.EmploymentStartDate" class="form-label">Employment Start Date</label>
-        <input asp-for="Employee.EmploymentStartDate" class="form-control" type="date" />
-        <span asp-validation-for="Employee.EmploymentStartDate" class="text-danger"></span>
-    </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="Employee.EmploymentEndDate" class="form-label">Employment End Date</label>
-        <input asp-for="Employee.EmploymentEndDate" class="form-control" type="date" />
-        <span asp-validation-for="Employee.EmploymentEndDate" class="text-danger"></span>
-    </div>
-
-    <div class="form-group">
-        <label asp-for="Employee.Position" class="control-label"></label>
-        <input asp-for="Employee.Position" class="form-control" />
-        <span asp-validation-for="Employee.Position" class="text-danger"></span>
-    </div>
-
-    <div class="form-group mb-3">
-        <label asp-for="Employee.VacationsPerYear" class="form-label">Vacations Per Year</label>
-        <input asp-for="Employee.VacationsPerYear" type="number" class="form-control" />
-        <span asp-validation-for="Employee.VacationsPerYear" class="text-danger"></span>
+            </select>
+            <span asp-validation-for="Employee.DepartmentId" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.SubDepartmentId" class="form-label">@L["SubDepartment"]</label>
+            <select asp-for="Employee.SubDepartmentId" class="form-select" id="subDepartmentDropdown">
+                <option value="">-- @L["SelectSubDepartment"] --</option>
+                @if (Model.Employee.DepartmentId != null)
+                {
+                    foreach (var subDepartment in Model.SubDepartments.Where(s => s.DepartmentId == Model.Employee.DepartmentId && s.IsActive))
+                    {
+                        <option value="@subDepartment.Id">@subDepartment.Name</option>
+                    }
+                }
+            </select>
+            <span asp-validation-for="Employee.SubDepartmentId" class="text-danger"></span>
+        </div>
     </div>
 
     <div class="row mb-3">
         <div class="col-md-6">
-            <label asp-for="Employee.RemainingVacations" class="form-label">Remaining Vacations</label>
+            <label asp-for="Employee.EmploymentStartDate" class="form-label">@L["EmploymentStartDate"]</label>
+            <input asp-for="Employee.EmploymentStartDate" class="form-control" type="date" />
+            <span asp-validation-for="Employee.EmploymentStartDate" class="text-danger"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Employee.EmploymentEndDate" class="form-label">@L["EmploymentEndDate"]</label>
+            <input asp-for="Employee.EmploymentEndDate" class="form-control" type="date" />
+            <span asp-validation-for="Employee.EmploymentEndDate" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <label asp-for="Employee.Position" class="form-label">@L["Position"]</label>
+            <input asp-for="Employee.Position" class="form-control" />
+            <span asp-validation-for="Employee.Position" class="text-danger"></span>
+        </div>
+        <div class="col-md-6">
+            <label asp-for="Employee.PayType" class="form-label">@L["PayType"]</label>
+            <select asp-for="Employee.PayType" class="form-select">
+                <option value=""></option>
+                <option value="FixedSalary">@L["FixedSalary"]</option>
+                <option value="FixedWithOvertime">@L["FixedWithOvertime"]</option>
+                <option value="HourlyPay">@L["HourlyPay"]</option>
+            </select>
+            <span asp-validation-for="Employee.PayType" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <label asp-for="Employee.VacationsPerYear" class="form-label">@L["VacationsPerYear"]</label>
+            <input asp-for="Employee.VacationsPerYear" type="number" class="form-control" />
+            <span asp-validation-for="Employee.VacationsPerYear" class="text-danger"></span>
+        </div>
+        <div class="col-md-4">
+            <label asp-for="Employee.RemainingVacations" class="form-label">@L["RemainingVacations"]</label>
             <input asp-for="Employee.RemainingVacations" type="number" class="form-control" />
             <span asp-validation-for="Employee.RemainingVacations" class="text-danger"></span>
         </div>
-        <div class="col-md-6">
-            <label asp-for="Employee.RemainingVacationsFrom" class="form-label">Remaining Vacations from</label>
+        <div class="col-md-4">
+            <label asp-for="Employee.RemainingVacationsFrom" class="form-label">@L["RemainingVacationsFrom"]</label>
             <input asp-for="Employee.RemainingVacationsFrom" type="date" class="form-control" />
             <span asp-validation-for="Employee.RemainingVacationsFrom" class="text-danger"></span>
         </div>
     </div>
 
+    <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="useWorkingDaysOverride" name="useWorkingDaysOverride" value="true" checked="@useWorkingDaysOverride" />
+        <label class="form-check-label" for="useWorkingDaysOverride">@L["OverrideDepartmentWorkingDays"]</label>
+    </div>
+
+    <div class="mb-3" id="workingDaysOverridePanel">
+        <label class="form-label">@L["WorkingDays"]</label>
+        <div>
+            @foreach (var day in weekDaysMondayFirst)
+            {
+                <label class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" name="workingDaysOverride" value="@day" checked="@(employeeWorkingDaysOverride.Contains(day))" />
+                    <span class="form-check-label">@L[day.ToString()]</span>
+                </label>
+            }
+        </div>
+    </div>
+
     <div class="form-check mb-3">
         <input asp-for="Employee.IsActive" class="form-check-input" />
-        <label asp-for="Employee.IsActive" class="form-check-label">Is Active</label>
+        <label asp-for="Employee.IsActive" class="form-check-label">@L["IsActive"]</label>
     </div>
 
     <div class="form-check mb-3">
         <input asp-for="Employee.DoesNotNeedSchedule" class="form-check-input" />
-        <label asp-for="Employee.DoesNotNeedSchedule" class="form-check-label">Does Not Need Schedule</label>
+        <label asp-for="Employee.DoesNotNeedSchedule" class="form-check-label">@L["DoesNotNeedSchedule"]</label>
+    </div>
+        </div>
+
+        <div class="tab-pane fade" id="employee-notes">
+            <div class="mb-3">
+                <label asp-for="Employee.KioskNote" class="form-label">@L["EmployeeKioskNote"]</label>
+                <textarea asp-for="Employee.KioskNote" class="form-control auto-grow-textarea" rows="4"></textarea>
+                <span asp-validation-for="Employee.KioskNote" class="text-danger"></span>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <label asp-for="Employee.KioskNoteValidFrom" class="form-label">@L["KioskNoteValidFrom"]</label>
+                    <input asp-for="Employee.KioskNoteValidFrom" class="form-control" type="date" />
+                    <span asp-validation-for="Employee.KioskNoteValidFrom" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Employee.KioskNoteValidTo" class="form-label">@L["KioskNoteValidTo"]</label>
+                    <input asp-for="Employee.KioskNoteValidTo" class="form-control" type="date" />
+                    <span asp-validation-for="Employee.KioskNoteValidTo" class="text-danger"></span>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <button type="submit" class="btn btn-success">Save</button>
-    <a href="/Employees" class="btn btn-secondary">Cancel</a>
+    <button type="submit" class="btn btn-success">@L["Save"]</button>
+    <a href="/Employees" class="btn btn-secondary">@L["Cancel"]</a>
 </form>
 
 @section Scripts {
     <script>
+        function resetSubDepartments() {
+            const subDepartmentDropdown = document.getElementById('subDepartmentDropdown');
+            subDepartmentDropdown.innerHTML = '<option value="">-- @L["SelectSubDepartment"] --</option>';
+        }
+
+        function loadSubDepartments(departmentId, selectedSubDepartmentId) {
+            resetSubDepartments();
+            if (!departmentId) return;
+
+            const subDepartmentDropdown = document.getElementById('subDepartmentDropdown');
+            fetch(`/api/subdepartments/by-department/${departmentId}`)
+                .then(res => res.json())
+                .then(data => {
+                    data.forEach(subDepartment => {
+                        const opt = document.createElement('option');
+                        opt.value = subDepartment.id;
+                        opt.text = subDepartment.name;
+                        if (subDepartment.id == selectedSubDepartmentId) opt.selected = true;
+                        subDepartmentDropdown.appendChild(opt);
+                    });
+                })
+                .catch(err => console.error('Error loading sub-departments:', err));
+        }
+
         document.getElementById('organisationDropdown').addEventListener('change', function () {
             const orgId = this.value;
             const deptDropdown = document.getElementById('departmentDropdown');
-            deptDropdown.innerHTML = '<option value="">-- Select Department --</option>';
+            deptDropdown.innerHTML = '<option value="">-- @L["SelectDepartment"] --</option>';
+            resetSubDepartments();
 
             if (!orgId) return;
 
@@ -137,5 +300,170 @@
                 })
                 .catch(err => console.error('Error loading departments:', err));
         });
+
+        document.getElementById('departmentDropdown').addEventListener('change', function () {
+            loadSubDepartments(this.value, null);
+        });
+
+        function calculateAge(birthDateValue) {
+            if (!birthDateValue) return null;
+
+            const birthDate = new Date(`${birthDateValue}T00:00:00`);
+            if (Number.isNaN(birthDate.getTime())) return null;
+
+            const today = new Date();
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const hasBirthdayPassed =
+                today.getMonth() > birthDate.getMonth() ||
+                (today.getMonth() === birthDate.getMonth() && today.getDate() >= birthDate.getDate());
+
+            if (!hasBirthdayPassed) age--;
+            return age;
+        }
+
+        function updateAgeDisplay() {
+            const birthDateInput = document.getElementById('birthDateInput');
+            const ageDisplay = document.getElementById('ageDisplay');
+            const age = calculateAge(birthDateInput.value);
+
+            ageDisplay.value = age === null ? '' : age;
+            ageDisplay.classList.toggle('text-danger', age !== null && (age < 17 || age > 100));
+            ageDisplay.classList.toggle('border-danger', age !== null && (age < 17 || age > 100));
+            ageDisplay.classList.toggle('age-warning', age !== null && (age < 17 || age > 100));
+        }
+
+        document.getElementById('birthDateInput').addEventListener('change', updateAgeDisplay);
+        updateAgeDisplay();
+
+        function syncWorkingDaysOverridePanel() {
+            const checkbox = document.getElementById('useWorkingDaysOverride');
+            const panel = document.getElementById('workingDaysOverridePanel');
+            if (!checkbox || !panel) return;
+            panel.style.display = checkbox.checked ? '' : 'none';
+        }
+
+        document.getElementById('useWorkingDaysOverride')?.addEventListener('change', syncWorkingDaysOverridePanel);
+        syncWorkingDaysOverridePanel();
+
+        function setPersonalIdVerification(status, text, apiFullName) {
+            const button = document.getElementById('verifyPersonalIdButton');
+            const buttonIcon = document.getElementById('personalIdVerificationButtonIcon');
+
+            if (button) {
+                button.classList.remove('btn-outline-secondary', 'btn-outline-success', 'btn-outline-danger');
+                button.classList.add('btn-outline-secondary');
+                button.title = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["VerifyPersonalId"].Value));
+                button.setAttribute('aria-label', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["VerifyPersonalId"].Value)));
+            }
+            if (buttonIcon) {
+                buttonIcon.textContent = '?';
+            }
+
+            if (!status && !text) return;
+
+            const statusText = apiFullName ? `${text} (${apiFullName})` : text;
+            if (button) {
+                button.title = statusText;
+                button.setAttribute('aria-label', statusText);
+            }
+
+            if (status === 'checking') {
+                if (buttonIcon) buttonIcon.textContent = '...';
+            } else if (status === 'match' || status === 'found') {
+                if (button) {
+                    button.classList.remove('btn-outline-secondary');
+                    button.classList.add('btn-outline-success');
+                }
+                if (buttonIcon) buttonIcon.textContent = '\u2713';
+            } else if (status === 'mismatch') {
+                if (button) {
+                    button.classList.remove('btn-outline-secondary');
+                    button.classList.add('btn-outline-danger');
+                }
+                if (buttonIcon) buttonIcon.textContent = '!';
+            } else {
+                if (button) {
+                    button.classList.remove('btn-outline-secondary');
+                    button.classList.add('btn-outline-danger');
+                }
+                if (buttonIcon) buttonIcon.textContent = '!';
+            }
+        }
+
+        const verifyPersonalIdButton = document.getElementById('verifyPersonalIdButton');
+        const personalIdInput = document.getElementById('Employee_PersonalId');
+        const fullNameInput = document.getElementById('Employee_FullName');
+        let personalIdVerificationTimer = null;
+        let lastPersonalIdVerificationSignature = '';
+
+        async function verifyPersonalId(force = false) {
+            const button = verifyPersonalIdButton;
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const personalId = personalIdInput?.value || '';
+            const personalIdDigits = personalId.replace(/\D/g, '');
+            const fullName = fullNameInput?.value || '';
+            const signature = `${personalIdDigits}|${fullName.trim()}`;
+
+            if (personalIdDigits.length !== 11) {
+                if (force) {
+                    setPersonalIdVerification('invalid', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["PersonalIdVerificationInvalid"].Value)), null);
+                }
+                return;
+            }
+
+            if (!force && signature === lastPersonalIdVerificationSignature) {
+                return;
+            }
+
+            lastPersonalIdVerificationSignature = signature;
+
+            if (button) button.disabled = true;
+            setPersonalIdVerification('checking', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Checking"].Value)), null);
+
+            try {
+                const response = await fetch('@Url.Action("VerifyPersonalId", "Employees")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token || ''
+                    },
+                    body: JSON.stringify({ personalId: personalIdDigits, fullName })
+                });
+
+                const result = await response.json();
+                if (result.apiFullName && !(fullNameInput?.value || '').trim()) {
+                    fullNameInput.value = result.apiFullName;
+                }
+                setPersonalIdVerification(result.status, result.message, result.apiFullName);
+            } catch {
+                setPersonalIdVerification('error', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["PersonalIdVerificationUnavailable"].Value)), null);
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+        function queuePersonalIdVerification(force = false) {
+            clearTimeout(personalIdVerificationTimer);
+            personalIdVerificationTimer = setTimeout(() => verifyPersonalId(force), force ? 0 : 400);
+        }
+
+        verifyPersonalIdButton?.addEventListener('click', function () {
+            queuePersonalIdVerification(true);
+        });
+
+        personalIdInput?.addEventListener('input', function () {
+            setPersonalIdVerification(null, null, null);
+            if ((this.value || '').replace(/\D/g, '').length === 11) {
+                queuePersonalIdVerification();
+            }
+        });
+
+        fullNameInput?.addEventListener('input', function () {
+            setPersonalIdVerification(null, null, null);
+            if ((personalIdInput?.value || '').replace(/\D/g, '').length === 11) {
+                queuePersonalIdVerification();
+            }
+        });
+
     </script>
 }

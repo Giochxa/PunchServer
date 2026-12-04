@@ -1,21 +1,45 @@
 @model List<PunchServerMVC.Models.AutoPunchOutRunLog>
 
 @{
-    ViewData["Title"] = "Auto Punch Out Runs";
+    ViewData["Title"] = L["AutoPunchOutRuns"];
     var employees = ViewBag.AutoPunchOutEmployees as List<PunchServerMVC.Models.Employee> ?? new();
     int? selectedEmployeeId = ViewBag.SelectedEmployeeId as int?;
     DateTime filterFrom = ViewBag.FilterFrom is DateTime from ? from : DateTime.Today;
     DateTime filterTo = ViewBag.FilterTo is DateTime to ? to : DateTime.Today;
+
+    string T(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return "-";
+
+        var parts = text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length > 1)
+            return string.Join(", ", parts.Select(T));
+
+        const string addedPrefix = "Added ";
+        const string addedSuffix = " auto Out punch(es)";
+        var normalizedText = text.Trim();
+        var addedText = normalizedText.TrimEnd('.');
+        if (addedText.StartsWith(addedPrefix, StringComparison.OrdinalIgnoreCase) &&
+            addedText.EndsWith(addedSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            var countText = addedText.Substring(addedPrefix.Length, addedText.Length - addedPrefix.Length - addedSuffix.Length).Trim();
+            return string.Format(L["AddedAutoOutPunches"].Value, countText);
+        }
+
+        var localized = L[normalizedText];
+        return localized.ResourceNotFound ? normalizedText : localized.Value;
+    }
 }
 
-<h2>Auto Punch Out Runs</h2>
+<h2>@L["AutoPunchOutRuns"]</h2>
 
 <div class="d-flex justify-content-between align-items-end mb-3">
     <form method="get" class="row g-2 flex-grow-1 me-3">
         <div class="col-md-3">
-            <label class="form-label">Employee</label>
+            <label class="form-label">@L["Employee"]</label>
             <select id="autoPunchOutEmployeeFilter" name="employeeId" class="form-select">
-                <option value="">All Employees</option>
+                <option value="">@Html.Raw(L["AllEmployees"].Value)</option>
                 @foreach (var employee in employees)
                 {
                     <option value="@employee.Id" selected="@(selectedEmployeeId == employee.Id ? "selected" : null)">@employee.FullName</option>
@@ -23,25 +47,25 @@
             </select>
         </div>
         <div class="col-md-3">
-            <label class="form-label">From</label>
+            <label class="form-label">@L["From"]</label>
             <input type="date" name="fromDate" class="form-control" value="@filterFrom.ToString("yyyy-MM-dd")" />
         </div>
         <div class="col-md-3">
-            <label class="form-label">To</label>
+            <label class="form-label">@L["To"]</label>
             <input type="date" name="toDate" class="form-control" value="@filterTo.ToString("yyyy-MM-dd")" />
         </div>
         <div class="col-md-3 d-flex align-items-end gap-2">
-            <button type="submit" class="btn btn-outline-primary">Filter</button>
-            <a asp-action="AutoPunchOutRuns" class="btn btn-outline-secondary">Reset</a>
+            <button type="submit" class="btn btn-outline-primary">@L["Filter"]</button>
+            <a asp-action="AutoPunchOutRuns" class="btn btn-outline-secondary">@L["Reset"]</a>
         </div>
     </form>
 
-    <a asp-action="Index" asp-route-activeTab="administration" class="btn btn-secondary mb-0">Back</a>
+    <a asp-action="Index" asp-route-activeTab="administration" class="btn btn-secondary mb-0">@L["Back"]</a>
 </div>
 
 @if (!Model.Any())
 {
-    <div class="alert alert-info">No Auto Punch Out runs yet.</div>
+    <div class="alert alert-info">@L["NoAutoPunchOutRunsYet"]</div>
 }
 else
 {
@@ -50,13 +74,13 @@ else
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between">
                 <strong>@run.StartedAt.ToString("dd.MM.yyyy HH:mm:ss")</strong>
-                <span>@run.Status</span>
+                <span>@T(run.Status)</span>
             </div>
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-4 align-items-center">
-                    <div><strong>Finished:</strong> @run.FinishedAt.ToString("dd.MM.yyyy HH:mm:ss")</div>
-                    <div><strong>Message:</strong> @(run.Message ?? "-")</div>
-                    <div><strong>Added Punches:</strong> @run.AddedPunches.Count</div>
+                    <div><strong>@L["Finished"]:</strong> @run.FinishedAt.ToString("dd.MM.yyyy HH:mm:ss")</div>
+                    <div><strong>@L["Message"]:</strong> @T(run.Message)</div>
+                    <div><strong>@L["AddedPunches"]:</strong> @run.AddedPunches.Count</div>
                 </div>
 
                 @if (run.AddedPunches.Any())
@@ -65,11 +89,11 @@ else
                         <table class="table table-sm table-bordered mb-0">
                             <thead>
                                 <tr>
-                                    <th>Employee</th>
-                                    <th>Work Date</th>
-                                    <th>Punch Time</th>
-                                    <th>Schedule</th>
-                                    <th>Punch Id</th>
+                                    <th>@L["Employee"]</th>
+                                    <th>@L["WorkDate"]</th>
+                                    <th>@L["PunchTime"]</th>
+                                    <th>@L["Schedule"]</th>
+                                    <th>@L["PunchId"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -125,7 +149,7 @@ else
 
             $employee.select2({
                 width: '100%',
-                placeholder: 'All Employees',
+                placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["AllEmployees"].Value)),
                 allowClear: true,
                 minimumResultsForSearch: 0
             });

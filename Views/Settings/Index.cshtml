@@ -1,11 +1,111 @@
-@model PunchServerMVC.Models.ViewModels.SettingsIndexViewModel
+﻿@model PunchServerMVC.Models.ViewModels.SettingsIndexViewModel
 
 @{
-    ViewData["Title"] = "Settings";
+    ViewData["Title"] = L["Settings"];
     var activeTab = (Model.ActiveTab ?? "holidays").ToLowerInvariant();
+    var canManageSettings = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin) || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR);
+    var isAdmin = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin);
+    var deleteHolidayConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisHolidayConfirm"].Value);
+    var deleteVacationTypeConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisVacationTypeConfirm"].Value);
+    var deleteOrganisationConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisOrganisationConfirm"].Value);
+    var deleteDepartmentConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisDepartmentConfirm"].Value);
+    var deleteSubDepartmentConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisSubDepartmentConfirm"].Value);
+
+    string TranslateAutoPunchOutText(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "-";
+        }
+
+        var parts = text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length > 1)
+        {
+            return string.Join(", ", parts.Select(TranslateAutoPunchOutText));
+        }
+
+        const string addedPrefix = "Added ";
+        const string addedSuffix = " auto Out punch(es)";
+        var normalizedText = text.Trim();
+        var addedText = normalizedText.TrimEnd('.');
+        if (addedText.StartsWith(addedPrefix, StringComparison.OrdinalIgnoreCase)
+            && addedText.EndsWith(addedSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            var countText = addedText.Substring(
+                addedPrefix.Length,
+                addedText.Length - addedPrefix.Length - addedSuffix.Length).Trim();
+
+            return string.Format(L["AddedAutoOutPunches"].Value, countText);
+        }
+
+        var localized = L[normalizedText];
+        return localized.ResourceNotFound ? normalizedText : localized.Value;
+    }
+
+    bool IsBackupWarning(DateTime? lastBackupRunAt, TimeSpan? dailyBackupTimeCheck, TimeSpan? lastDatabaseBackupTimeCheck)
+    {
+        if (!dailyBackupTimeCheck.HasValue)
+        {
+            return false;
+        }
+
+        if (!lastBackupRunAt.HasValue)
+        {
+            return true;
+        }
+
+        var now = DateTime.Now;
+        if (now.TimeOfDay >= dailyBackupTimeCheck.Value)
+        {
+            return lastBackupRunAt.Value.Date != now.Date ||
+                   !lastDatabaseBackupTimeCheck.HasValue ||
+                   lastDatabaseBackupTimeCheck.Value < dailyBackupTimeCheck.Value;
+        }
+
+        return lastBackupRunAt.Value.Date < now.Date.AddDays(-1);
+    }
+
+    string FormatAge(TimeSpan age)
+    {
+        if (age.TotalSeconds < 60)
+            return string.Format(L["SecondsAgo"].Value, Math.Max(0, (int)Math.Round(age.TotalSeconds)));
+
+        if (age.TotalMinutes < 60)
+            return string.Format(L["MinutesAgo"].Value, Math.Max(1, (int)Math.Round(age.TotalMinutes)));
+
+        if (age.TotalHours < 24)
+            return string.Format(L["HoursAgo"].Value, Math.Max(1, (int)Math.Round(age.TotalHours)));
+
+        return string.Format(L["DaysAgo"].Value, Math.Max(1, (int)Math.Round(age.TotalDays)));
+    }
+
+    string FormatDuration(TimeSpan duration)
+    {
+        if (duration.TotalDays >= 1)
+            return $"{(int)duration.TotalDays}d {duration.Hours}h {duration.Minutes}m";
+
+        if (duration.TotalHours >= 1)
+            return $"{(int)duration.TotalHours}h {duration.Minutes}m";
+
+        return $"{Math.Max(0, (int)duration.TotalMinutes)}m";
+    }
+
+    string FormatBytes(long bytes)
+    {
+        string[] units = { "B", "KB", "MB", "GB", "TB" };
+        var size = (double)Math.Max(0, bytes);
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+
+        return $"{size:0.##} {units[unit]}";
+    }
 }
 
-<h2>Settings</h2>
+<h2>@L["Settings"]</h2>
 
 <style>
     .inline-actions {
@@ -19,8 +119,185 @@
         width: 9rem;
     }
 
+    #addEmployeeNoteModal .select2-selection--multiple {
+        max-height: 150px;
+        overflow-y: auto;
+    }
+
     .administration-minutes-input {
         width: 6rem;
+    }
+
+    .mail-recipient-list {
+        border: 1px solid var(--ps-border);
+        border-radius: .375rem;
+        max-height: 14rem;
+        overflow-y: auto;
+        padding: .35rem;
+    }
+
+    .mail-recipient-option {
+        align-items: center;
+        border-radius: .25rem;
+        cursor: pointer;
+        display: flex;
+        gap: .45rem;
+        padding: .35rem .45rem;
+    }
+
+    .mail-recipient-option:hover {
+        background: var(--ps-surface-2);
+    }
+
+    .mail-recipient-row {
+        align-items: center;
+        display: grid;
+        gap: .5rem;
+        grid-template-columns: minmax(0, 1fr) minmax(8rem, auto) auto;
+        padding: .15rem 0;
+    }
+
+    .mail-recipient-option input {
+        display: none;
+    }
+
+    .mail-recipient-mark {
+        border: 1px solid var(--ps-border);
+        border-radius: .25rem;
+        color: var(--ps-muted);
+        display: inline-flex;
+        font-weight: 700;
+        height: 1.25rem;
+        justify-content: center;
+        line-height: 1.1rem;
+        min-width: 1.25rem;
+    }
+
+    .mail-recipient-option input:checked + .mail-recipient-mark {
+        color: var(--bs-primary);
+    }
+
+    .communication-last-result {
+        max-width: 14rem;
+        overflow: hidden;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    @@media (max-width: 767.98px) {
+        .mail-recipient-row {
+            grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .communication-last-result {
+            grid-column: 1 / -1;
+            text-align: left;
+        }
+    }
+
+    .kiosk-name-input {
+        min-width: 12rem;
+    }
+
+    .administration-last-backup {
+        font-size: .875em;
+    }
+
+    .health-grid {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+
+    .health-tile {
+        border: 1px solid var(--ps-border);
+        border-radius: 8px;
+        padding: 1rem;
+    }
+
+    .health-label {
+        color: var(--ps-muted);
+        font-size: .8rem;
+        text-transform: uppercase;
+    }
+
+    .health-value {
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    .health-label-row {
+        align-items: center;
+        display: flex;
+        gap: .5rem;
+        justify-content: space-between;
+    }
+
+    .health-info-button {
+        align-items: center;
+        border-radius: 50%;
+        display: inline-flex;
+        font-weight: 700;
+        height: 1.75rem;
+        justify-content: center;
+        line-height: 1;
+        padding: 0;
+        width: 1.75rem;
+    }
+
+    .kiosk-preview-modal .modal-dialog {
+        max-width: min(92vw, 520px);
+    }
+
+    .kiosk-preview-resolution {
+        color: var(--ps-muted);
+        font-size: .85rem;
+        margin-bottom: .5rem;
+        text-align: center;
+    }
+
+    .kiosk-preview-frame {
+        aspect-ratio: 800 / 1280;
+        border: 1px solid var(--ps-border);
+        border-radius: 10px;
+        box-shadow: 0 .75rem 2rem rgba(0, 0, 0, .25);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        margin: 0 auto;
+        max-height: 78vh;
+        max-width: 100%;
+        overflow: hidden;
+        padding: 7% 7% 18%;
+        position: relative;
+        text-align: center;
+        width: min(100%, 400px);
+    }
+
+    .kiosk-preview-image {
+        display: none;
+        margin: 0 auto 2rem;
+        max-height: 42%;
+        max-width: 82%;
+        object-fit: contain;
+    }
+
+    .kiosk-preview-note {
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    .kiosk-preview-sub-text {
+        bottom: 7%;
+        left: 7%;
+        line-height: 1.3;
+        margin-top: 1rem;
+        overflow-wrap: anywhere;
+        position: absolute;
+        right: 7%;
+        white-space: pre-wrap;
     }
 </style>
 
@@ -41,21 +318,105 @@
 }
 
 <ul class="nav nav-tabs mb-3">
-    <li class="nav-item"><a class="nav-link @(activeTab == "holidays" ? "active" : "")" asp-action="Index" asp-route-activeTab="holidays" asp-route-year="@Model.SelectedYear">Holidays</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "vacationtypes" ? "active" : "")" asp-action="Index" asp-route-activeTab="vacationTypes" asp-route-year="@Model.SelectedYear">Vacation Types</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "organisations" ? "active" : "")" asp-action="Index" asp-route-activeTab="organisations" asp-route-year="@Model.SelectedYear">Organisations</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "departments" ? "active" : "")" asp-action="Index" asp-route-activeTab="departments" asp-route-year="@Model.SelectedYear">Departments</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "templates" ? "active" : "")" asp-action="Index" asp-route-activeTab="templates" asp-route-year="@Model.SelectedYear">Templates</a></li>
-    <li class="nav-item"><a class="nav-link @(activeTab == "administration" ? "active" : "")" asp-action="Index" asp-route-activeTab="administration" asp-route-year="@Model.SelectedYear">Administration</a></li>
+    @if (canManageSettings)
+    {
+        <li class="nav-item"><a class="nav-link @(activeTab == "holidays" ? "active" : "")" asp-action="Index" asp-route-activeTab="holidays" asp-route-year="@Model.SelectedYear">@L["Holidays"]</a></li>
+        <li class="nav-item"><a class="nav-link @(activeTab == "vacationtypes" ? "active" : "")" asp-action="Index" asp-route-activeTab="vacationTypes" asp-route-year="@Model.SelectedYear">@L["VacationTypes"]</a></li>
+        <li class="nav-item"><a class="nav-link @(activeTab == "organisations" ? "active" : "")" asp-action="Index" asp-route-activeTab="organisations" asp-route-year="@Model.SelectedYear">@L["Organisations"]</a></li>
+        <li class="nav-item"><a class="nav-link @(activeTab == "departments" ? "active" : "")" asp-action="Index" asp-route-activeTab="departments" asp-route-year="@Model.SelectedYear">@L["Departments"]</a></li>
+        <li class="nav-item"><a class="nav-link @(activeTab == "subdepartments" ? "active" : "")" asp-action="Index" asp-route-activeTab="subdepartments" asp-route-year="@Model.SelectedYear">@L["SubDepartments"]</a></li>
+        <li class="nav-item"><a class="nav-link" asp-controller="Users" asp-action="Index">@L["Users"]</a></li>
+        @if (isAdmin)
+        {
+            <li class="nav-item"><a class="nav-link" asp-controller="UserSessions" asp-action="Index">@L["ActiveUsers"]</a></li>
+        }
+        <li class="nav-item"><a class="nav-link @(activeTab == "templates" ? "active" : "")" asp-action="Index" asp-route-activeTab="templates" asp-route-year="@Model.SelectedYear">@L["Templates"]</a></li>
+        @if (isAdmin)
+        {
+            <li class="nav-item"><a class="nav-link @(activeTab == "administration" ? "active" : "")" asp-action="Index" asp-route-activeTab="administration" asp-route-year="@Model.SelectedYear">@L["Administration"]</a></li>
+            <li class="nav-item"><a class="nav-link @(activeTab == "communications" ? "active" : "")" asp-action="Index" asp-route-activeTab="communications" asp-route-year="@Model.SelectedYear">@L["Communications"]</a></li>
+            <li class="nav-item"><a class="nav-link @(activeTab == "systemhealth" ? "active" : "")" asp-action="Index" asp-route-activeTab="systemHealth" asp-route-year="@Model.SelectedYear">@L["SystemHealth"]</a></li>
+            <li class="nav-item"><a class="nav-link" asp-controller="AuditLogs" asp-action="Index">@L["AuditLog"]</a></li>
+        }
+        <li class="nav-item"><a class="nav-link @(activeTab == "kiosk" ? "active" : "")" asp-action="Index" asp-route-activeTab="kiosk" asp-route-year="@Model.SelectedYear">@L["Kiosk"]</a></li>
+        <li class="nav-item"><a class="nav-link @(activeTab == "note" ? "active" : "")" asp-action="Index" asp-route-activeTab="note" asp-route-year="@Model.SelectedYear">@L["Note"]</a></li>
+    }
+    <li class="nav-item"><a class="nav-link @(activeTab == "certificate" ? "active" : "")" asp-action="Index" asp-route-activeTab="certificate" asp-route-year="@Model.SelectedYear">@L["Certificate"]</a></li>
 </ul>
 
-@if (activeTab == "holidays")
+@if (activeTab == "certificate")
+{
+    <div class="settings-certificate">
+        <h4>@L["CertificateInstallInstructions"]</h4>
+        <p class="text-muted">@L["CertificateTrustIntro"]</p>
+
+        <div class="mb-4">
+            <h5>@L["CertificateDownload"]</h5>
+            @if (Model.CertificateFiles.Any())
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var fileName in Model.CertificateFiles)
+                    {
+                        <a class="btn btn-primary"
+                           asp-action="DownloadCertificate"
+                           asp-route-fileName="@fileName">
+                            @L["DownloadCertificate"] - @fileName
+                        </a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-warning mb-0">@L["NoCertificateFilesFound"]</div>
+            }
+            <div class="form-text mt-2">@L["CertificateFolderHint"]</div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-lg-4">
+                <div class="border rounded p-3 h-100">
+                    <h5>@L["Windows"]</h5>
+                    <ol class="mb-0">
+                        <li>@L["CertificateWindowsStep1"]</li>
+                        <li>@L["CertificateWindowsStep2"]</li>
+                        <li>@L["CertificateWindowsStep3"]</li>
+                        <li>@L["CertificateWindowsStep4"]</li>
+                        <li>@L["CertificateWindowsStep5"]</li>
+                    </ol>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="border rounded p-3 h-100">
+                    <h5>@L["IOS"]</h5>
+                    <ol class="mb-0">
+                        <li>@L["CertificateIOSStep1"]</li>
+                        <li>@L["CertificateIOSStep2"]</li>
+                        <li>@L["CertificateIOSStep3"]</li>
+                        <li>@L["CertificateIOSStep4"]</li>
+                    </ol>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="border rounded p-3 h-100">
+                    <h5>@L["Android"]</h5>
+                    <ol class="mb-0">
+                        <li>@L["CertificateAndroidStep1"]</li>
+                        <li>@L["CertificateAndroidStep2"]</li>
+                        <li>@L["CertificateAndroidStep3"]</li>
+                        <li>@L["CertificateAndroidStep4"]</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else if (activeTab == "holidays")
 {
     <div class="d-flex justify-content-between align-items-end mb-3">
         <form method="get" class="d-flex align-items-end gap-2">
             <input type="hidden" name="activeTab" value="holidays" />
             <div>
-                <label class="form-label mb-1">Year</label>
+                <label class="form-label mb-1">@L["Year"]</label>
                 <select name="year" class="form-select">
                     @foreach (var year in Model.AvailableHolidayYears)
                     {
@@ -63,23 +424,23 @@
                     }
                 </select>
             </div>
-            <button type="submit" class="btn btn-outline-primary">Filter</button>
+            <button type="submit" class="btn btn-outline-primary">@L["Filter"]</button>
         </form>
 
         <div class="d-flex gap-2">
-            <a asp-controller="Holidays" asp-action="Copy" asp-route-year="@Model.SelectedYear" class="btn btn-outline-success">Copy Holidays</a>
-            <a asp-controller="Holidays" asp-action="Create" class="btn btn-primary">Add Holiday</a>
+            <a asp-controller="Holidays" asp-action="Copy" asp-route-year="@Model.SelectedYear" class="btn btn-outline-success">@L["CopyHolidays"]</a>
+            <a asp-controller="Holidays" asp-action="Create" class="btn btn-primary">@L["AddHoliday"]</a>
         </div>
     </div>
 
     <table class="table table-striped">
         <thead>
             <tr>
-                <th>Date</th>
-                <th>Name</th>
-                <th>Description</th>
-                <th>Active</th>
-                <th>Actions</th>
+                <th>@L["Date"]</th>
+                <th>@L["Name"]</th>
+                <th>@L["Description"]</th>
+                <th>@L["Active"]</th>
+                <th>@L["Actions"]</th>
             </tr>
         </thead>
         <tbody>
@@ -89,14 +450,14 @@
                 <td>@holiday.Date.ToString("dd.MM.yyyy")</td>
                 <td>@holiday.Name</td>
                 <td>@holiday.Description</td>
-                <td>@holiday.IsActive</td>
+                <td>@(holiday.IsActive ? L["Active"] : L["Inactive"])</td>
                 <td>
-                    <span class="inline-actions">
-                        <a asp-controller="Holidays" asp-action="Edit" asp-route-id="@holiday.Id" class="btn btn-sm btn-warning" title="Edit">✎</a>
-                        <form asp-controller="Holidays" asp-action="Delete" method="post" style="display:inline" onsubmit="return confirm('Are you sure you want to delete this holiday?');">
+                    <span class="ps-action-group">
+                        <a asp-controller="Holidays" asp-action="Edit" asp-route-id="@holiday.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                        <form asp-controller="Holidays" asp-action="Delete" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteHolidayConfirm));'>
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@holiday.Id" />
-                            <button type="submit" class="btn btn-sm btn-danger" title="Delete">🗑</button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
                         </form>
                     </span>
                 </td>
@@ -108,18 +469,18 @@
 else if (activeTab == "vacationtypes")
 {
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <a asp-controller="Vacations" asp-action="CreateType" class="btn btn-primary">Add Vacation Type</a>
+        <a asp-controller="Vacations" asp-action="CreateType" class="btn btn-primary">@L["AddVacationType"]</a>
     </div>
 
     <table class="table table-striped">
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Abbreviation</th>
-                <th>Integration Value</th>
-                <th>Count As Used</th>
-                <th>Active</th>
-                <th>Actions</th>
+                <th>@L["Name"]</th>
+                <th>@L["Abbreviation"]</th>
+                <th>@L["IntegrationValue"]</th>
+                <th>@L["CountAsUsed"]</th>
+                <th>@L["Active"]</th>
+                <th>@L["Actions"]</th>
             </tr>
         </thead>
         <tbody>
@@ -130,14 +491,14 @@ else if (activeTab == "vacationtypes")
                 <td><strong>@type.Abbreviation</strong></td>
                 <td>@(string.IsNullOrWhiteSpace(type.IntegrationValue) ? "-" : type.IntegrationValue)</td>
                 <td>@(!type.DoesNotCountAsUsedVacations)</td>
-                <td>@type.IsActive</td>
+                <td>@(type.IsActive ? L["Active"] : L["Inactive"])</td>
                 <td>
-                    <span class="inline-actions">
-                        <a asp-controller="Vacations" asp-action="EditType" asp-route-id="@type.Id" class="btn btn-sm btn-warning" title="Edit">✎</a>
-                        <form asp-controller="Vacations" asp-action="DeleteType" method="post" style="display:inline" onsubmit="return confirm('Delete this vacation type?');">
+                    <span class="ps-action-group">
+                        <a asp-controller="Vacations" asp-action="EditType" asp-route-id="@type.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                        <form asp-controller="Vacations" asp-action="DeleteType" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteVacationTypeConfirm));'>
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@type.Id" />
-                            <button type="submit" class="btn btn-sm btn-danger" title="Delete">🗑</button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
                         </form>
                     </span>
                 </td>
@@ -148,16 +509,16 @@ else if (activeTab == "vacationtypes")
 }
 else if (activeTab == "organisations")
 {
-    <a asp-controller="Organisation" asp-action="Create" class="btn btn-primary mb-3">Add Organisation</a>
+    <a asp-controller="Organisation" asp-action="Create" class="btn btn-primary mb-3">@L["AddOrganisation"]</a>
 
     <table class="table table-striped">
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Number</th>
-                <th>Active</th>
-                <th>Created</th>
-                <th>Actions</th>
+                <th>@L["Name"]</th>
+                <th>@L["Number"]</th>
+                <th>@L["Active"]</th>
+                <th>@L["Created"]</th>
+                <th>@L["Actions"]</th>
             </tr>
         </thead>
         <tbody>
@@ -166,15 +527,15 @@ else if (activeTab == "organisations")
             <tr>
                 <td>@org.Name</td>
                 <td>@org.OrganisationNumber</td>
-                <td>@org.IsActive</td>
+                <td>@(org.IsActive ? L["Active"] : L["Inactive"])</td>
                 <td>@org.CreatedAt.ToLocalTime().ToString("dd-MM-yyyy")</td>
                 <td>
-                    <span class="inline-actions">
-                        <a asp-controller="Organisation" asp-action="Edit" asp-route-id="@org.Id" class="btn btn-sm btn-warning" title="Edit">✎</a>
-                        <form asp-controller="Organisation" asp-action="Delete" method="post" style="display:inline" onsubmit="return confirm('Are you sure you want to delete this organisation?');">
+                    <span class="ps-action-group">
+                        <a asp-controller="Organisation" asp-action="Edit" asp-route-id="@org.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                        <form asp-controller="Organisation" asp-action="Delete" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteOrganisationConfirm));'>
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@org.Id" />
-                            <button type="submit" class="btn btn-sm btn-danger" title="Delete">🗑</button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
                         </form>
                     </span>
                 </td>
@@ -185,17 +546,17 @@ else if (activeTab == "organisations")
 }
 else if (activeTab == "departments")
 {
-    <a asp-controller="Department" asp-action="Create" class="btn btn-primary mb-3">Add Department</a>
+    <a asp-controller="Department" asp-action="Create" class="btn btn-primary mb-3">@L["AddDepartment"]</a>
 
     <table class="table table-striped">
         <thead>
             <tr>
-                <th>Name</th>
-                <th>Description</th>
-                <th>Vacations Per Year</th>
-                <th>Active</th>
-                <th>Created</th>
-                <th>Actions</th>
+                <th>@L["Name"]</th>
+                <th>@L["Description"]</th>
+                <th>@L["VacationsPerYear"]</th>
+                <th>@L["Active"]</th>
+                <th>@L["Created"]</th>
+                <th>@L["Actions"]</th>
             </tr>
         </thead>
         <tbody>
@@ -205,15 +566,56 @@ else if (activeTab == "departments")
                 <td>@dept.Name</td>
                 <td>@dept.Description</td>
                 <td>@(dept.VacationsPerYear?.ToString() ?? "-")</td>
-                <td>@dept.IsActive</td>
+                <td>@(dept.IsActive ? L["Active"] : L["Inactive"])</td>
                 <td>@dept.CreatedAt.ToLocalTime().ToString("dd-MM-yyyy")</td>
                 <td>
-                    <span class="inline-actions">
-                        <a asp-controller="Department" asp-action="Edit" asp-route-id="@dept.Id" class="btn btn-sm btn-warning" title="Edit">✎</a>
-                        <form asp-controller="Department" asp-action="Delete" method="post" style="display:inline" onsubmit="return confirm('Are you sure you want to delete this department?');">
+                    <span class="ps-action-group">
+                        <a asp-controller="Department" asp-action="Edit" asp-route-id="@dept.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                        <form asp-controller="Department" asp-action="Delete" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteDepartmentConfirm));'>
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@dept.Id" />
-                            <button type="submit" class="btn btn-sm btn-danger" title="Delete">🗑</button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
+                        </form>
+                    </span>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+}
+else if (activeTab == "subdepartments")
+{
+    var departmentsById = Model.Departments.ToDictionary(d => d.Id, d => d.Name);
+
+    <a asp-controller="SubDepartment" asp-action="Create" class="btn btn-primary mb-3">@L["AddSubDepartment"]</a>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>@L["Name"]</th>
+                <th>@L["Description"]</th>
+                <th>@L["Department"]</th>
+                <th>@L["Active"]</th>
+                <th>@L["Created"]</th>
+                <th>@L["Actions"]</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var subDepartment in Model.SubDepartments)
+        {
+            <tr>
+                <td>@subDepartment.Name</td>
+                <td>@subDepartment.Description</td>
+                <td>@(subDepartment.DepartmentId.HasValue && departmentsById.TryGetValue(subDepartment.DepartmentId.Value, out var departmentName) ? departmentName : "-")</td>
+                <td>@(subDepartment.IsActive ? L["Active"] : L["Inactive"])</td>
+                <td>@subDepartment.CreatedAt.ToLocalTime().ToString("dd-MM-yyyy")</td>
+                <td>
+                    <span class="ps-action-group">
+                        <a asp-controller="SubDepartment" asp-action="Edit" asp-route-id="@subDepartment.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                        <form asp-controller="SubDepartment" asp-action="Delete" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteSubDepartmentConfirm));'>
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@subDepartment.Id" />
+                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
                         </form>
                     </span>
                 </td>
@@ -224,17 +626,17 @@ else if (activeTab == "departments")
 }
 else if (activeTab == "templates")
 {
-    <a class="btn btn-primary mb-3" asp-controller="ScheduleTemplates" asp-action="Create">Add New Template</a>
+    <a class="btn btn-primary mb-3" asp-controller="ScheduleTemplates" asp-action="Create">@L["AddNewTemplate"]</a>
 
     <table class="table table-bordered table-striped">
         <thead class="table-dark">
             <tr>
-                <th>Name</th>
-                <th>Start</th>
-                <th>End</th>
-                <th>Type</th>
-                <th>Break (min)</th>
-                <th>Actions</th>
+                <th>@L["Name"]</th>
+                <th>@L["Start"]</th>
+                <th>@L["End"]</th>
+                <th>@L["Type"]</th>
+                <th>@L["BreakMin"]</th>
+                <th>@L["Actions"]</th>
             </tr>
         </thead>
         <tbody>
@@ -247,12 +649,12 @@ else if (activeTab == "templates")
                 <td>@t.Type</td>
                 <td>@t.BreakMinutes</td>
                 <td>
-                    <span class="inline-actions">
-                        <a class="btn btn-sm btn-warning" asp-controller="ScheduleTemplates" asp-action="Edit" asp-route-id="@t.Id" title="Edit">✎</a>
-                        <form asp-controller="ScheduleTemplates" asp-action="Delete" method="post" style="display:inline" onsubmit="return confirm('Are you sure you want to delete this schedule template?');">
+                    <span class="ps-action-group">
+                        <a class="btn btn-sm btn-outline-primary ps-action-btn" asp-controller="ScheduleTemplates" asp-action="Edit" asp-route-id="@t.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                        <form asp-controller="ScheduleTemplates" asp-action="Delete" method="post" style="display:inline" onsubmit="return confirm('@L["DeleteThisScheduleTemplateConfirm"]');">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@t.Id" />
-                            <button type="submit" class="btn btn-sm btn-danger" title="Delete">🗑</button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
                         </form>
                     </span>
                 </td>
@@ -264,48 +666,54 @@ else if (activeTab == "templates")
 else if (activeTab == "administration")
 {
     var autoPunchOutTimeClasses = "d-flex align-items-center gap-2" + (Model.AdministrationSettings.AutoPunchOutEnabled ? "" : " d-none");
+    var lastBackupWarningClass = IsBackupWarning(
+        Model.AdministrationSettings.LastDatabaseBackupRunAt,
+        Model.AdministrationSettings.DailyBackupTimeCheck,
+        Model.AdministrationSettings.LastDatabaseBackupTimeCheck)
+        ? "text-danger fw-semibold"
+        : "text-muted";
 
     <form asp-action="SaveAdministration" method="post" class="card">
         @Html.AntiForgeryToken()
         <div class="card-header">
-            <strong>Administration</strong>
+            <strong>@L["Administration"]</strong>
         </div>
         <div class="card-body">
             <div class="d-flex flex-wrap align-items-center gap-3">
                 <div class="form-check me-2">
                     <input asp-for="AdministrationSettings.AutoPunchOutEnabled" class="form-check-input" id="autoPunchOutEnabled" />
-                    <label asp-for="AdministrationSettings.AutoPunchOutEnabled" class="form-check-label">Auto Punch Out</label>
+                    <label asp-for="AdministrationSettings.AutoPunchOutEnabled" class="form-check-label">@L["AutoPunchOutTitle"]</label>
                 </div>
                 <div id="autoPunchOutTimeWrap" class="@autoPunchOutTimeClasses">
-                    <label asp-for="AdministrationSettings.AutoPunchOutTimeCheck" class="col-form-label text-nowrap">Auto Punch Out Time Check</label>
+                    <label asp-for="AdministrationSettings.AutoPunchOutTimeCheck" class="col-form-label text-nowrap">@L["AutoPunchOutTimeCheck"]</label>
                     <input asp-for="AdministrationSettings.AutoPunchOutTimeCheck" type="time" class="form-control administration-time-input" />
                 </div>
                 <div>
-                    <a asp-action="AutoPunchOutRuns" class="btn btn-outline-primary">View</a>
+                    <a asp-action="AutoPunchOutRuns" class="btn btn-outline-primary">@L["View"]</a>
                 </div>
             </div>
 
             <div class="mt-3 d-flex flex-wrap align-items-center gap-3 small">
-                <div><strong>Last Run:</strong> @(Model.LastAutoPunchOutRun?.FinishedAt.ToString("dd.MM.yyyy HH:mm:ss") ?? "Never")</div>
-                <div><strong>Status:</strong> @(Model.LastAutoPunchOutRun?.Status ?? "-")</div>
-                <div><strong>Message:</strong> @(Model.LastAutoPunchOutRun?.Message ?? "-")</div>
+                <div><strong>@L["LastRun"]:</strong> @(Model.LastAutoPunchOutRun?.FinishedAt.ToString("dd.MM.yyyy HH:mm:ss") ?? L["Never"].Value)</div>
+                <div><strong>@L["Status"]:</strong> @TranslateAutoPunchOutText(Model.LastAutoPunchOutRun?.Status)</div>
+                <div><strong>@L["Message"]:</strong> @TranslateAutoPunchOutText(Model.LastAutoPunchOutRun?.Message)</div>
             </div>
 
             <div class="mt-4 d-flex flex-wrap align-items-center gap-2">
-                <label asp-for="AdministrationSettings.DailyBackupTimeCheck" class="col-form-label text-nowrap">Daily database backup time</label>
+                <label asp-for="AdministrationSettings.DailyBackupTimeCheck" class="col-form-label text-nowrap">@L["DailyDatabaseBackupTime"]</label>
                 <input asp-for="AdministrationSettings.DailyBackupTimeCheck" type="time" class="form-control administration-time-input" />
-                <span class="small text-muted">
-                    Last backup: @(Model.AdministrationSettings.LastDatabaseBackupRunAt?.ToString("dd.MM.yyyy HH:mm:ss") ?? "Never")
+                <span class="administration-last-backup @lastBackupWarningClass">
+                    @L["LastBackup"]: @(Model.AdministrationSettings.LastDatabaseBackupRunAt?.ToString("dd.MM.yyyy HH:mm:ss") ?? L["Never"].Value)
                 </span>
             </div>
 
             <div class="mt-4 d-flex flex-wrap align-items-center gap-4">
                 <div class="d-flex align-items-center gap-2">
-                    <label asp-for="AdministrationSettings.CalendarPunchGraceMinutes" class="col-form-label text-nowrap">Calendar punch green/red grace (minutes)</label>
+                    <label asp-for="AdministrationSettings.CalendarPunchGraceMinutes" class="col-form-label text-nowrap">@L["CalendarPunchGraceMinutes"]</label>
                     <input asp-for="AdministrationSettings.CalendarPunchGraceMinutes" type="number" min="1" class="form-control administration-minutes-input" />
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <label asp-for="AdministrationSettings.MissingInLookbackMinutes" class="col-form-label text-nowrap">Missing In schedule lookback (minutes)</label>
+                    <label asp-for="AdministrationSettings.MissingInLookbackMinutes" class="col-form-label text-nowrap">@L["MissingInLookbackMinutes"]</label>
                     <input asp-for="AdministrationSettings.MissingInLookbackMinutes" type="number" min="1" class="form-control administration-minutes-input" />
                 </div>
             </div>
@@ -313,22 +721,955 @@ else if (activeTab == "administration")
             <div class="mt-4 d-flex flex-wrap align-items-center gap-4">
                 <div class="form-check">
                     <input asp-for="AdministrationSettings.HidePunchImages" class="form-check-input" />
-                    <label asp-for="AdministrationSettings.HidePunchImages" class="form-check-label">Hide Punch Images</label>
+                    <label asp-for="AdministrationSettings.HidePunchImages" class="form-check-label">@L["HidePunchImages"]</label>
                 </div>
                 <div class="form-check">
                     <input asp-for="AdministrationSettings.HideProfilePictures" class="form-check-input" />
-                    <label asp-for="AdministrationSettings.HideProfilePictures" class="form-check-label">Hide Profile Pictures</label>
+                    <label asp-for="AdministrationSettings.HideProfilePictures" class="form-check-label">@L["HideProfilePictures"]</label>
                 </div>
             </div>
-
+            <div class="mt-4">
+                <div class="fw-semibold mb-2">@L["EmployeeIdValidation"]</div>
+                <div class="d-flex flex-wrap align-items-center gap-4">
+                    <div class="form-check">
+                        <input asp-for="AdministrationSettings.EmployeeValidationTaxPayerPublicInfoEnabled" class="form-check-input" />
+                        <label asp-for="AdministrationSettings.EmployeeValidationTaxPayerPublicInfoEnabled" class="form-check-label">@L["TaxPayerPublicInfoApi"]</label>
+                    </div>
+                    <div class="form-check">
+                        <input asp-for="AdministrationSettings.EmployeeValidationWaybillEnabled" class="form-check-input" />
+                        <label asp-for="AdministrationSettings.EmployeeValidationWaybillEnabled" class="form-check-label">@L["WaybillApiFallback"]</label>
+                    </div>
+                </div>
+                <div class="row g-2 mt-2">
+                    <div class="col-md-4">
+                        <label asp-for="AdministrationSettings.EmployeeValidationWaybillServiceUser" class="form-label">@L["WaybillServiceUser"]</label>
+                        <input asp-for="AdministrationSettings.EmployeeValidationWaybillServiceUser" class="form-control" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="AdministrationSettings.EmployeeValidationWaybillServicePassword" class="form-label">@L["WaybillServicePassword"]</label>
+                        <input asp-for="AdministrationSettings.EmployeeValidationWaybillServicePassword" type="password" class="form-control" autocomplete="new-password" />
+                    </div>
+                </div>
+            </div>
             <div class="mt-4 text-end">
-                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="submit" class="btn btn-primary">@L["Save"]</button>
             </div>
         </div>
     </form>
 }
+else if (activeTab == "communications")
+{
+    var kioskOfflineRecipientIds = Model.KioskOfflineNotificationRecipientEmployeeIds.ToHashSet();
+    var selectedMailRecipientCount = Model.NoteAllEmployees
+        .Count(e => e.IsActive && kioskOfflineRecipientIds.Contains(e.Id) && !string.IsNullOrWhiteSpace(e.Email));
+    var communicationLogs = Model.KioskNotificationLogs;
+    var telegramChatIds = (Model.AdministrationSettings.TelegramChatIds ?? string.Empty)
+        .Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToList();
+    var telegramRequestsById = Model.TelegramChatRequests.ToDictionary(r => r.ChatId, StringComparer.OrdinalIgnoreCase);
+    PunchServerMVC.Models.KioskNotificationLog? LatestCommunicationLog(string eventType, string recipient) =>
+        communicationLogs.FirstOrDefault(log =>
+            string.Equals(log.EventType ?? string.Empty, eventType, StringComparison.OrdinalIgnoreCase) &&
+            (log.Recipients ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(value => string.Equals(value, recipient, StringComparison.OrdinalIgnoreCase)));
+    string CommunicationLogText(PunchServerMVC.Models.KioskNotificationLog? log) =>
+        log == null
+            ? "-"
+            : $"{log.TimestampUtc.ToLocalTime():dd.MM.yyyy HH:mm} · {(log.Success ? L["Success"].Value : L["Failed"].Value)}{(string.IsNullOrWhiteSpace(log.Error) ? string.Empty : $": {log.Error}")}";
+
+    <form asp-action="SaveCommunications" method="post" class="card">
+        @Html.AntiForgeryToken()
+        <div class="card-header">
+            <strong>@L["Communications"]</strong>
+        </div>
+        <div class="card-body">
+            <div>
+                <h5>@L["KioskNotifications"]</h5>
+                <div class="form-check mb-3">
+                    <input asp-for="AdministrationSettings.KioskOfflineMailNotificationEnabled" class="form-check-input" />
+                    <label asp-for="AdministrationSettings.KioskOfflineMailNotificationEnabled" class="form-check-label">@L["KioskOfflineMailNotification"]</label>
+                </div>
+
+                <div class="mb-3 d-flex flex-wrap align-items-center gap-2">
+                    <label asp-for="AdministrationSettings.KioskOfflineThresholdMinutes" class="col-form-label text-nowrap">@L["KioskOfflineThresholdMinutes"]</label>
+                    <input asp-for="AdministrationSettings.KioskOfflineThresholdMinutes" type="number" min="1" max="1440" class="form-control administration-minutes-input" />
+                </div>
+            </div>
+
+            <div class="mt-4 border-top pt-4">
+                <h5>@L["AlertRules"]</h5>
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input asp-for="AdministrationSettings.SystemAlertEmailNotificationEnabled" class="form-check-input" />
+                            <label asp-for="AdministrationSettings.SystemAlertEmailNotificationEnabled" class="form-check-label">@L["SystemAlertEmailNotification"]</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input asp-for="AdministrationSettings.SystemAlertTelegramNotificationEnabled" class="form-check-input" />
+                            <label asp-for="AdministrationSettings.SystemAlertTelegramNotificationEnabled" class="form-check-label">@L["SystemAlertTelegramNotification"]</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input asp-for="AdministrationSettings.BackupOverdueNotificationEnabled" class="form-check-input" />
+                            <label asp-for="AdministrationSettings.BackupOverdueNotificationEnabled" class="form-check-label">@L["BackupOverdueNotification"]</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check">
+                            <input asp-for="AdministrationSettings.DiskLowNotificationEnabled" class="form-check-input" />
+                            <label asp-for="AdministrationSettings.DiskLowNotificationEnabled" class="form-check-label">@L["DiskLowNotification"]</label>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="AdministrationSettings.DiskLowThresholdGb" class="form-label">@L["DiskLowThresholdGb"]</label>
+                        <input asp-for="AdministrationSettings.DiskLowThresholdGb" type="number" min="1" class="form-control" />
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="AdministrationSettings.SystemAlertRepeatHours" class="form-label">@L["SystemAlertRepeatHours"]</label>
+                        <input asp-for="AdministrationSettings.SystemAlertRepeatHours" type="number" min="1" class="form-control" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 border-top pt-4">
+                <h5>@L["MailSettings"]</h5>
+                <div class="mb-3">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                        <label class="form-label mb-0" for="mailNotifyUsers">@L["NotifyUsers"]</label>
+                        <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis" id="mailNotifyUsersCount">
+                            @selectedMailRecipientCount @L["Recipients"]
+                        </span>
+                    </div>
+                    <div id="mailNotifyUsers" class="mail-recipient-list">
+                        @foreach (var employee in Model.NoteAllEmployees.Where(e => e.IsActive).OrderBy(e => e.FullName))
+                        {
+                            var isSelectedRecipient = kioskOfflineRecipientIds.Contains(employee.Id);
+                            var hasEmail = !string.IsNullOrWhiteSpace(employee.Email);
+                            var email = employee.Email?.Trim() ?? string.Empty;
+                            var latestMailLog = hasEmail ? LatestCommunicationLog("TestEmail", email) : null;
+                            <div class="mail-recipient-row">
+                                <label class="mail-recipient-option" tabindex="0">
+                                    <input type="checkbox"
+                                           class="form-check-input"
+                                           name="KioskOfflineNotificationRecipientEmployeeIds"
+                                           value="@employee.Id"
+                                           checked="@isSelectedRecipient"
+                                           data-has-email="@hasEmail.ToString().ToLowerInvariant()" />
+                                    <span class="mail-recipient-mark" aria-hidden="true">@(isSelectedRecipient ? "☑" : "☐")</span>
+                                    <span>
+                                        <span>@employee.FullName</span>
+                                        @if (hasEmail)
+                                        {
+                                            <span class="text-muted small">(@email)</span>
+                                        }
+                                    </span>
+                                </label>
+                                <span class="communication-last-result small @(latestMailLog?.Success == true ? "text-success" : latestMailLog == null ? "text-muted" : "text-danger")"
+                                      title="@CommunicationLogText(latestMailLog)">
+                                    @CommunicationLogText(latestMailLog)
+                                </span>
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        name="employeeId"
+                                        value="@employee.Id"
+                                        formaction="@Url.Action("SendTestKioskEmailToEmployee")"
+                                        formmethod="post"
+                                        @(hasEmail ? null : "disabled")>
+                                    @L["Test"]
+                                </button>
+                            </div>
+                        }
+                    </div>
+                    <div class="form-text">@L["NotifyUsersEmailHint"]</div>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="AdministrationSettings.SmtpHost" class="form-label">@L["SmtpHost"]</label>
+                        <input asp-for="AdministrationSettings.SmtpHost" class="form-control" />
+                    </div>
+                    <div class="col-md-2">
+                        <label asp-for="AdministrationSettings.SmtpPort" class="form-label">@L["SmtpPort"]</label>
+                        <input asp-for="AdministrationSettings.SmtpPort" type="number" min="1" class="form-control" />
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input asp-for="AdministrationSettings.SmtpEnableSsl" class="form-check-input" />
+                            <label asp-for="AdministrationSettings.SmtpEnableSsl" class="form-check-label">@L["EnableSsl"]</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="AdministrationSettings.SmtpUsername" class="form-label">@L["SmtpUsername"]</label>
+                        <input asp-for="AdministrationSettings.SmtpUsername" class="form-control" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="AdministrationSettings.SmtpPassword" class="form-label">@L["SmtpPassword"]</label>
+                        <input asp-for="AdministrationSettings.SmtpPassword" type="password" class="form-control" autocomplete="new-password" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="AdministrationSettings.SmtpFromEmail" class="form-label">@L["FromEmail"]</label>
+                        <input asp-for="AdministrationSettings.SmtpFromEmail" type="email" class="form-control" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="AdministrationSettings.SmtpFromName" class="form-label">@L["FromName"]</label>
+                        <input asp-for="AdministrationSettings.SmtpFromName" class="form-control" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4 border-top pt-4">
+                <h5>@L["TelegramSettings"]</h5>
+                <div class="form-check mb-3">
+                    <input asp-for="AdministrationSettings.KioskOfflineTelegramNotificationEnabled" class="form-check-input" />
+                    <label asp-for="AdministrationSettings.KioskOfflineTelegramNotificationEnabled" class="form-check-label">@L["KioskOfflineTelegramNotification"]</label>
+                </div>
+                <div class="form-check mb-3">
+                    <input asp-for="AdministrationSettings.TelegramBotCommandsEnabled" class="form-check-input" />
+                    <label asp-for="AdministrationSettings.TelegramBotCommandsEnabled" class="form-check-label">@L["TelegramBotCommands"]</label>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="AdministrationSettings.TelegramBotToken" class="form-label">@L["TelegramBotToken"]</label>
+                        <input asp-for="AdministrationSettings.TelegramBotToken" type="password" class="form-control" autocomplete="new-password" />
+                        <div class="form-text">@L["TelegramBotTokenHint"]</div>
+                    </div>
+                </div>
+                <textarea asp-for="AdministrationSettings.TelegramChatIds" class="d-none" rows="1" aria-hidden="true"></textarea>
+                <div class="form-text mt-2">@L["TelegramCommandsHint"]</div>
+                <div class="mt-4">
+                    <h6>@L["TelegramRecipients"]</h6>
+                    @if (telegramChatIds.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>@L["Name"]</th>
+                                        <th>@L["TelegramChatIds"]</th>
+                                        <th>@L["LastResult"]</th>
+                                        <th class="text-end">@L["Actions"]</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var chatId in telegramChatIds)
+                                    {
+                                        var chatRequest = telegramRequestsById.TryGetValue(chatId, out var request) ? request : null;
+                                        var displayName = chatRequest == null
+                                            ? chatId
+                                            : !string.IsNullOrWhiteSpace(chatRequest.Title)
+                                                ? chatRequest.Title
+                                                : string.Join(" ", new[] { chatRequest.FirstName, chatRequest.LastName }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                                        if (string.IsNullOrWhiteSpace(displayName) && chatRequest != null)
+                                        {
+                                            displayName = string.IsNullOrWhiteSpace(chatRequest.Username) ? chatRequest.ChatType : $"@{chatRequest.Username}";
+                                        }
+                                        var latestTelegramLog = LatestCommunicationLog("TestTelegram", chatId);
+
+                                        <tr>
+                                            <td>
+                                                <div>@displayName</div>
+                                                @if (!string.IsNullOrWhiteSpace(chatRequest?.Username))
+                                                {
+                                                    <div class="small text-muted">@($"@{chatRequest.Username}")</div>
+                                                }
+                                            </td>
+                                            <td><code>@chatId</code></td>
+                                            <td class="small @(latestTelegramLog?.Success == true ? "text-success" : latestTelegramLog == null ? "text-muted" : "text-danger")"
+                                                title="@CommunicationLogText(latestTelegramLog)">
+                                                @CommunicationLogText(latestTelegramLog)
+                                            </td>
+                                            <td class="text-end">
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        name="telegramChatId"
+                                                        value="@chatId"
+                                                        formaction="@Url.Action("SendTestTelegramToChat")"
+                                                        formmethod="post">
+                                                    @L["Test"]
+                                                </button>
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-danger"
+                                                        name="telegramChatId"
+                                                        value="@chatId"
+                                                        formaction="@Url.Action("RemoveTelegramChat")"
+                                                        formmethod="post">
+                                                    @L["Remove"]
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info mb-0">@L["NoTelegramRecipients"]</div>
+                    }
+                </div>
+                <div class="mt-4">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                        <h6 class="mb-0">@L["TelegramChatRequests"]</h6>
+                        <button type="submit"
+                                class="btn btn-sm btn-outline-primary"
+                                formaction="@Url.Action("ApproveTelegramChats")"
+                                formmethod="post">
+                            @L["ApproveSelected"]
+                        </button>
+                    </div>
+                    @if (Model.TelegramChatRequests.Any())
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle">
+                                <thead>
+                                    <tr>
+                                        <th></th>
+                                        <th>@L["Status"]</th>
+                                        <th>@L["Name"]</th>
+                                        <th>@L["TelegramChatIds"]</th>
+                                        <th>@L["LastSeen"]</th>
+                                        <th>@L["LastMessage"]</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var chat in Model.TelegramChatRequests)
+                                    {
+                                        var displayName = !string.IsNullOrWhiteSpace(chat.Title)
+                                            ? chat.Title
+                                            : string.Join(" ", new[] { chat.FirstName, chat.LastName }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                                        if (string.IsNullOrWhiteSpace(displayName))
+                                        {
+                                            displayName = string.IsNullOrWhiteSpace(chat.Username) ? chat.ChatType : $"@{chat.Username}";
+                                        }
+
+                                        <tr>
+                                            <td>
+                                                @if (!chat.IsApproved)
+                                                {
+                                                    <input type="checkbox"
+                                                           class="form-check-input"
+                                                           name="telegramChatIdsToApprove"
+                                                           value="@chat.ChatId" />
+                                                }
+                                            </td>
+                                            <td>
+                                                <span class="badge @(chat.IsApproved ? "bg-success" : "bg-warning text-dark")">
+                                                    @(chat.IsApproved ? L["Approved"].Value : L["Pending"].Value)
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div>@displayName</div>
+                                                @if (!string.IsNullOrWhiteSpace(chat.Username))
+                                                {
+                                                    <div class="small text-muted">@($"@{chat.Username}")</div>
+                                                }
+                                            </td>
+                                            <td><code>@chat.ChatId</code></td>
+                                            <td>@chat.LastSeenAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                            <td class="small text-muted">@chat.LastMessage</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info mb-0">@L["NoTelegramChatRequests"]</div>
+                    }
+                    <div class="form-text">@L["TelegramChatRequestsHint"]</div>
+                </div>
+            </div>
+
+            <div class="mt-4 text-end">
+                <button type="submit" class="btn btn-outline-primary" formaction="@Url.Action("SendTestKioskEmail")" formmethod="post">@L["SendTestEmail"]</button>
+                <button type="submit" class="btn btn-outline-primary" formaction="@Url.Action("SendTestTelegram")" formmethod="post">@L["SendTestTelegram"]</button>
+                <button type="submit" class="btn btn-primary">@L["Save"]</button>
+            </div>
+        </div>
+    </form>
+}
+else if (activeTab == "systemhealth")
+{
+    var health = Model.SystemHealth;
+    var kioskTotal = health.KioskOnlineCount + health.KioskDelayedCount + health.KioskOfflineCount;
+    var disk = health.Disks.FirstOrDefault();
+    var diskUsedPercent = disk != null && disk.TotalBytes > 0
+        ? (int)Math.Round((double)(disk.TotalBytes - disk.FreeBytes) * 100 / disk.TotalBytes)
+        : 0;
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+            <strong>@L["SystemHealth"]</strong>
+            @if (isAdmin)
+            {
+                <div class="d-flex align-items-center gap-2">
+                    @if (!string.IsNullOrWhiteSpace(health.LatestBackupFileName))
+                    {
+                        <a asp-action="DownloadLatestBackup" class="btn btn-sm btn-outline-secondary">
+                            @L["DownloadBackup"]
+                        </a>
+                    }
+                    <form asp-action="BackupNow" method="post" class="m-0">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-primary">@L["BackupNow"]</button>
+                    </form>
+                </div>
+            }
+        </div>
+        <div class="card-body">
+            <div class="health-grid mb-4">
+                <div class="health-tile">
+                    <div class="health-label-row">
+                        <div class="health-label">@L["AppUptime"]</div>
+                        <button type="button"
+                                class="btn btn-outline-info btn-sm health-info-button"
+                                title="@L["AppStartupHistory"]"
+                                aria-label="@L["AppStartupHistory"]"
+                                data-bs-toggle="modal"
+                                data-bs-target="#appStartupHistoryModal">i</button>
+                    </div>
+                    <div class="health-value">@FormatDuration(health.Uptime)</div>
+                    <div class="text-muted small">@L["StartedAt"]: @health.AppStartedAt.ToString("dd.MM.yyyy HH:mm:ss")</div>
+                    <div class="text-muted small">@L["Restarts"]: @health.AppRestartCount</div>
+                    @if (health.PreviousAppStartedAt.HasValue)
+                    {
+                        <div class="text-muted small">@L["PreviousStart"]: @health.PreviousAppStartedAt.Value.ToString("dd.MM.yyyy HH:mm:ss")</div>
+                    }
+                </div>
+                <div class="health-tile">
+                    <div class="health-label">@L["ServerUptime"]</div>
+                    <div class="health-value">@FormatDuration(health.ServerUptime)</div>
+                    <div class="text-muted small">@L["StartedAt"]: @health.ServerStartedAt.ToString("dd.MM.yyyy HH:mm:ss")</div>
+                </div>
+                <div class="health-tile">
+                    <div class="health-label">@L["Https"]</div>
+                    <div class="health-value @(health.CurrentRequestIsHttps ? "text-success" : "text-warning")">
+                        @(health.CurrentRequestIsHttps ? L["Active"].Value : L["Inactive"].Value)
+                    </div>
+                    <div class="text-muted small">@L["CurrentRequest"]</div>
+                </div>
+                <div class="health-tile">
+                    <div class="health-label">@L["MailSettings"]</div>
+                    <div class="health-value @(health.MailConfigured ? "text-success" : "text-danger")">
+                        @(health.MailConfigured ? L["Configured"].Value : L["NotConfigured"].Value)
+                    </div>
+                    <div class="text-muted small">@health.MailHost · @health.MailRecipientCount @L["Recipients"]</div>
+                </div>
+                <div class="health-tile">
+                    <div class="health-label">@L["Kiosks"]</div>
+                    <div class="health-value">@health.KioskOnlineCount/@kioskTotal @L["Online"]</div>
+                    <div class="text-muted small">@L["Delayed"]: @health.KioskDelayedCount · @L["Offline"]: @health.KioskOfflineCount · @L["Inactive"]: @health.KioskInactiveCount</div>
+                </div>
+                <div class="health-tile">
+                    <div class="health-label">@L["DatabaseBackup"]</div>
+                    <div class="health-value @(health.LastBackupStatus == "Ok" ? "text-success" : "text-danger")">@L[health.LastBackupStatus]</div>
+                    <div class="text-muted small">@L["LastBackup"]: @(health.LastBackupAt?.ToString("dd.MM.yyyy HH:mm:ss") ?? L["Never"].Value)</div>
+                </div>
+                <div class="health-tile">
+                    <div class="health-label">@L["DiskSpace"]</div>
+                    <div class="health-value @(diskUsedPercent >= 90 ? "text-danger" : diskUsedPercent >= 80 ? "text-warning" : "text-success")">@diskUsedPercent%</div>
+                    <div class="text-muted small">@(disk == null ? "-" : $"{FormatBytes(disk.FreeBytes)} {L["Free"].Value} / {FormatBytes(disk.TotalBytes)}")</div>
+                </div>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <h5>@L["DatabaseFiles"]</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>@L["Name"]</th>
+                                    <th>@L["Status"]</th>
+                                    <th>@L["Size"]</th>
+                                    <th>@L["LastUpdated"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var file in health.Files)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div>@file.Name</div>
+                                            <div class="small text-muted">@file.Path</div>
+                                        </td>
+                                        <td><span class="badge @(file.Exists ? "bg-success" : "bg-danger")">@(file.Exists ? L["Found"].Value : L["Missing"].Value)</span></td>
+                                        <td>@(file.Exists ? FormatBytes(file.SizeBytes) : "-")</td>
+                                        <td>@(file.LastWriteTime?.ToString("dd.MM.yyyy HH:mm:ss") ?? "-")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="col-lg-6">
+                    <h5>@L["Runtime"]</h5>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">@L["Environment"]</dt>
+                        <dd class="col-sm-8">@health.EnvironmentName</dd>
+                        <dt class="col-sm-4">@L["ContentRoot"]</dt>
+                        <dd class="col-sm-8"><code>@health.ContentRootPath</code></dd>
+                        <dt class="col-sm-4">@L["BaseDirectory"]</dt>
+                        <dd class="col-sm-8"><code>@health.BaseDirectory</code></dd>
+                        <dt class="col-sm-4">@L["LatestKioskHeartbeat"]</dt>
+                        <dd class="col-sm-8">@(health.LatestKioskHeartbeatAt?.ToString("dd.MM.yyyy HH:mm:ss") ?? "-")</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="appStartupHistoryModal" tabindex="-1" aria-labelledby="appStartupHistoryModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="appStartupHistoryModalLabel">@L["AppStartupHistory"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Close"]"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>@L["StartedAt"]</th>
+                                    <th>@L["ServerStartedAt"]</th>
+                                    <th>@L["Machine"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var startup in health.RecentAppStartups)
+                                {
+                                    <tr>
+                                        <td>@startup.StartedAt.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                                        <td>@startup.ServerStartedAt.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                                        <td>@startup.MachineName</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else if (activeTab == "kiosk")
+{
+    var nowLocal = DateTime.Now;
+    var offlineThresholdMinutes = Math.Max(1, Model.AdministrationSettings.KioskOfflineThresholdMinutes);
+    var delayedThresholdMinutes = Math.Min(2, offlineThresholdMinutes);
+    var kioskDevices = Model.KioskDevices
+        .OrderBy(d => string.IsNullOrWhiteSpace(d.DisplayNameOverride) ? d.DeviceName : d.DisplayNameOverride)
+        .ThenBy(d => d.DeviceId)
+        .ToList();
+
+    <form asp-action="SaveKiosk" method="post" enctype="multipart/form-data" class="card">
+        @Html.AntiForgeryToken()
+        <div class="card-header">
+            <strong>@L["Kiosk"]</strong>
+        </div>
+        <div class="card-body">
+            <div class="mb-4">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <strong>@L["ConnectedKiosks"]</strong>
+                    <span class="text-muted small">@string.Format(L["HeartbeatOfflineHintDynamic"].Value, offlineThresholdMinutes)</span>
+                </div>
+                @if (kioskDevices.Any())
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>@L["Status"]</th>
+                                    <th>@L["Active"]</th>
+                                    <th>@L["Name"]</th>
+                                    <th>@L["DeviceId"]</th>
+                                    <th>@L["LastSeen"]</th>
+                                    <th>@L["LastHeartbeat"]</th>
+                                    <th>@L["IpAddress"]</th>
+                                    <th>@L["Page"]</th>
+                                    <th>@L["AppVersion"]</th>
+                                    <th>@L["Error"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (var i = 0; i < kioskDevices.Count; i++)
+                                {
+                                    var device = kioskDevices[i];
+                                    var lastSeenLocal = device.LastSeenAtUtc.Kind == DateTimeKind.Utc
+                                        ? device.LastSeenAtUtc.ToLocalTime()
+                                        : device.LastSeenAtUtc;
+                                    var age = nowLocal - lastSeenLocal;
+                                    var displayName = string.IsNullOrWhiteSpace(device.DisplayNameOverride) ? device.DeviceName : device.DisplayNameOverride;
+                                    var statusKey = device.IsActive
+                                        ? age.TotalMinutes <= delayedThresholdMinutes
+                                            ? "Online"
+                                            : age.TotalMinutes <= offlineThresholdMinutes
+                                                ? "Delayed"
+                                                : "Offline"
+                                        : "Inactive";
+                                    var badgeClass = statusKey == "Online"
+                                        ? "bg-success"
+                                        : statusKey == "Delayed"
+                                            ? "bg-warning text-dark"
+                                            : statusKey == "Inactive"
+                                                ? "bg-secondary"
+                                                : "bg-danger";
+
+                                    <tr>
+                                        <td><span class="badge @badgeClass">@L[statusKey]</span></td>
+                                        <td>
+                                            <input name="KioskDeviceNames[@i].IsActive" type="checkbox" value="true" class="form-check-input" checked="@(device.IsActive ? "checked" : null)" />
+                                            <input type="hidden" name="KioskDeviceNames[@i].IsActive" value="false" />
+                                        </td>
+                                        <td>
+                                            <input type="hidden" name="KioskDeviceNames[@i].DeviceId" value="@device.DeviceId" />
+                                            <input name="KioskDeviceNames[@i].DisplayName" value="@displayName" class="form-control form-control-sm kiosk-name-input" />
+                                            <div class="small text-muted">@L["ReportedName"]: @device.DeviceName</div>
+                                        </td>
+                                        <td><code>@device.DeviceId</code></td>
+                                        <td>@lastSeenLocal.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                                        <td>@FormatAge(age)</td>
+                                        <td>@device.LastIpAddress</td>
+                                        <td>@device.CurrentPage</td>
+                                        <td>@device.AppVersion</td>
+                                        <td class="text-danger">@device.LastError</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-info mb-0">@L["NoConnectedKiosks"]</div>
+                }
+            </div>
+
+            <div class="mb-4">
+                <a asp-action="KioskNotificationHistory" class="btn btn-outline-secondary">
+                    @L["KioskNotificationHistory"]
+                </a>
+            </div>
+
+            <div>
+                <label asp-for="AdministrationSettings.KioskIdleNote" class="form-label">@L["KioskIdleNote"]</label>
+                <textarea asp-for="AdministrationSettings.KioskIdleNote" class="form-control" rows="3"></textarea>
+            </div>
+
+            <div class="row g-3 mt-1">
+                <div class="col-12">
+                    <strong>@L["KioskIdleNoteTypography"]</strong>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskIdleNoteFontFamily" class="form-label">@L["Font"]</label>
+                    <select asp-for="AdministrationSettings.KioskIdleNoteFontFamily" class="form-select">
+                        <option value="Default">@L["Default"]</option>
+                        <option value="Arial">Arial</option>
+                        <option value="Segoe UI">Segoe UI</option>
+                        <option value="Tahoma">Tahoma</option>
+                        <option value="Verdana">Verdana</option>
+                        <option value="Georgia">Georgia</option>
+                        <option value="Times New Roman">Times New Roman</option>
+                        <option value="Courier New">Courier New</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskIdleNoteFontSize" class="form-label">@L["FontSize"]</label>
+                    <input asp-for="AdministrationSettings.KioskIdleNoteFontSize" type="number" min="8" max="160" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskIdleNoteTextStyle" class="form-label">@L["TextStyle"]</label>
+                    <select asp-for="AdministrationSettings.KioskIdleNoteTextStyle" class="form-select">
+                        <option value="None">@L["Regular"]</option>
+                        <option value="Bold">@L["Bold"]</option>
+                        <option value="Italic">@L["Italic"]</option>
+                        <option value="Bold,Italic">@L["BoldItalic"]</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <label asp-for="AdministrationSettings.KioskIdleSubText" class="form-label">@L["KioskIdleSubText"]</label>
+                <textarea asp-for="AdministrationSettings.KioskIdleSubText" class="form-control" rows="2"></textarea>
+            </div>
+
+            <div class="row g-3 mt-1">
+                <div class="col-12">
+                    <strong>@L["KioskIdleSubTextTypography"]</strong>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskIdleSubTextFontFamily" class="form-label">@L["Font"]</label>
+                    <select asp-for="AdministrationSettings.KioskIdleSubTextFontFamily" class="form-select">
+                        <option value="Default">@L["Default"]</option>
+                        <option value="Arial">Arial</option>
+                        <option value="Segoe UI">Segoe UI</option>
+                        <option value="Tahoma">Tahoma</option>
+                        <option value="Verdana">Verdana</option>
+                        <option value="Georgia">Georgia</option>
+                        <option value="Times New Roman">Times New Roman</option>
+                        <option value="Courier New">Courier New</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskIdleSubTextFontSize" class="form-label">@L["FontSize"]</label>
+                    <input asp-for="AdministrationSettings.KioskIdleSubTextFontSize" type="number" min="8" max="160" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskIdleSubTextTextStyle" class="form-label">@L["TextStyle"]</label>
+                    <select asp-for="AdministrationSettings.KioskIdleSubTextTextStyle" class="form-select">
+                        <option value="None">@L["Regular"]</option>
+                        <option value="Bold">@L["Bold"]</option>
+                        <option value="Italic">@L["Italic"]</option>
+                        <option value="Bold,Italic">@L["BoldItalic"]</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-3 mt-1">
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskBackgroundColor" class="form-label">@L["KioskBackgroundColor"]</label>
+                    <div class="input-group">
+                        <input asp-for="AdministrationSettings.KioskBackgroundColor" type="color" class="form-control form-control-color kiosk-color-input" data-color-code-target="settingsKioskBackgroundColorCode" />
+                        <input id="settingsKioskBackgroundColorCode" type="text" value="@Model.AdministrationSettings.KioskBackgroundColor" class="form-control" readonly />
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskTextColor" class="form-label">@L["KioskTextColor"]</label>
+                    <div class="input-group">
+                        <input asp-for="AdministrationSettings.KioskTextColor" type="color" class="form-control form-control-color kiosk-color-input" data-color-code-target="settingsKioskTextColorCode" />
+                        <input id="settingsKioskTextColorCode" type="text" value="@Model.AdministrationSettings.KioskTextColor" class="form-control" readonly />
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="AdministrationSettings.KioskSubTextColor" class="form-label">@L["KioskSubTextColor"]</label>
+                    <div class="input-group">
+                        <input asp-for="AdministrationSettings.KioskSubTextColor" type="color" class="form-control form-control-color kiosk-color-input" data-color-code-target="settingsKioskSubTextColorCode" />
+                        <input id="settingsKioskSubTextColorCode" type="text" value="@Model.AdministrationSettings.KioskSubTextColor" class="form-control" readonly />
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <label for="kioskIdleNoteImage" class="form-label">@L["KioskIdleNoteImage"]</label>
+                <input id="kioskIdleNoteImage" name="kioskIdleNoteImage" type="file" accept="image/*" class="form-control" />
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(Model.AdministrationSettings.KioskIdleNoteImageUrl))
+            {
+                <div class="mt-3">
+                    <label class="form-label d-block">@L["CurrentKioskIdleNoteImage"]</label>
+                    <img src="@Model.AdministrationSettings.KioskIdleNoteImageUrl"
+                         alt="@L["KioskIdleNoteImage"]"
+                         style="max-width:260px;max-height:160px;object-fit:contain;border:1px solid var(--ps-border);border-radius:6px;padding:4px;"
+                         onerror="this.style.display='none'" />
+                    <div class="small text-muted mt-1">@Model.AdministrationSettings.KioskIdleNoteImageUrl</div>
+                    <button type="submit"
+                            form="removeKioskImageForm"
+                            class="btn btn-outline-danger btn-sm mt-2">
+                        @L["Remove"]
+                    </button>
+                </div>
+            }
+
+            <div class="mt-4 d-flex justify-content-end gap-2">
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#kioskPreviewModal"
+                        id="kioskPreviewButton">
+                    @L["Preview"]
+                </button>
+                <button type="submit" class="btn btn-primary">@L["Save"]</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="modal fade kiosk-preview-modal" id="kioskPreviewModal" tabindex="-1" aria-labelledby="kioskPreviewModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="kioskPreviewModalLabel">@L["KioskPreview"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Close"]"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="kiosk-preview-resolution">800 x 1280</div>
+                    <div class="kiosk-preview-frame" id="kioskPreviewFrame">
+                        <img id="kioskPreviewImage" class="kiosk-preview-image" alt="@L["KioskIdleNoteImage"]" />
+                        <div id="kioskPreviewNote" class="kiosk-preview-note"></div>
+                        <div id="kioskPreviewSubText" class="kiosk-preview-sub-text"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form id="removeKioskImageForm" asp-action="RemoveKioskImage" method="post">
+        @Html.AntiForgeryToken()
+    </form>
+}
+else if (activeTab == "note")
+{
+    <form method="get" class="row g-2 align-items-end mb-3">
+        <input type="hidden" name="activeTab" value="note" />
+        <div class="col-md-4">
+            <label class="form-label">@L["Employee"]</label>
+            <input type="text" name="noteSearch" value="@Model.NoteSearch" class="form-control" placeholder="@L["Employee"]" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">@L["Status"]</label>
+            <select name="noteStatus" class="form-select">
+                <option value="all" selected="@(Model.NoteStatus == "all" ? "selected" : null)">@L["All"]</option>
+                <option value="active" selected="@(Model.NoteStatus == "active" ? "selected" : null)">@L["Active"]</option>
+                <option value="future" selected="@(Model.NoteStatus == "future" ? "selected" : null)">@L["Future"]</option>
+                <option value="expired" selected="@(Model.NoteStatus == "expired" ? "selected" : null)">@L["Expired"]</option>
+                <option value="empty" selected="@(Model.NoteStatus == "empty" ? "selected" : null)">@L["WithoutNote"]</option>
+            </select>
+        </div>
+        <div class="col-md-5 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill">@L["Filter"]</button>
+            <a asp-action="Index" asp-route-activeTab="note" class="btn btn-outline-secondary">@L["Reset"]</a>
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addEmployeeNoteModal">
+                @L["AddNote"]
+            </button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>@L["Employee"]</th>
+                    <th>@L["PersonalId"]</th>
+                    <th>@L["EmployeeKioskNote"]</th>
+                    <th>@L["KioskNoteValidFrom"]</th>
+                    <th>@L["KioskNoteValidTo"]</th>
+                    <th class="text-end">@L["Actions"]</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var employee in Model.NoteEmployees)
+            {
+                <tr>
+                    <form asp-action="SaveEmployeeNote" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="employeeId" value="@employee.Id" />
+                        <input type="hidden" name="noteSearch" value="@Model.NoteSearch" />
+                        <input type="hidden" name="noteStatus" value="@Model.NoteStatus" />
+                        <td>@employee.FullName</td>
+                        <td>@employee.PersonalId</td>
+                        <td style="min-width: 280px;">
+                            <textarea name="kioskNote" class="form-control" rows="2" required>@employee.KioskNote</textarea>
+                        </td>
+                        <td>
+                            <input type="date" name="kioskNoteValidFrom" value="@employee.KioskNoteValidFrom?.ToString("yyyy-MM-dd")" class="form-control" required />
+                        </td>
+                        <td>
+                            <input type="date" name="kioskNoteValidTo" value="@employee.KioskNoteValidTo?.ToString("yyyy-MM-dd")" class="form-control" required />
+                        </td>
+                        <td class="text-end">
+                            <div class="inline-actions justify-content-end">
+                                <button type="submit" class="btn btn-sm btn-success">@L["Save"]</button>
+                                <a asp-controller="Employees" asp-action="Edit" asp-route-id="@employee.Id" asp-route-activeTab="notes" class="btn btn-sm btn-outline-primary">@L["Open"]</a>
+                            </div>
+                        </td>
+                    </form>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="modal fade" id="addEmployeeNoteModal" tabindex="-1" aria-labelledby="addEmployeeNoteModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <form asp-action="SaveEmployeeNotes" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="noteSearch" value="@Model.NoteSearch" />
+                    <input type="hidden" name="noteStatus" value="@Model.NoteStatus" />
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="addEmployeeNoteModalLabel">@L["AddNote"]</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Cancel"]"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row g-2 align-items-end mb-3">
+                            <div class="col-md-4">
+                                <label for="noteDepartmentId" class="form-label">@L["BulkPickByDepartment"]</label>
+                                <select id="noteDepartmentId" class="form-select">
+                                    <option value="">-- @L["SelectDepartment"] --</option>
+                                    @foreach (var department in Model.Departments)
+                                    {
+                                        <option value="@department.Id">@department.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="noteSubDepartmentId" class="form-label">@L["SubDepartment"]</label>
+                                <select id="noteSubDepartmentId" class="form-select">
+                                    <option value="">-- @L["SelectSubDepartment"] --</option>
+                                    @foreach (var subDepartment in Model.SubDepartments)
+                                    {
+                                        <option value="@subDepartment.Id" data-department-id="@(subDepartment.DepartmentId?.ToString() ?? string.Empty)">@subDepartment.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <button type="button" id="addDepartmentEmployeesToNote" class="btn btn-outline-primary w-100">
+                                    @L["AddMatchingEmployees"]
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <label for="noteEmployeeIds" class="form-label mb-0">@L["Employee"]</label>
+                                <button type="button" id="clearNoteEmployees" class="btn btn-sm btn-outline-secondary">@L["ClearAll"]</button>
+                            </div>
+                            <select id="noteEmployeeIds" name="employeeIds" class="form-select" multiple required>
+                                @foreach (var employee in Model.NoteAllEmployees)
+                                {
+                                    <option value="@employee.Id"
+                                            data-department-id="@(employee.DepartmentId?.ToString() ?? string.Empty)"
+                                            data-sub-department-id="@(employee.SubDepartmentId?.ToString() ?? string.Empty)"
+                                            data-is-active="@employee.IsActive.ToString().ToLowerInvariant()">
+                                        @employee.FullName (@employee.PersonalId)
+                                    </option>
+                                }
+                            </select>
+                            <div id="noteEmployeeSelectedCount" class="form-text">@string.Format(L["SelectedCount"].Value, 0)</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="bulkKioskNote" class="form-label">@L["EmployeeKioskNote"]</label>
+                            <textarea id="bulkKioskNote" name="kioskNote" class="form-control" rows="3" required></textarea>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="bulkKioskNoteValidFrom" class="form-label">@L["KioskNoteValidFrom"]</label>
+                                <input id="bulkKioskNoteValidFrom" name="kioskNoteValidFrom" type="date" class="form-control" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label for="bulkKioskNoteValidTo" class="form-label">@L["KioskNoteValidTo"]</label>
+                                <input id="bulkKioskNoteValidTo" name="kioskNoteValidTo" type="date" class="form-control" required />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                        <button type="submit" class="btn btn-primary">@L["Save"]</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
 
 @section Scripts {
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script>
         (function () {
             const enabled = document.getElementById('autoPunchOutEnabled');
@@ -341,6 +1682,254 @@ else if (activeTab == "administration")
 
             enabled.addEventListener('change', syncAutoPunchOutUi);
             syncAutoPunchOutUi();
+        })();
+
+        (function () {
+            document.querySelectorAll('.kiosk-color-input').forEach(input => {
+                const target = document.getElementById(input.dataset.colorCodeTarget);
+                const sync = () => {
+                    if (target) target.value = input.value;
+                };
+                sync();
+                input.addEventListener('input', sync);
+                input.addEventListener('change', sync);
+            });
+        })();
+
+        (function () {
+            const previewModal = document.getElementById('kioskPreviewModal');
+            const previewFrame = document.getElementById('kioskPreviewFrame');
+            const previewImage = document.getElementById('kioskPreviewImage');
+            const previewNote = document.getElementById('kioskPreviewNote');
+            const previewSubText = document.getElementById('kioskPreviewSubText');
+            if (!previewModal || !previewFrame || !previewImage || !previewNote || !previewSubText) return;
+
+            const currentImageUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.AdministrationSettings.KioskIdleNoteImageUrl ?? string.Empty));
+            const fileInput = document.getElementById('kioskIdleNoteImage');
+            let selectedImageUrl = '';
+
+            function getField(name) {
+                return document.querySelector(`[name="${name}"]`);
+            }
+
+            function getValue(name, fallback) {
+                const field = getField(name);
+                return field && field.value ? field.value : fallback;
+            }
+
+            function getFontFamily(value) {
+                return !value || value === 'Default'
+                    ? 'system-ui, -apple-system, "Segoe UI", sans-serif'
+                    : value;
+            }
+
+            function getFontStyle(value) {
+                return {
+                    weight: value && value.indexOf('Bold') >= 0 ? '700' : '400',
+                    style: value && value.indexOf('Italic') >= 0 ? 'italic' : 'normal'
+                };
+            }
+
+            function getScaledFontSize(name, fallback) {
+                const rawSize = parseInt(getValue(name, fallback), 10);
+                const scale = previewFrame.clientWidth > 0 ? previewFrame.clientWidth / 800 : 0.5;
+                return `${Math.max(8, Math.round((Number.isFinite(rawSize) ? rawSize : parseInt(fallback, 10)) * scale))}px`;
+            }
+
+            function applyTextStyle(element, familyName, sizeName, styleName, colorName, defaultSize, defaultColor) {
+                const style = getFontStyle(getValue(styleName, 'None'));
+                element.style.color = getValue(colorName, defaultColor);
+                element.style.fontFamily = getFontFamily(getValue(familyName, 'Default'));
+                element.style.fontSize = getScaledFontSize(sizeName, defaultSize);
+                element.style.fontStyle = style.style;
+                element.style.fontWeight = style.weight;
+            }
+
+            function updateKioskPreview() {
+                previewFrame.style.backgroundColor = getValue('AdministrationSettings.KioskBackgroundColor', '#1c1c1c');
+
+                previewNote.textContent = getValue('AdministrationSettings.KioskIdleNote', '');
+                previewSubText.textContent = getValue('AdministrationSettings.KioskIdleSubText', '');
+
+                applyTextStyle(
+                    previewNote,
+                    'AdministrationSettings.KioskIdleNoteFontFamily',
+                    'AdministrationSettings.KioskIdleNoteFontSize',
+                    'AdministrationSettings.KioskIdleNoteTextStyle',
+                    'AdministrationSettings.KioskTextColor',
+                    '34',
+                    '#ffffff');
+
+                applyTextStyle(
+                    previewSubText,
+                    'AdministrationSettings.KioskIdleSubTextFontFamily',
+                    'AdministrationSettings.KioskIdleSubTextFontSize',
+                    'AdministrationSettings.KioskIdleSubTextTextStyle',
+                    'AdministrationSettings.KioskSubTextColor',
+                    '14',
+                    '#c1c1c1');
+
+                const imageUrl = selectedImageUrl || currentImageUrl;
+                if (imageUrl) {
+                    previewImage.src = imageUrl;
+                    previewImage.style.display = 'block';
+                } else {
+                    previewImage.removeAttribute('src');
+                    previewImage.style.display = 'none';
+                }
+            }
+
+            fileInput?.addEventListener('change', function () {
+                if (selectedImageUrl) {
+                    URL.revokeObjectURL(selectedImageUrl);
+                    selectedImageUrl = '';
+                }
+
+                if (fileInput.files && fileInput.files[0]) {
+                    selectedImageUrl = URL.createObjectURL(fileInput.files[0]);
+                }
+
+                updateKioskPreview();
+            });
+
+            document.querySelectorAll('[name^="AdministrationSettings.Kiosk"]').forEach(field => {
+                field.addEventListener('input', updateKioskPreview);
+                field.addEventListener('change', updateKioskPreview);
+            });
+
+            previewModal.addEventListener('shown.bs.modal', updateKioskPreview);
+            window.addEventListener('resize', updateKioskPreview);
+        })();
+
+        (function () {
+            if (!window.jQuery || typeof jQuery.fn.select2 !== 'function') return;
+
+            const $employees = $('#noteEmployeeIds');
+            if (!$employees.length) return;
+
+            $employees.select2({
+                width: '100%',
+                dropdownParent: $('#addEmployeeNoteModal'),
+                placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["SelectEmployees"].Value))
+            });
+
+            const departmentSelect = document.getElementById('noteDepartmentId');
+            const subDepartmentSelect = document.getElementById('noteSubDepartmentId');
+            const addDepartmentEmployees = document.getElementById('addDepartmentEmployeesToNote');
+            const clearNoteEmployees = document.getElementById('clearNoteEmployees');
+            const employeeSelect = document.getElementById('noteEmployeeIds');
+            const selectedCount = document.getElementById('noteEmployeeSelectedCount');
+            const selectedCountTemplate = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["SelectedCount"].Value));
+
+            function clearSelectedEmployees() {
+                if (!employeeSelect) return;
+
+                Array.from(employeeSelect.options).forEach(option => {
+                    option.selected = false;
+                });
+
+                $employees.trigger('change');
+                updateSelectedCount();
+            }
+
+            function updateSelectedCount() {
+                if (!selectedCount || !employeeSelect) return;
+                selectedCount.textContent = selectedCountTemplate.replace('{0}', employeeSelect.selectedOptions.length);
+            }
+
+            function syncSubDepartments() {
+                if (!departmentSelect || !subDepartmentSelect) return;
+
+                const departmentId = departmentSelect.value;
+                Array.from(subDepartmentSelect.options).forEach(option => {
+                    if (!option.value) {
+                        option.hidden = false;
+                        return;
+                    }
+
+                    const visible = !departmentId || option.dataset.departmentId === departmentId;
+                    option.hidden = !visible;
+                    if (!visible && option.selected) {
+                        option.selected = false;
+                    }
+                });
+            }
+
+            addDepartmentEmployees?.addEventListener('click', function () {
+                const departmentId = departmentSelect?.value;
+                const subDepartmentId = subDepartmentSelect?.value;
+                if ((!departmentId && !subDepartmentId) || !employeeSelect) return;
+
+                const selectedIds = new Set(Array.from(employeeSelect.selectedOptions).map(option => option.value));
+                Array.from(employeeSelect.options).forEach(option => {
+                    if (option.dataset.isActive !== 'true') return;
+
+                    const matchesDepartment = !subDepartmentId && departmentId && option.dataset.departmentId === departmentId;
+                    const matchesSubDepartment = subDepartmentId && option.dataset.subDepartmentId === subDepartmentId;
+                    if (matchesDepartment || matchesSubDepartment) {
+                        selectedIds.add(option.value);
+                    }
+                });
+
+                Array.from(employeeSelect.options).forEach(option => {
+                    option.selected = selectedIds.has(option.value);
+                });
+
+                $employees.trigger('change');
+                updateSelectedCount();
+            });
+
+            departmentSelect?.addEventListener('change', syncSubDepartments);
+            clearNoteEmployees?.addEventListener('click', clearSelectedEmployees);
+            document.getElementById('addEmployeeNoteModal')?.addEventListener('hidden.bs.modal', function () {
+                clearSelectedEmployees();
+                if (departmentSelect) departmentSelect.value = '';
+                if (subDepartmentSelect) subDepartmentSelect.value = '';
+                syncSubDepartments();
+            });
+            $employees.on('change', updateSelectedCount);
+            syncSubDepartments();
+            updateSelectedCount();
+        })();
+
+        (function () {
+            const notifyUsers = document.getElementById('mailNotifyUsers');
+            const notifyUsersCount = document.getElementById('mailNotifyUsersCount');
+            const recipientsLabel = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Recipients"].Value));
+            if (!notifyUsers || !notifyUsersCount) return;
+            const checkboxes = Array.from(notifyUsers.querySelectorAll('input[type="checkbox"]'));
+
+            function updateMailNotifyUsers() {
+                let count = 0;
+                checkboxes.forEach(input => {
+                    const mark = input.closest('.mail-recipient-option')?.querySelector('.mail-recipient-mark');
+                    if (mark) {
+                        mark.textContent = input.checked ? '☑' : '☐';
+                    }
+
+                    if (input.checked) {
+                        count++;
+                    }
+                });
+
+                notifyUsersCount.textContent = `${count} ${recipientsLabel}`;
+            }
+
+            checkboxes.forEach(input => {
+                input.addEventListener('change', updateMailNotifyUsers);
+            });
+
+            notifyUsers.querySelectorAll('.mail-recipient-option').forEach(option => {
+                option.addEventListener('keydown', event => {
+                    if (event.key !== ' ' && event.key !== 'Enter') return;
+                    event.preventDefault();
+                    const input = option.querySelector('input[type="checkbox"]');
+                    if (!input) return;
+                    input.checked = !input.checked;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            });
+            updateMailNotifyUsers();
         })();
     </script>
 }

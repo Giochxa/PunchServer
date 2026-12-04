@@ -1,0 +1,41 @@
+@model PunchServerMVC.Models.ViewModels.SubDepartmentFormViewModel
+
+@{
+    ViewData["Title"] = L["EditSubDepartment"];
+}
+
+<h2>@L["EditSubDepartment"]</h2>
+
+<form asp-action="Edit" method="post">
+    <input type="hidden" asp-for="SubDepartment.Id" />
+    <input type="hidden" asp-for="SubDepartment.CreatedAt" />
+
+    <div class="mb-3">
+        <label asp-for="SubDepartment.Name" class="form-label">@L["Name"]</label>
+        <input asp-for="SubDepartment.Name" class="form-control" />
+        <span asp-validation-for="SubDepartment.Name" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="SubDepartment.Description" class="form-label">@L["Description"]</label>
+        <input asp-for="SubDepartment.Description" class="form-control" />
+        <span asp-validation-for="SubDepartment.Description" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="SubDepartment.DepartmentId" class="form-label">@L["Department"]</label>
+        <select asp-for="SubDepartment.DepartmentId" class="form-select"
+                asp-items="@(new SelectList(Model.Departments, "Id", "Name", Model.SubDepartment.DepartmentId))">
+            <option value="">-- @L["SelectDepartment"] --</option>
+        </select>
+        <span asp-validation-for="SubDepartment.DepartmentId" class="text-danger"></span>
+    </div>
+
+    <div class="form-check">
+        <input asp-for="SubDepartment.IsActive" class="form-check-input" />
+        <label asp-for="SubDepartment.IsActive" class="form-check-label">@L["IsActive"]</label>
+    </div>
+
+    <button type="submit" class="btn btn-primary mt-3">@L["Update"]</button>
+    <a asp-controller="Settings" asp-action="Index" asp-route-activeTab="subdepartments" class="btn btn-secondary mt-3">@L["Cancel"]</a>
+</form>

@@ -4,16 +4,21 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using LiteDB;
+using Microsoft.Data.Sqlite;
 using PunchServerMVC.Models;
 using PunchServerMVC.Models.ViewModels;
 
 namespace PunchServerMVC.Data
 {
-    public class PunchRepository : IRepository
+    public class PunchRepository : IRepository, IDisposable
     {
         private const string DatabaseFileName = "Punchdata.db";
+        private const string AuthDatabaseFileName = "Auth.db";
         private static readonly string DatabaseFolderPath = Path.Combine(AppContext.BaseDirectory, "Punchdata");
         private static readonly string DatabasePath = ResolveDatabasePath();
+        private static readonly string AuthDatabasePath = Path.Combine(DatabaseFolderPath, AuthDatabaseFileName);
+        private static readonly string AuthDatabaseWalPath = AuthDatabasePath + "-wal";
+        private static readonly string AuthDatabaseShmPath = AuthDatabasePath + "-shm";
         private static readonly string DatabaseLogPath = Path.Combine(DatabaseFolderPath, "Punchdata-log.db");
         private static readonly string BackupFolderPath = Path.Combine(DatabaseFolderPath, "Backup");
         private readonly LiteDatabase _db;
@@ -26,13 +31,15 @@ namespace PunchServerMVC.Data
             var employees = _db.GetCollection<Employee>();
             employees.EnsureIndex(e => e.PersonalId, unique: true);
             employees.EnsureIndex(e => e.UniqueId, unique: true);
+            EnsureDefaultPayType(employees);
 
             var holidays = _db.GetCollection<Holiday>("holidays");
             holidays.EnsureIndex(h => h.Date, unique: true);
 
             var vacationTypes = _db.GetCollection<VacationType>("vacationTypes");
             vacationTypes.EnsureIndex(v => v.Name, unique: true);
-            vacationTypes.EnsureIndex(v => v.Abbreviation, unique: true);
+            // Remove the legacy unique index so vacation types can share abbreviations.
+            vacationTypes.DropIndex(nameof(VacationType.Abbreviation));
 
             var vacations = _db.GetCollection<Vacation>("vacations");
             vacations.EnsureIndex(v => v.EmployeeId);
@@ -47,6 +54,52 @@ namespace PunchServerMVC.Data
 
             var autoPunchOutRunLogs = _db.GetCollection<AutoPunchOutRunLog>("autoPunchOutRunLogs");
             autoPunchOutRunLogs.EnsureIndex(r => r.StartedAt);
+
+            var kioskDevices = _db.GetCollection<KioskDevice>("kioskDevices");
+            kioskDevices.EnsureIndex(k => k.DeviceId, unique: true);
+            kioskDevices.EnsureIndex(k => k.LastSeenAtUtc);
+
+            var kioskNotificationLogs = _db.GetCollection<KioskNotificationLog>("kioskNotificationLogs");
+            kioskNotificationLogs.EnsureIndex(l => l.TimestampUtc);
+            kioskNotificationLogs.EnsureIndex(l => l.DeviceId);
+
+            var telegramChatRequests = _db.GetCollection<TelegramChatRequest>("telegramChatRequests");
+            telegramChatRequests.EnsureIndex(r => r.ChatId, unique: true);
+            telegramChatRequests.EnsureIndex(r => r.LastSeenAtUtc);
+
+            var appStartupLogs = _db.GetCollection<AppStartupLog>("appStartupLogs");
+            appStartupLogs.EnsureIndex(l => l.StartedAt);
+
+            var hourAdjustments = _db.GetCollection<HourAdjustment>("hourAdjustments");
+            hourAdjustments.EnsureIndex(a => a.EmployeeId);
+            hourAdjustments.EnsureIndex(a => a.Date);
+
+            var varianceResolutions = _db.GetCollection<VarianceResolution>("varianceResolutions");
+            varianceResolutions.EnsureIndex(r => r.EmployeeId);
+            varianceResolutions.EnsureIndex(r => r.Date);
+
+            var subDepartments = _db.GetCollection<SubDepartment>("subDepartments");
+            subDepartments.EnsureIndex(s => s.DepartmentId);
+        }
+
+        public void Dispose()
+        {
+            _db.Dispose();
+        }
+
+        private static void EnsureDefaultPayType(ILiteCollection<Employee> employees)
+        {
+            foreach (var employee in employees.FindAll())
+            {
+                if (string.Equals(employee.PayType, "HourlyPay", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(employee.PayType, "FixedWithOvertime", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                employee.PayType = "FixedSalary";
+                employees.Update(employee);
+            }
         }
 
         private static string ResolveDatabasePath()
@@ -78,6 +131,7 @@ namespace PunchServerMVC.Data
             Directory.CreateDirectory(BackupFolderPath);
 
             _db.Checkpoint();
+            CheckpointAuthDatabase();
 
             var backupPath = Path.Combine(
                 BackupFolderPath,
@@ -88,8 +142,31 @@ namespace PunchServerMVC.Data
 
             AddFileToArchive(archive, DatabasePath, DatabaseFileName);
             AddFileToArchive(archive, DatabaseLogPath, Path.GetFileName(DatabaseLogPath));
+            AddFileToArchive(archive, AuthDatabasePath, AuthDatabaseFileName);
+            AddFileToArchive(archive, AuthDatabaseWalPath, Path.GetFileName(AuthDatabaseWalPath));
+            AddFileToArchive(archive, AuthDatabaseShmPath, Path.GetFileName(AuthDatabaseShmPath));
 
             return backupPath;
+        }
+
+        private static void CheckpointAuthDatabase()
+        {
+            if (!File.Exists(AuthDatabasePath))
+                return;
+
+            var connectionStringBuilder = new SqliteConnectionStringBuilder
+            {
+                DataSource = AuthDatabasePath,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Cache = SqliteCacheMode.Shared
+            };
+
+            using var connection = new SqliteConnection(connectionStringBuilder.ToString());
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+            command.ExecuteNonQuery();
         }
 
         private static void AddFileToArchive(ZipArchive archive, string sourcePath, string entryName)
@@ -302,6 +379,36 @@ namespace PunchServerMVC.Data
 
         #endregion
 
+        #region SubDepartment Methods
+
+        public List<SubDepartment> GetSubDepartments()
+        {
+            return _db.GetCollection<SubDepartment>("subDepartments").FindAll().ToList();
+        }
+
+        public SubDepartment? GetSubDepartmentById(int id)
+        {
+            return _db.GetCollection<SubDepartment>("subDepartments").FindById(id);
+        }
+
+        public void AddSubDepartment(SubDepartment subDepartment)
+        {
+            _db.GetCollection<SubDepartment>("subDepartments").Insert(subDepartment);
+        }
+
+        public void UpdateSubDepartment(SubDepartment subDepartment)
+        {
+            subDepartment.UpdatedAt = DateTime.UtcNow;
+            _db.GetCollection<SubDepartment>("subDepartments").Update(subDepartment);
+        }
+
+        public void DeleteSubDepartment(int id)
+        {
+            _db.GetCollection<SubDepartment>("subDepartments").Delete(id);
+        }
+
+        #endregion
+
         #region Organisation Methods
 
         public List<Organisation> GetOrganisations()
@@ -335,7 +442,7 @@ namespace PunchServerMVC.Data
 
         public IEnumerable<Holiday> GetHolidays()
         {
-            return _db.GetCollection<Holiday>("holidays").FindAll();
+            return _db.GetCollection<Holiday>("holidays").FindAll().Select(NormalizeHoliday);
         }
 
         public IEnumerable<Holiday> GetHolidaysInRange(DateTime from, DateTime to)
@@ -344,12 +451,14 @@ namespace PunchServerMVC.Data
             var toDate = to.Date;
 
             return _db.GetCollection<Holiday>("holidays")
-                .Find(h => h.IsActive && h.Date >= fromDate && h.Date <= toDate);
+                .Find(h => h.IsActive && h.Date >= fromDate && h.Date <= toDate)
+                .Select(NormalizeHoliday);
         }
 
         public Holiday? GetHolidayById(int id)
         {
-            return _db.GetCollection<Holiday>("holidays").FindById(id);
+            var holiday = _db.GetCollection<Holiday>("holidays").FindById(id);
+            return holiday == null ? null : NormalizeHoliday(holiday);
         }
 
         public void AddHoliday(Holiday holiday)
@@ -367,6 +476,44 @@ namespace PunchServerMVC.Data
         public void DeleteHoliday(int id)
         {
             _db.GetCollection<Holiday>("holidays").Delete(id);
+        }
+
+        private static Holiday NormalizeHoliday(Holiday holiday)
+        {
+            if (string.IsNullOrWhiteSpace(holiday.KioskBackgroundColor))
+                holiday.KioskBackgroundColor = "#1c1c1c";
+
+            if (string.IsNullOrWhiteSpace(holiday.KioskTextColor))
+                holiday.KioskTextColor = "#ffffff";
+
+            if (string.IsNullOrWhiteSpace(holiday.KioskSubTextColor))
+                holiday.KioskSubTextColor = "#c1c1c1";
+
+            if (string.IsNullOrWhiteSpace(holiday.KioskIdleNoteFontFamily))
+                holiday.KioskIdleNoteFontFamily = "Default";
+
+            if (holiday.KioskIdleNoteFontSize <= 0)
+                holiday.KioskIdleNoteFontSize = 45;
+
+            if (string.IsNullOrWhiteSpace(holiday.KioskIdleNoteTextStyle))
+                holiday.KioskIdleNoteTextStyle = "Bold,Italic";
+
+            if (string.Equals(holiday.KioskIdleNoteTextStyle, "boldItalic", StringComparison.Ordinal))
+                holiday.KioskIdleNoteTextStyle = "Bold,Italic";
+
+            if (string.IsNullOrWhiteSpace(holiday.KioskIdleSubTextFontFamily))
+                holiday.KioskIdleSubTextFontFamily = "Default";
+
+            if (holiday.KioskIdleSubTextFontSize <= 0)
+                holiday.KioskIdleSubTextFontSize = 25;
+
+            if (string.IsNullOrWhiteSpace(holiday.KioskIdleSubTextTextStyle))
+                holiday.KioskIdleSubTextTextStyle = "None";
+
+            if (string.Equals(holiday.KioskIdleSubTextTextStyle, "normal", StringComparison.Ordinal))
+                holiday.KioskIdleSubTextTextStyle = "None";
+
+            return holiday;
         }
 
         #endregion
@@ -442,6 +589,172 @@ namespace PunchServerMVC.Data
 
         #endregion
 
+        #region Vacation Request Methods
+
+        public IEnumerable<VacationRequest> GetVacationRequests()
+        {
+            return _db.GetCollection<VacationRequest>("vacationRequests").FindAll();
+        }
+
+        public IEnumerable<VacationRequest> GetVacationRequestsInRange(DateTime from, DateTime to)
+        {
+            var fromDate = from.Date;
+            var toDate = to.Date;
+
+            return _db.GetCollection<VacationRequest>("vacationRequests")
+                .Find(r => r.StartDate <= toDate && r.EndDate >= fromDate);
+        }
+
+        public VacationRequest? GetVacationRequestById(int id)
+        {
+            return _db.GetCollection<VacationRequest>("vacationRequests").FindById(id);
+        }
+
+        public void AddVacationRequest(VacationRequest request)
+        {
+            request.StartDate = request.StartDate.Date;
+            request.EndDate = request.EndDate.Date;
+            _db.GetCollection<VacationRequest>("vacationRequests").Insert(request);
+        }
+
+        public void UpdateVacationRequest(VacationRequest request)
+        {
+            request.StartDate = request.StartDate.Date;
+            request.EndDate = request.EndDate.Date;
+            request.UpdatedAt = DateTime.UtcNow;
+            _db.GetCollection<VacationRequest>("vacationRequests").Update(request);
+        }
+
+        public void DeleteVacationRequest(int id)
+        {
+            _db.GetCollection<VacationRequest>("vacationRequests").Delete(id);
+        }
+
+        #endregion
+
+        #region Missing Punch Request Methods
+
+        public IEnumerable<MissingPunchRequest> GetMissingPunchRequests()
+        {
+            return _db.GetCollection<MissingPunchRequest>("missingPunchRequests").FindAll();
+        }
+
+        public IEnumerable<MissingPunchRequest> GetMissingPunchRequestsInRange(DateTime from, DateTime to)
+        {
+            var fromDate = from.Date;
+            var toExclusive = to.Date.AddDays(1);
+
+            return _db.GetCollection<MissingPunchRequest>("missingPunchRequests")
+                .Find(r => r.RequestedTimestamp >= fromDate && r.RequestedTimestamp < toExclusive);
+        }
+
+        public MissingPunchRequest? GetMissingPunchRequestById(int id)
+        {
+            return _db.GetCollection<MissingPunchRequest>("missingPunchRequests").FindById(id);
+        }
+
+        public void AddMissingPunchRequest(MissingPunchRequest request)
+        {
+            _db.GetCollection<MissingPunchRequest>("missingPunchRequests").Insert(request);
+        }
+
+        public void UpdateMissingPunchRequest(MissingPunchRequest request)
+        {
+            request.UpdatedAt = DateTime.UtcNow;
+            _db.GetCollection<MissingPunchRequest>("missingPunchRequests").Update(request);
+        }
+
+        public void DeleteMissingPunchRequest(int id)
+        {
+            _db.GetCollection<MissingPunchRequest>("missingPunchRequests").Delete(id);
+        }
+
+        #endregion
+
+        #region Hour Adjustment Methods
+
+        public IEnumerable<HourAdjustment> GetHourAdjustments()
+        {
+            return _db.GetCollection<HourAdjustment>("hourAdjustments").FindAll();
+        }
+
+        public IEnumerable<HourAdjustment> GetHourAdjustmentsInRange(DateTime from, DateTime to)
+        {
+            var fromDate = from.Date;
+            var toDate = to.Date;
+
+            return _db.GetCollection<HourAdjustment>("hourAdjustments")
+                .Find(a => a.Date >= fromDate && a.Date <= toDate);
+        }
+
+        public HourAdjustment? GetHourAdjustmentById(int id)
+        {
+            return _db.GetCollection<HourAdjustment>("hourAdjustments").FindById(id);
+        }
+
+        public HourAdjustment? GetHourAdjustment(int employeeId, DateTime date)
+        {
+            var adjustmentDate = date.Date;
+            return _db.GetCollection<HourAdjustment>("hourAdjustments")
+                .FindOne(a => a.EmployeeId == employeeId && a.Date == adjustmentDate);
+        }
+
+        public void AddHourAdjustment(HourAdjustment adjustment)
+        {
+            adjustment.Date = adjustment.Date.Date;
+            _db.GetCollection<HourAdjustment>("hourAdjustments").Insert(adjustment);
+        }
+
+        public void UpdateHourAdjustment(HourAdjustment adjustment)
+        {
+            adjustment.Date = adjustment.Date.Date;
+            _db.GetCollection<HourAdjustment>("hourAdjustments").Update(adjustment);
+        }
+
+        public void DeleteHourAdjustment(int id)
+        {
+            _db.GetCollection<HourAdjustment>("hourAdjustments").Delete(id);
+        }
+
+        #endregion
+
+        #region Variance Resolution Methods
+
+        public IEnumerable<VarianceResolution> GetVarianceResolutionsInRange(DateTime from, DateTime to)
+        {
+            var fromDate = from.Date;
+            var toDate = to.Date;
+            return _db.GetCollection<VarianceResolution>("varianceResolutions")
+                .Find(r => r.Date >= fromDate && r.Date <= toDate);
+        }
+
+        public VarianceResolution? GetVarianceResolution(int employeeId, DateTime date, string punchType)
+        {
+            var resolutionDate = date.Date;
+            var normalizedPunchType = punchType ?? string.Empty;
+            return _db.GetCollection<VarianceResolution>("varianceResolutions")
+                .FindOne(r => r.EmployeeId == employeeId && r.Date == resolutionDate && r.PunchType == normalizedPunchType);
+        }
+
+        public void AddVarianceResolution(VarianceResolution resolution)
+        {
+            resolution.Date = resolution.Date.Date;
+            _db.GetCollection<VarianceResolution>("varianceResolutions").Insert(resolution);
+        }
+
+        public void UpdateVarianceResolution(VarianceResolution resolution)
+        {
+            resolution.Date = resolution.Date.Date;
+            _db.GetCollection<VarianceResolution>("varianceResolutions").Update(resolution);
+        }
+
+        public void DeleteVarianceResolution(int id)
+        {
+            _db.GetCollection<VarianceResolution>("varianceResolutions").Delete(id);
+        }
+
+        #endregion
+
         #region Administration Methods
 
         public AdministrationSettings GetAdministrationSettings()
@@ -455,6 +768,39 @@ namespace PunchServerMVC.Data
 
                 if (settings.MissingInLookbackMinutes <= 0)
                     settings.MissingInLookbackMinutes = 120;
+
+                if (string.IsNullOrWhiteSpace(settings.KioskBackgroundColor))
+                    settings.KioskBackgroundColor = "#1c1c1c";
+
+                if (string.IsNullOrWhiteSpace(settings.KioskTextColor))
+                    settings.KioskTextColor = "#ffffff";
+
+                if (string.IsNullOrWhiteSpace(settings.KioskSubTextColor))
+                    settings.KioskSubTextColor = "#c1c1c1";
+
+                if (string.IsNullOrWhiteSpace(settings.KioskIdleNoteFontFamily))
+                    settings.KioskIdleNoteFontFamily = "Default";
+
+                if (settings.KioskIdleNoteFontSize <= 0)
+                    settings.KioskIdleNoteFontSize = 34;
+
+                if (string.IsNullOrWhiteSpace(settings.KioskIdleNoteTextStyle))
+                    settings.KioskIdleNoteTextStyle = "Bold";
+
+                if (string.IsNullOrWhiteSpace(settings.KioskIdleSubTextFontFamily))
+                    settings.KioskIdleSubTextFontFamily = "Default";
+
+                if (settings.KioskIdleSubTextFontSize <= 0)
+                    settings.KioskIdleSubTextFontSize = 14;
+
+                if (string.IsNullOrWhiteSpace(settings.KioskIdleSubTextTextStyle))
+                    settings.KioskIdleSubTextTextStyle = "None";
+
+                if (settings.SmtpPort <= 0)
+                    settings.SmtpPort = 587;
+
+                if (settings.KioskOfflineThresholdMinutes <= 0)
+                    settings.KioskOfflineThresholdMinutes = 5;
 
                 return settings;
             }
@@ -486,6 +832,121 @@ namespace PunchServerMVC.Data
         public void AddAutoPunchOutRunLog(AutoPunchOutRunLog runLog)
         {
             _db.GetCollection<AutoPunchOutRunLog>("autoPunchOutRunLogs").Insert(runLog);
+        }
+
+        public IEnumerable<KioskNotificationLog> GetKioskNotificationLogs(int take = 50)
+        {
+            return _db.GetCollection<KioskNotificationLog>("kioskNotificationLogs")
+                .FindAll()
+                .OrderByDescending(l => l.TimestampUtc)
+                .Take(take);
+        }
+
+        public void AddKioskNotificationLog(KioskNotificationLog log)
+        {
+            log.TimestampUtc = log.TimestampUtc == default ? DateTime.UtcNow : log.TimestampUtc;
+            _db.GetCollection<KioskNotificationLog>("kioskNotificationLogs").Insert(log);
+        }
+
+        public IEnumerable<AppStartupLog> GetAppStartupLogs(int take = 20)
+        {
+            return _db.GetCollection<AppStartupLog>("appStartupLogs")
+                .FindAll()
+                .OrderByDescending(l => l.StartedAt)
+                .Take(take);
+        }
+
+        public int GetAppStartupLogCount()
+        {
+            return _db.GetCollection<AppStartupLog>("appStartupLogs").Count();
+        }
+
+        public void AddAppStartupLog(AppStartupLog log)
+        {
+            log.StartedAt = log.StartedAt == default ? DateTime.Now : log.StartedAt;
+            _db.GetCollection<AppStartupLog>("appStartupLogs").Insert(log);
+        }
+
+        public IEnumerable<KioskDevice> GetKioskDevices()
+        {
+            return _db.GetCollection<KioskDevice>("kioskDevices")
+                .FindAll()
+                .OrderBy(d => string.IsNullOrWhiteSpace(d.DisplayNameOverride) ? d.DeviceName : d.DisplayNameOverride)
+                .ThenBy(d => d.DeviceId);
+        }
+
+        public KioskDevice? GetKioskDeviceByDeviceId(string deviceId)
+        {
+            var normalizedDeviceId = (deviceId ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(normalizedDeviceId))
+                return null;
+
+            return _db.GetCollection<KioskDevice>("kioskDevices")
+                .FindOne(d => d.DeviceId == normalizedDeviceId);
+        }
+
+        public void UpsertKioskDevice(KioskDevice kioskDevice)
+        {
+            kioskDevice.DeviceId = (kioskDevice.DeviceId ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(kioskDevice.DeviceId))
+                return;
+
+            var collection = _db.GetCollection<KioskDevice>("kioskDevices");
+            var existing = collection.FindOne(d => d.DeviceId == kioskDevice.DeviceId);
+            if (existing == null)
+            {
+                kioskDevice.CreatedAtUtc = kioskDevice.CreatedAtUtc == default ? DateTime.UtcNow : kioskDevice.CreatedAtUtc;
+                collection.Insert(kioskDevice);
+                return;
+            }
+
+            kioskDevice.Id = existing.Id;
+            kioskDevice.CreatedAtUtc = existing.CreatedAtUtc;
+            kioskDevice.UpdatedAtUtc = DateTime.UtcNow;
+            collection.Update(kioskDevice);
+        }
+
+        public IEnumerable<TelegramChatRequest> GetTelegramChatRequests()
+        {
+            return _db.GetCollection<TelegramChatRequest>("telegramChatRequests")
+                .FindAll()
+                .OrderBy(r => r.IsApproved)
+                .ThenByDescending(r => r.LastSeenAtUtc);
+        }
+
+        public TelegramChatRequest? GetTelegramChatRequestByChatId(string chatId)
+        {
+            var normalizedChatId = (chatId ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(normalizedChatId))
+                return null;
+
+            return _db.GetCollection<TelegramChatRequest>("telegramChatRequests")
+                .FindOne(r => r.ChatId == normalizedChatId);
+        }
+
+        public void UpsertTelegramChatRequest(TelegramChatRequest request)
+        {
+            request.ChatId = (request.ChatId ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(request.ChatId))
+                return;
+
+            var collection = _db.GetCollection<TelegramChatRequest>("telegramChatRequests");
+            var existing = collection.FindOne(r => r.ChatId == request.ChatId);
+            if (existing == null)
+            {
+                request.FirstSeenAtUtc = request.FirstSeenAtUtc == default ? DateTime.UtcNow : request.FirstSeenAtUtc;
+                request.LastSeenAtUtc = request.LastSeenAtUtc == default ? DateTime.UtcNow : request.LastSeenAtUtc;
+                collection.Insert(request);
+                return;
+            }
+
+            request.Id = existing.Id;
+            request.FirstSeenAtUtc = existing.FirstSeenAtUtc;
+            request.ApprovedAtUtc = request.IsApproved
+                ? existing.ApprovedAtUtc ?? request.ApprovedAtUtc ?? DateTime.UtcNow
+                : null;
+            request.LastSeenAtUtc = request.LastSeenAtUtc == default ? DateTime.UtcNow : request.LastSeenAtUtc;
+            collection.Update(request);
         }
 
         #endregion
@@ -550,6 +1011,11 @@ namespace PunchServerMVC.Data
                 .Where(v => employeeIds.Contains(v.EmployeeId))
                 .ToList();
 
+            var hourAdjustments = _db.GetCollection<HourAdjustment>("hourAdjustments")
+                .Find(a => a.Date >= firstDay && a.Date < nextMonthFirstDay)
+                .Where(a => employeeIds.Contains(a.EmployeeId))
+                .ToList();
+
             // Add punch entries (UPDATED to include PunchId and PunchType)
             foreach (var punch in punches)
             {
@@ -570,6 +1036,7 @@ namespace PunchServerMVC.Data
                     IsManualCreated = punch.IsManualCreated,
                     IsManualEdited = punch.IsManualEdited,
                     IsAutoPunchOut = punch.IsAutoPunchOut,
+                    IsWebPunch = punch.IsWebPunch,
                     PunchImageUrl = string.IsNullOrWhiteSpace(punch.ImageUrl) ? null : punch.ImageUrl,
                     PunchCreatedAt = punch.CreatedAt,
                     EmployeeName = employee?.FullName ?? "Unknown",
@@ -581,7 +1048,8 @@ namespace PunchServerMVC.Data
             foreach (var schedule in schedules)
             {
                 employeeLookup.TryGetValue(schedule.EmployeeId, out var employee);
-                var isNightShift = schedule.ShiftEnd < schedule.ShiftStart;
+                var isOvernightShift = schedule.ShiftEnd < schedule.ShiftStart;
+                var isNightShift = IsNightSchedule(schedule);
 
                 // Include one day before the month so overnight shifts that start in the
                 // previous month can still render their continuation on the first day here.
@@ -605,17 +1073,18 @@ namespace PunchServerMVC.Data
                                 IsPunch = false,
                                 ScheduleId = schedule.Id,
                                 ScheduleStart = schedule.ShiftStart,
-                                ScheduleEnd = isNightShift ? new TimeSpan(23, 59, 0) : schedule.ShiftEnd,
+                                ScheduleEnd = isOvernightShift ? new TimeSpan(23, 59, 0) : schedule.ShiftEnd,
                                 ScheduleType = schedule.ScheduleType,
                                 ScheduleNote = schedule.Note,
                                 IsNightShift = isNightShift,
+                                IsOvernightShift = isOvernightShift,
                                 IsScheduleContinuation = false,
                                 EmployeeName = employee?.FullName ?? "Unknown",
                                 EmployeeId = schedule.EmployeeId
                             });
                         }
 
-                        if (isNightShift)
+                        if (isOvernightShift)
                         {
                             var nextDate = date.AddDays(1);
                             if (nextDate >= firstDay && nextDate < nextMonthFirstDay)
@@ -633,6 +1102,7 @@ namespace PunchServerMVC.Data
                                     ScheduleType = schedule.ScheduleType,
                                     ScheduleNote = schedule.Note,
                                     IsNightShift = isNightShift,
+                                    IsOvernightShift = isOvernightShift,
                                     IsScheduleContinuation = true,
                                     EmployeeName = employee?.FullName ?? "Unknown",
                                     EmployeeId = schedule.EmployeeId
@@ -673,7 +1143,36 @@ namespace PunchServerMVC.Data
                 }
             }
 
+            foreach (var adjustment in hourAdjustments)
+            {
+                employeeLookup.TryGetValue(adjustment.EmployeeId, out var employee);
+                var date = adjustment.Date.Date;
+
+                if (!result.ContainsKey(date))
+                    result[date] = new List<CalendarEntry>();
+
+                result[date].Add(new CalendarEntry
+                {
+                    Date = date,
+                    IsHourAdjustment = true,
+                    HourAdjustmentId = adjustment.Id,
+                    OvertimeHours = adjustment.OvertimeHours,
+                    LateComingHours = adjustment.LateComingHours,
+                    HourAdjustmentNote = adjustment.Note,
+                    EmployeeName = employee?.FullName ?? "Unknown",
+                    EmployeeId = adjustment.EmployeeId
+                });
+            }
+
             return result;
+        }
+
+        private static bool IsNightSchedule(Schedule schedule)
+        {
+            var scheduleType = schedule.ScheduleType ?? string.Empty;
+            return schedule.ShiftEnd < schedule.ShiftStart ||
+                   scheduleType.Contains("night", StringComparison.OrdinalIgnoreCase) ||
+                   scheduleType.Contains("\u10E6\u10D0\u10DB", StringComparison.OrdinalIgnoreCase);
         }
 
         #endregion

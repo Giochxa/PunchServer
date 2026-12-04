@@ -361,3 +361,25 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local runtime data, credentials, and deployment output
+*.db
+*.db-wal
+*.db-shm
+*.zip
+*.p12
+*.key
+.env*
+!.env.playwright.example
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+certificate/
+Punchdata/
+publish-current/
+build-verify/
+.agents/
+.codex/
+wwwroot/punch_images/
+wwwroot/profile_images/
+wwwroot/kiosk_images/

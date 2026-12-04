@@ -1,6 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
+using PunchServer;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
 using PunchServerMVC.Models.ViewModels;
@@ -10,10 +16,14 @@ namespace PunchServerMVC.Controllers
     public class HolidaysController : Controller
     {
         private readonly IRepository _repo;
+        private readonly IStringLocalizer<SharedResource> _localizer;
+        private readonly IWebHostEnvironment _env;
 
-        public HolidaysController(IRepository repo)
+        public HolidaysController(IRepository repo, IStringLocalizer<SharedResource> localizer, IWebHostEnvironment env)
         {
             _repo = repo;
+            _localizer = localizer;
+            _env = env;
         }
 
         public IActionResult Index(int? year)
@@ -40,24 +50,38 @@ namespace PunchServerMVC.Controllers
             return View(new Holiday
             {
                 Date = DateTime.Today,
-                IsActive = true
+                IsActive = true,
+                KioskIdleNoteFontFamily = "Default",
+                KioskIdleNoteFontSize = 45,
+                KioskIdleNoteTextStyle = "Bold,Italic",
+                KioskIdleSubTextFontFamily = "Default",
+                KioskIdleSubTextFontSize = 25,
+                KioskIdleSubTextTextStyle = "None",
+                KioskBackgroundColor = "#1c1c1c",
+                KioskTextColor = "#ffffff",
+                KioskSubTextColor = "#c1c1c1"
             });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Create(Holiday model)
+        public IActionResult Create(Holiday model, IFormFile? kioskIdleNoteImage)
         {
             model.Date = model.Date.Date;
+            NormalizeHolidayKioskFields(model);
 
             if (_repo.GetHolidays().Any(h => h.Date.Date == model.Date.Date))
-                ModelState.AddModelError(nameof(Holiday.Date), "A holiday already exists for this date.");
+                ModelState.AddModelError(nameof(Holiday.Date), _localizer["HolidayAlreadyExistsForThisDate"].Value);
 
             if (!ModelState.IsValid)
                 return View(model);
 
+            if (kioskIdleNoteImage != null && kioskIdleNoteImage.Length > 0)
+                model.KioskIdleNoteImageUrl = SaveKioskImage(kioskIdleNoteImage);
+
             _repo.AddHoliday(model);
-            TempData["Success"] = "Holiday added successfully.";
+            CleanupKioskImages();
+            TempData["Success"] = _localizer["HolidayAddedSuccessfully"].Value;
             return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = model.Date.Year });
         }
 
@@ -69,20 +93,49 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Edit(Holiday model)
+        public IActionResult Edit(Holiday model, IFormFile? kioskIdleNoteImage, bool removeKioskImage = false)
         {
             model.Date = model.Date.Date;
+            NormalizeHolidayKioskFields(model);
 
             if (_repo.GetHolidays().Any(h => h.Id != model.Id && h.Date.Date == model.Date.Date))
-                ModelState.AddModelError(nameof(Holiday.Date), "A holiday already exists for this date.");
+                ModelState.AddModelError(nameof(Holiday.Date), _localizer["HolidayAlreadyExistsForThisDate"].Value);
 
             if (!ModelState.IsValid)
                 return View(model);
 
-            model.UpdatedAt = DateTime.UtcNow;
-            _repo.UpdateHoliday(model);
-            TempData["Success"] = "Holiday updated successfully.";
-            return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = model.Date.Year });
+            var holiday = _repo.GetHolidayById(model.Id);
+            if (holiday == null)
+                return NotFound();
+
+            holiday.Date = model.Date;
+            holiday.Name = model.Name;
+            holiday.Description = model.Description;
+            holiday.IsActive = model.IsActive;
+            holiday.KioskNoteActive = model.KioskNoteActive;
+            holiday.KioskIdleNote = model.KioskIdleNote;
+            holiday.KioskIdleSubText = model.KioskIdleSubText;
+            holiday.KioskIdleNoteFontFamily = model.KioskIdleNoteFontFamily;
+            holiday.KioskIdleNoteFontSize = model.KioskIdleNoteFontSize;
+            holiday.KioskIdleNoteTextStyle = model.KioskIdleNoteTextStyle;
+            holiday.KioskIdleSubTextFontFamily = model.KioskIdleSubTextFontFamily;
+            holiday.KioskIdleSubTextFontSize = model.KioskIdleSubTextFontSize;
+            holiday.KioskIdleSubTextTextStyle = model.KioskIdleSubTextTextStyle;
+            holiday.KioskBackgroundColor = model.KioskBackgroundColor;
+            holiday.KioskTextColor = model.KioskTextColor;
+            holiday.KioskSubTextColor = model.KioskSubTextColor;
+
+            if (removeKioskImage)
+                holiday.KioskIdleNoteImageUrl = null;
+
+            if (kioskIdleNoteImage != null && kioskIdleNoteImage.Length > 0)
+                holiday.KioskIdleNoteImageUrl = SaveKioskImage(kioskIdleNoteImage);
+
+            holiday.UpdatedAt = DateTime.UtcNow;
+            _repo.UpdateHoliday(holiday);
+            CleanupKioskImages();
+            TempData["Success"] = _localizer["HolidayUpdatedSuccessfully"].Value;
+            return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = holiday.Date.Year });
         }
 
         [HttpPost]
@@ -91,7 +144,8 @@ namespace PunchServerMVC.Controllers
         {
             var holiday = _repo.GetHolidayById(id);
             _repo.DeleteHoliday(id);
-            TempData["Success"] = "Holiday deleted successfully.";
+            CleanupKioskImages();
+            TempData["Success"] = _localizer["HolidayDeletedSuccessfully"].Value;
             return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = holiday?.Date.Year ?? DateTime.Today.Year });
         }
 
@@ -121,6 +175,19 @@ namespace PunchServerMVC.Controllers
                             Name = h.Name,
                             Description = h.Description,
                             IsActive = h.IsActive,
+                            KioskNoteActive = h.KioskNoteActive,
+                            KioskIdleNote = h.KioskIdleNote,
+                            KioskIdleSubText = h.KioskIdleSubText,
+                            KioskIdleNoteFontFamily = h.KioskIdleNoteFontFamily,
+                            KioskIdleNoteFontSize = h.KioskIdleNoteFontSize,
+                            KioskIdleNoteTextStyle = h.KioskIdleNoteTextStyle,
+                            KioskIdleSubTextFontFamily = h.KioskIdleSubTextFontFamily,
+                            KioskIdleSubTextFontSize = h.KioskIdleSubTextFontSize,
+                            KioskIdleSubTextTextStyle = h.KioskIdleSubTextTextStyle,
+                            KioskBackgroundColor = h.KioskBackgroundColor,
+                            KioskTextColor = h.KioskTextColor,
+                            KioskSubTextColor = h.KioskSubTextColor,
+                            KioskIdleNoteImageUrl = h.KioskIdleNoteImageUrl,
                             AlreadyExists = existingTargetDates.Contains(targetDate)
                         };
                     })
@@ -184,6 +251,19 @@ namespace PunchServerMVC.Controllers
                     Name = row.Name.Trim(),
                     Description = string.IsNullOrWhiteSpace(row.Description) ? null : row.Description.Trim(),
                     IsActive = row.IsActive,
+                    KioskNoteActive = row.KioskNoteActive,
+                    KioskIdleNote = row.KioskIdleNote,
+                    KioskIdleSubText = row.KioskIdleSubText,
+                    KioskIdleNoteFontFamily = NormalizeFontFamily(row.KioskIdleNoteFontFamily),
+                    KioskIdleNoteFontSize = NormalizeFontSize(row.KioskIdleNoteFontSize, 45),
+                    KioskIdleNoteTextStyle = NormalizeTextStyle(row.KioskIdleNoteTextStyle, "Bold,Italic"),
+                    KioskIdleSubTextFontFamily = NormalizeFontFamily(row.KioskIdleSubTextFontFamily),
+                    KioskIdleSubTextFontSize = NormalizeFontSize(row.KioskIdleSubTextFontSize, 25),
+                    KioskIdleSubTextTextStyle = NormalizeTextStyle(row.KioskIdleSubTextTextStyle, "None"),
+                    KioskBackgroundColor = NormalizeColor(row.KioskBackgroundColor, "#1c1c1c"),
+                    KioskTextColor = NormalizeColor(row.KioskTextColor, "#ffffff"),
+                    KioskSubTextColor = NormalizeColor(row.KioskSubTextColor, "#c1c1c1"),
+                    KioskIdleNoteImageUrl = row.KioskIdleNoteImageUrl,
                     CreatedAt = DateTime.UtcNow
                 });
 
@@ -196,7 +276,106 @@ namespace PunchServerMVC.Controllers
                 : $"Copied {added} holidays.";
 
             var redirectYear = includedRows.FirstOrDefault()?.Date.Year ?? model.TargetYear;
+            CleanupKioskImages();
             return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = redirectYear });
+        }
+
+        private void NormalizeHolidayKioskFields(Holiday holiday)
+        {
+            holiday.KioskBackgroundColor = NormalizeColor(holiday.KioskBackgroundColor, "#1c1c1c");
+            holiday.KioskTextColor = NormalizeColor(holiday.KioskTextColor, "#ffffff");
+            holiday.KioskSubTextColor = NormalizeColor(holiday.KioskSubTextColor, "#c1c1c1");
+            holiday.KioskIdleNoteFontFamily = NormalizeFontFamily(holiday.KioskIdleNoteFontFamily);
+            holiday.KioskIdleNoteFontSize = NormalizeFontSize(holiday.KioskIdleNoteFontSize, 45);
+            holiday.KioskIdleNoteTextStyle = NormalizeTextStyle(holiday.KioskIdleNoteTextStyle, "Bold,Italic");
+            holiday.KioskIdleSubTextFontFamily = NormalizeFontFamily(holiday.KioskIdleSubTextFontFamily);
+            holiday.KioskIdleSubTextFontSize = NormalizeFontSize(holiday.KioskIdleSubTextFontSize, 25);
+            holiday.KioskIdleSubTextTextStyle = NormalizeTextStyle(holiday.KioskIdleSubTextTextStyle, "None");
+        }
+
+        private static string NormalizeFontFamily(string? value)
+        {
+            return value is "Default" or "Arial" or "Segoe UI" or "Tahoma" or "Verdana" or "Georgia" or "Times New Roman" or "Courier New"
+                ? value
+                : "Default";
+        }
+
+        private static int NormalizeFontSize(int value, int fallback)
+        {
+            return value >= 8 && value <= 160 ? value : fallback;
+        }
+
+        private static string NormalizeTextStyle(string? value, string fallback = "None")
+        {
+            return value switch
+            {
+                "None" or "Bold" or "Italic" or "Bold,Italic" => value,
+                "normal" => "None",
+                "bold" => "Bold",
+                "italic" => "Italic",
+                "boldItalic" => "Bold,Italic",
+                _ => fallback
+            };
+        }
+
+        private static string NormalizeColor(string? value, string fallback)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return fallback;
+
+            var color = value.Trim();
+            if (color.Length != 7 || color[0] != '#')
+                return fallback;
+
+            for (var i = 1; i < color.Length; i++)
+            {
+                if (!Uri.IsHexDigit(color[i]))
+                    return fallback;
+            }
+
+            return color.ToLowerInvariant();
+        }
+
+        private string SaveKioskImage(IFormFile image)
+        {
+            var extension = Path.GetExtension(image.FileName);
+            var safeExtension = string.IsNullOrWhiteSpace(extension) ? ".jpg" : extension.ToLowerInvariant();
+            var fileName = $"kiosk_holiday_{DateTime.Now:yyyyMMdd_HHmmssfff}{safeExtension}";
+            var folder = Path.Combine(_env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"), "kiosk_images");
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, fileName);
+
+            using var stream = new FileStream(path, FileMode.Create);
+            image.CopyTo(stream);
+
+            return $"/kiosk_images/{fileName}";
+        }
+
+        private void CleanupKioskImages()
+        {
+            var folder = Path.Combine(_env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"), "kiosk_images");
+            if (!Directory.Exists(folder))
+                return;
+
+            var activeImageUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            AddKioskImage(activeImageUrls, _repo.GetAdministrationSettings().KioskIdleNoteImageUrl);
+
+            // Disabled notes still own their images and may be enabled later.
+            foreach (var holiday in _repo.GetHolidays())
+                AddKioskImage(activeImageUrls, holiday.KioskIdleNoteImageUrl);
+
+            foreach (var file in Directory.GetFiles(folder))
+            {
+                var url = "/kiosk_images/" + Path.GetFileName(file);
+                if (!activeImageUrls.Contains(url))
+                    System.IO.File.Delete(file);
+            }
+        }
+
+        private static void AddKioskImage(HashSet<string> imageUrls, string? imageUrl)
+        {
+            if (!string.IsNullOrWhiteSpace(imageUrl) && imageUrl.StartsWith("/kiosk_images/", StringComparison.OrdinalIgnoreCase))
+                imageUrls.Add(imageUrl);
         }
     }
 }

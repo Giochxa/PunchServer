@@ -1,19 +1,23 @@
 using Microsoft.AspNetCore.Mvc;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
+using PunchServerMVC.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace PunchServerMVC.Controllers
 {
     public class SchedulesController : Controller
     {
         private readonly IRepository _repo;
+        private readonly UserAccessService _userAccessService;
 
-        public SchedulesController(IRepository repo)
+        public SchedulesController(IRepository repo, UserAccessService userAccessService)
         {
             _repo = repo;
+            _userAccessService = userAccessService;
         }
 
         private void FillCalendarReturnViewBags(
@@ -194,12 +198,13 @@ namespace PunchServerMVC.Controllers
                 .ToList();
         }
 
-        private void FillCreateEditViewBags(int? currentEmployeeId = null)
+        private void FillCreateEditViewBags(int? currentEmployeeId = null, IEnumerable<Employee>? accessibleEmployees = null)
         {
             ViewBag.Templates = _repo.GetTemplates().ToList();
+            var employeeSource = accessibleEmployees ?? _repo.GetEmployees();
 
             // ✅ Only ACTIVE employees for schedule creation/edit
-            ViewBag.Employees = _repo.GetEmployees()
+            ViewBag.Employees = employeeSource
                 .Where(e => e.IsActive || (currentEmployeeId.HasValue && e.Id == currentEmployeeId.Value))
                 .ToList();
 
@@ -213,7 +218,7 @@ namespace PunchServerMVC.Controllers
             ViewBag.EmployeeLastSchedules = employeeLastSchedules;
         }
 
-        public IActionResult Index(int? employeeId, string? scheduleType, DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> Index(int? employeeId, string? scheduleType, DateTime? startDate, DateTime? endDate)
         {
             // ✅ Default to CURRENT WEEK (Monday–Sunday) when no dates provided
             if (!startDate.HasValue && !endDate.HasValue)
@@ -224,8 +229,14 @@ namespace PunchServerMVC.Controllers
                 endDate = startDate.Value.AddDays(6).Date; // Sunday
             }
 
-            var allSchedules = _repo.GetSchedules().ToList();
-            var employees = _repo.GetEmployees().ToList();
+            var employees = await _userAccessService.GetAccessibleEmployeesAsync(User);
+            var employeeIds = employees.Select(e => e.Id).ToHashSet();
+            if (employeeId.HasValue && !employeeIds.Contains(employeeId.Value))
+                return Forbid();
+
+            var allSchedules = _repo.GetSchedules()
+                .Where(s => employeeIds.Contains(s.EmployeeId))
+                .ToList();
 
             ViewBag.EmployeeNames = employees.ToDictionary(e => e.Id, e => e.FullName);
             ViewBag.AllEmployees = employees;
@@ -279,7 +290,7 @@ namespace PunchServerMVC.Controllers
         }
 
         // Optional preselect employee and/or startDate (used from Grid view "Add" button)
-        public IActionResult Create(
+        public async Task<IActionResult> Create(
             int? employeeId,
             DateTime? startDate,
             bool returnToCalendar = false,
@@ -289,7 +300,14 @@ namespace PunchServerMVC.Controllers
             int? calendarOrganisationId = null,
             int? calendarDepartmentId = null)
         {
-            FillCreateEditViewBags();
+            if (!CanManageSchedules())
+                return Forbid();
+
+            if (employeeId.HasValue && !await _userAccessService.CanAccessEmployeeAsync(User, employeeId.Value))
+                return Forbid();
+
+            var accessibleEmployees = await _userAccessService.GetAccessibleEmployeesAsync(User);
+            FillCreateEditViewBags(accessibleEmployees: accessibleEmployees);
             FillCalendarReturnViewBags(
                 returnToCalendar,
                 calendarMonth,
@@ -316,7 +334,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Create(
+        public async Task<IActionResult> Create(
             Schedule schedule,
             List<int> EmployeeIds,
             bool returnToCalendar = false,
@@ -326,16 +344,23 @@ namespace PunchServerMVC.Controllers
             int? calendarOrganisationId = null,
             int? calendarDepartmentId = null)
         {
+            if (!CanManageSchedules())
+                return Forbid();
+
             schedule.Note = string.IsNullOrWhiteSpace(schedule.Note) ? null : schedule.Note.Trim();
 
             // Safe parse Days (if none checked -> empty list)
             schedule.Days = Request.Form["Days"]
-                .Select(d => Enum.Parse<DayOfWeek>(d))
+                .Where(d => !string.IsNullOrWhiteSpace(d))
+                .Select(d => Enum.Parse<DayOfWeek>(d!))
                 .ToList();
 
             // ✅ Multi-employee support
             EmployeeIds ??= new List<int>();
             EmployeeIds = EmployeeIds.Distinct().ToList();
+            var accessibleEmployeeIds = await _userAccessService.GetAccessibleEmployeeIdsAsync(User);
+            if (EmployeeIds.Any(id => !accessibleEmployeeIds.Contains(id)))
+                return Forbid();
 
             if (EmployeeIds.Count == 0)
                 ModelState.AddModelError("EmployeeIds", "Please select at least one employee.");
@@ -356,7 +381,7 @@ namespace PunchServerMVC.Controllers
                 .ToDictionary(g => g.Key, g => g.Max(s => s.EndDate));
 
             // ✅ Only allow ACTIVE employees to be scheduled
-            var employees = _repo.GetEmployees().Where(e => e.IsActive).ToList();
+            var employees = _repo.GetEmployees().Where(e => e.IsActive && accessibleEmployeeIds.Contains(e.Id)).ToList();
             var employeeNames = employees.ToDictionary(e => e.Id, e => e.FullName);
             var employeeEmploymentStart = employees
                 .ToDictionary(e => e.Id, e => e.EmploymentStartDate);
@@ -422,7 +447,7 @@ namespace PunchServerMVC.Controllers
 
     if (!ModelState.IsValid)
     {
-        FillCreateEditViewBags();
+        FillCreateEditViewBags(accessibleEmployees: employees);
         FillCalendarReturnViewBags(
             returnToCalendar,
             calendarMonth,
@@ -503,7 +528,7 @@ namespace PunchServerMVC.Controllers
 }
 
 
-        public IActionResult Edit(
+        public async Task<IActionResult> Edit(
             int id,
             bool returnToCalendar = false,
             int? calendarMonth = null,
@@ -512,10 +537,15 @@ namespace PunchServerMVC.Controllers
             int? calendarOrganisationId = null,
             int? calendarDepartmentId = null)
         {
+            if (!CanManageSchedules())
+                return Forbid();
+
             var schedule = _repo.GetSchedules().FirstOrDefault(s => s.Id == id);
             if (schedule == null) return NotFound();
+            if (!await _userAccessService.CanAccessEmployeeAsync(User, schedule.EmployeeId))
+                return Forbid();
 
-            FillCreateEditViewBags(schedule.EmployeeId);
+            FillCreateEditViewBags(schedule.EmployeeId, await _userAccessService.GetAccessibleEmployeesAsync(User));
             FillCalendarReturnViewBags(
                 returnToCalendar,
                 calendarMonth,
@@ -528,7 +558,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Edit(
+        public async Task<IActionResult> Edit(
             int id,
             Schedule model,
             List<DayOfWeek> Days,
@@ -539,6 +569,12 @@ namespace PunchServerMVC.Controllers
             int? calendarOrganisationId = null,
             int? calendarDepartmentId = null)
         {
+            if (!CanManageSchedules())
+                return Forbid();
+
+            if (!await _userAccessService.CanAccessEmployeeAsync(User, model.EmployeeId))
+                return Forbid();
+
             if (model.StartDate > model.EndDate)
                 ModelState.AddModelError(string.Empty, "Start Date must be before or equal to End Date.");
 
@@ -558,7 +594,7 @@ namespace PunchServerMVC.Controllers
 
             if (!ModelState.IsValid)
             {
-                FillCreateEditViewBags(model.EmployeeId);
+                FillCreateEditViewBags(model.EmployeeId, await _userAccessService.GetAccessibleEmployeesAsync(User));
                 FillCalendarReturnViewBags(
                     returnToCalendar,
                     calendarMonth,
@@ -572,6 +608,8 @@ namespace PunchServerMVC.Controllers
 
             var schedule = _repo.GetSchedules().FirstOrDefault(s => s.Id == id);
             if (schedule == null) return NotFound();
+            if (!await _userAccessService.CanAccessEmployeeAsync(User, schedule.EmployeeId))
+                return Forbid();
 
             schedule.EmployeeId = model.EmployeeId;
             schedule.ScheduleTemplateId = model.ScheduleTemplateId;
@@ -582,7 +620,7 @@ namespace PunchServerMVC.Controllers
             schedule.Note = string.IsNullOrWhiteSpace(model.Note) ? null : model.Note.Trim();
             schedule.StartDate = model.StartDate;
             schedule.EndDate = model.EndDate;
-            schedule.Days = Days;
+            schedule.Days = model.Days;
 
             _repo.UpdateSchedule(schedule);
 
@@ -611,10 +649,57 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Delete(int id)
+        public async Task<IActionResult> Delete(int id)
         {
+            if (!CanManageSchedules())
+                return Forbid();
+
+            var schedule = _repo.GetSchedules().FirstOrDefault(s => s.Id == id);
+            if (schedule == null) return NotFound();
+            if (!await _userAccessService.CanAccessEmployeeAsync(User, schedule.EmployeeId))
+                return Forbid();
+
             _repo.DeleteSchedule(id);
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteSelected(List<int> scheduleIds)
+        {
+            if (!CanManageSchedules())
+                return Forbid();
+
+            scheduleIds ??= new List<int>();
+            scheduleIds = scheduleIds.Distinct().ToList();
+            if (scheduleIds.Count == 0)
+            {
+                TempData["Error"] = "Please select at least one schedule.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var schedules = _repo.GetSchedules()
+                .Where(s => scheduleIds.Contains(s.Id))
+                .ToList();
+
+            foreach (var schedule in schedules)
+            {
+                if (!await _userAccessService.CanAccessEmployeeAsync(User, schedule.EmployeeId))
+                    return Forbid();
+            }
+
+            foreach (var schedule in schedules)
+            {
+                _repo.DeleteSchedule(schedule.Id);
+            }
+
+            TempData["Success"] = $"Deleted {schedules.Count} schedule(s).";
+            return RedirectToAction(nameof(Index));
+        }
+
+        private bool CanManageSchedules()
+        {
+            return User.IsInRole(AuthRoles.Admin) || User.IsInRole(AuthRoles.HR);
         }
 
         [HttpPost]
@@ -628,6 +713,9 @@ namespace PunchServerMVC.Controllers
             int? calendarOrganisationId,
             int? calendarDepartmentId)
         {
+            if (!CanManageSchedules())
+                return Forbid();
+
             var schedule = _repo.GetSchedules().FirstOrDefault(s => s.Id == id);
             if (schedule == null)
             {
@@ -704,17 +792,24 @@ namespace PunchServerMVC.Controllers
             return date.Date.AddDays(-diff);
         }
 
-        public IActionResult Grid(DateTime? weekStart, int? employeeId, string? scheduleType, int? departmentId, string? scheduleStatus)
+        public async Task<IActionResult> Grid(DateTime? weekStart, int? employeeId, string? scheduleType, int? departmentId, string? scheduleStatus)
         {
             var ws = weekStart?.Date ?? GetWeekStartMonday(DateTime.Today);
             ws = GetWeekStartMonday(ws);
             var we = ws.AddDays(6);
 
             // ✅ show ACTIVE employees only
-            var allEmployees = _repo.GetEmployees()
+            var accessibleEmployees = await _userAccessService.GetAccessibleEmployeesAsync(User);
+            var accessibleEmployeeIds = accessibleEmployees.Select(e => e.Id).ToHashSet();
+            if (employeeId.HasValue && !accessibleEmployeeIds.Contains(employeeId.Value))
+                return Forbid();
+
+            var allEmployees = accessibleEmployees
                 .Where(e => e.IsActive && !e.DoesNotNeedSchedule)
                 .ToList();
-            var allSchedules = _repo.GetSchedules().ToList();
+            var allSchedules = _repo.GetSchedules()
+                .Where(s => accessibleEmployeeIds.Contains(s.EmployeeId))
+                .ToList();
 
             ViewBag.ScheduleTypes = allSchedules
                 .Select(s => s.ScheduleType)
@@ -771,7 +866,7 @@ namespace PunchServerMVC.Controllers
                     employeesToShow = employeesToShow.Where(e => !hasScheduleInView.ContainsKey(e.Id));
             }
 
-            var departments = _repo.GetDepartments().ToList();
+            var departments = await _userAccessService.GetAccessibleDepartmentsAsync(User);
             ViewBag.Departments = departments;
             ViewBag.SelectedDepartmentId = departmentId;
             ViewBag.HolidaysInWeek = _repo.GetHolidaysInRange(ws, we)

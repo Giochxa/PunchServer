@@ -23,6 +23,8 @@ namespace PunchServerMVC.Models
         [MaxLength(300)]
         public string? Notes { get; set; }
 
+        public int? VacationDays { get; set; }
+
         public bool IsActive { get; set; } = true;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -1,0 +1,338 @@
+@model PunchServerMVC.Models.Holiday
+
+<style>
+    .kiosk-preview-modal .modal-dialog {
+        max-width: min(92vw, 520px);
+    }
+
+    .kiosk-preview-resolution {
+        color: var(--ps-muted);
+        font-size: .85rem;
+        margin-bottom: .5rem;
+        text-align: center;
+    }
+
+    .kiosk-preview-frame {
+        aspect-ratio: 800 / 1280;
+        border: 1px solid var(--ps-border);
+        border-radius: 10px;
+        box-shadow: 0 .75rem 2rem rgba(0, 0, 0, .25);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        margin: 0 auto;
+        max-height: 78vh;
+        max-width: 100%;
+        overflow: hidden;
+        padding: 7% 7% 18%;
+        position: relative;
+        text-align: center;
+        width: min(100%, 400px);
+    }
+
+    .kiosk-preview-image {
+        display: none;
+        margin: 0 auto 2rem;
+        max-height: 42%;
+        max-width: 82%;
+        object-fit: contain;
+    }
+
+    .kiosk-preview-note {
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+        white-space: pre-wrap;
+    }
+
+    .kiosk-preview-sub-text {
+        bottom: 7%;
+        left: 7%;
+        line-height: 1.3;
+        margin-top: 1rem;
+        overflow-wrap: anywhere;
+        position: absolute;
+        right: 7%;
+        white-space: pre-wrap;
+    }
+</style>
+
+<div class="card mt-4">
+    <input asp-for="KioskIdleNoteImageUrl" type="hidden" />
+
+    <div class="card-header">
+        <strong>@L["Kiosk"]</strong>
+    </div>
+    <div class="card-body">
+        <div class="form-check mb-3">
+            <input asp-for="KioskNoteActive" class="form-check-input" />
+            <label asp-for="KioskNoteActive" class="form-check-label">@L["KioskNoteActive"]</label>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="KioskIdleNote" class="form-label">@L["KioskIdleNote"]</label>
+            <textarea asp-for="KioskIdleNote" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="KioskIdleNote" class="text-danger"></span>
+        </div>
+
+        <div class="row g-3 mt-1 mb-3">
+            <div class="col-12">
+                <strong>@L["KioskIdleNoteTypography"]</strong>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskIdleNoteFontFamily" class="form-label">@L["Font"]</label>
+                <select asp-for="KioskIdleNoteFontFamily" class="form-select">
+                    <option value="Default">@L["Default"]</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Segoe UI">Segoe UI</option>
+                    <option value="Tahoma">Tahoma</option>
+                    <option value="Verdana">Verdana</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskIdleNoteFontSize" class="form-label">@L["FontSize"]</label>
+                <input asp-for="KioskIdleNoteFontSize" type="number" min="8" max="160" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskIdleNoteTextStyle" class="form-label">@L["TextStyle"]</label>
+                <select asp-for="KioskIdleNoteTextStyle" class="form-select">
+                    <option value="None">@L["Regular"]</option>
+                    <option value="Bold">@L["Bold"]</option>
+                    <option value="Italic">@L["Italic"]</option>
+                    <option value="Bold,Italic">@L["BoldItalic"]</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="KioskIdleSubText" class="form-label">@L["KioskIdleSubText"]</label>
+            <textarea asp-for="KioskIdleSubText" class="form-control" rows="2"></textarea>
+            <span asp-validation-for="KioskIdleSubText" class="text-danger"></span>
+        </div>
+
+        <div class="row g-3 mt-1 mb-3">
+            <div class="col-12">
+                <strong>@L["KioskIdleSubTextTypography"]</strong>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskIdleSubTextFontFamily" class="form-label">@L["Font"]</label>
+                <select asp-for="KioskIdleSubTextFontFamily" class="form-select">
+                    <option value="Default">@L["Default"]</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Segoe UI">Segoe UI</option>
+                    <option value="Tahoma">Tahoma</option>
+                    <option value="Verdana">Verdana</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskIdleSubTextFontSize" class="form-label">@L["FontSize"]</label>
+                <input asp-for="KioskIdleSubTextFontSize" type="number" min="8" max="160" class="form-control" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskIdleSubTextTextStyle" class="form-label">@L["TextStyle"]</label>
+                <select asp-for="KioskIdleSubTextTextStyle" class="form-select">
+                    <option value="None">@L["Regular"]</option>
+                    <option value="Bold">@L["Bold"]</option>
+                    <option value="Italic">@L["Italic"]</option>
+                    <option value="Bold,Italic">@L["BoldItalic"]</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label asp-for="KioskBackgroundColor" class="form-label">@L["KioskBackgroundColor"]</label>
+                <div class="input-group">
+                    <input asp-for="KioskBackgroundColor" type="color" class="form-control form-control-color kiosk-color-input" data-color-code-target="holidayKioskBackgroundColorCode" />
+                    <input id="holidayKioskBackgroundColorCode" type="text" value="@Model.KioskBackgroundColor" class="form-control" readonly />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskTextColor" class="form-label">@L["KioskTextColor"]</label>
+                <div class="input-group">
+                    <input asp-for="KioskTextColor" type="color" class="form-control form-control-color kiosk-color-input" data-color-code-target="holidayKioskTextColorCode" />
+                    <input id="holidayKioskTextColorCode" type="text" value="@Model.KioskTextColor" class="form-control" readonly />
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="KioskSubTextColor" class="form-label">@L["KioskSubTextColor"]</label>
+                <div class="input-group">
+                    <input asp-for="KioskSubTextColor" type="color" class="form-control form-control-color kiosk-color-input" data-color-code-target="holidayKioskSubTextColorCode" />
+                    <input id="holidayKioskSubTextColorCode" type="text" value="@Model.KioskSubTextColor" class="form-control" readonly />
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-3">
+            <label for="kioskIdleNoteImage" class="form-label">@L["KioskIdleNoteImage"]</label>
+            <input id="kioskIdleNoteImage" name="kioskIdleNoteImage" type="file" accept="image/*" class="form-control" />
+            <div id="holidayKioskImagePreviewWrap" class="mt-3 d-none">
+                <label class="form-label d-block">@L["Preview"]</label>
+                <img id="holidayKioskImagePreview"
+                     alt="@L["KioskIdleNoteImage"]"
+                     style="max-width:260px;max-height:160px;object-fit:contain;border:1px solid var(--ps-border);border-radius:6px;padding:4px;" />
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.KioskIdleNoteImageUrl))
+        {
+            <div class="mt-3">
+                <label class="form-label d-block">@L["CurrentKioskIdleNoteImage"]</label>
+                <img src="@Model.KioskIdleNoteImageUrl"
+                     alt="@L["KioskIdleNoteImage"]"
+                     style="max-width:260px;max-height:160px;object-fit:contain;border:1px solid var(--ps-border);border-radius:6px;padding:4px;"
+                     onerror="this.style.display='none'" />
+                <div class="small text-muted mt-1">@Model.KioskIdleNoteImageUrl</div>
+                <button type="submit" name="removeKioskImage" value="true" class="btn btn-outline-danger btn-sm mt-2">
+                    @L["Remove"]
+                </button>
+            </div>
+        }
+
+        <div class="mt-4 text-end">
+            <button type="button"
+                    class="btn btn-outline-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#holidayKioskPreviewModal"
+                    id="holidayKioskPreviewButton">
+                @L["Preview"]
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade kiosk-preview-modal" id="holidayKioskPreviewModal" tabindex="-1" aria-labelledby="holidayKioskPreviewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="holidayKioskPreviewModalLabel">@L["KioskPreview"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Close"]"></button>
+            </div>
+            <div class="modal-body">
+                <div class="kiosk-preview-resolution">800 x 1280</div>
+                <div class="kiosk-preview-frame" id="holidayKioskPreviewFrame">
+                    <img id="holidayKioskPreviewFrameImage" class="kiosk-preview-image" alt="@L["KioskIdleNoteImage"]" />
+                    <div id="holidayKioskPreviewNote" class="kiosk-preview-note"></div>
+                    <div id="holidayKioskPreviewSubText" class="kiosk-preview-sub-text"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        document.querySelectorAll('.kiosk-color-input').forEach(input => {
+            const target = document.getElementById(input.dataset.colorCodeTarget);
+            const sync = () => {
+                if (target) target.value = input.value;
+            };
+            sync();
+            input.addEventListener('input', sync);
+            input.addEventListener('change', sync);
+        });
+
+        const imageInput = document.getElementById('kioskIdleNoteImage');
+        const previewWrap = document.getElementById('holidayKioskImagePreviewWrap');
+        const preview = document.getElementById('holidayKioskImagePreview');
+        const previewModal = document.getElementById('holidayKioskPreviewModal');
+        const previewFrame = document.getElementById('holidayKioskPreviewFrame');
+        const previewFrameImage = document.getElementById('holidayKioskPreviewFrameImage');
+        const previewNote = document.getElementById('holidayKioskPreviewNote');
+        const previewSubText = document.getElementById('holidayKioskPreviewSubText');
+        const currentImageUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.KioskIdleNoteImageUrl ?? string.Empty));
+        let selectedImageUrl = '';
+
+        function getField(name) {
+            return document.querySelector(`[name="${name}"]`);
+        }
+
+        function getValue(name, fallback) {
+            const field = getField(name);
+            return field && field.value ? field.value : fallback;
+        }
+
+        function getFontFamily(value) {
+            return !value || value === 'Default'
+                ? 'system-ui, -apple-system, "Segoe UI", sans-serif'
+                : value;
+        }
+
+        function getFontStyle(value) {
+            return {
+                weight: value && value.indexOf('Bold') >= 0 ? '700' : '400',
+                style: value && value.indexOf('Italic') >= 0 ? 'italic' : 'normal'
+            };
+        }
+
+        function getScaledFontSize(name, fallback) {
+            const rawSize = parseInt(getValue(name, fallback), 10);
+            const scale = previewFrame && previewFrame.clientWidth > 0 ? previewFrame.clientWidth / 800 : 0.5;
+            return `${Math.max(8, Math.round((Number.isFinite(rawSize) ? rawSize : parseInt(fallback, 10)) * scale))}px`;
+        }
+
+        function applyTextStyle(element, familyName, sizeName, styleName, colorName, defaultSize, defaultColor) {
+            const style = getFontStyle(getValue(styleName, 'None'));
+            element.style.color = getValue(colorName, defaultColor);
+            element.style.fontFamily = getFontFamily(getValue(familyName, 'Default'));
+            element.style.fontSize = getScaledFontSize(sizeName, defaultSize);
+            element.style.fontStyle = style.style;
+            element.style.fontWeight = style.weight;
+        }
+
+        function updateHolidayKioskPreview() {
+            if (!previewFrame || !previewFrameImage || !previewNote || !previewSubText) return;
+
+            previewFrame.style.backgroundColor = getValue('KioskBackgroundColor', '#1c1c1c');
+            previewNote.textContent = getValue('KioskIdleNote', '');
+            previewSubText.textContent = getValue('KioskIdleSubText', '');
+
+            applyTextStyle(previewNote, 'KioskIdleNoteFontFamily', 'KioskIdleNoteFontSize', 'KioskIdleNoteTextStyle', 'KioskTextColor', '45', '#ffffff');
+            applyTextStyle(previewSubText, 'KioskIdleSubTextFontFamily', 'KioskIdleSubTextFontSize', 'KioskIdleSubTextTextStyle', 'KioskSubTextColor', '25', '#c1c1c1');
+
+            const imageUrl = selectedImageUrl || currentImageUrl;
+            if (imageUrl) {
+                previewFrameImage.src = imageUrl;
+                previewFrameImage.style.display = 'block';
+            } else {
+                previewFrameImage.removeAttribute('src');
+                previewFrameImage.style.display = 'none';
+            }
+        }
+
+        if (!imageInput || !previewWrap || !preview) return;
+
+        imageInput.addEventListener('change', () => {
+            const file = imageInput.files && imageInput.files[0];
+            if (!file) {
+                preview.removeAttribute('src');
+                previewWrap.classList.add('d-none');
+                if (selectedImageUrl) {
+                    URL.revokeObjectURL(selectedImageUrl);
+                    selectedImageUrl = '';
+                }
+                updateHolidayKioskPreview();
+                return;
+            }
+
+            if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
+            selectedImageUrl = URL.createObjectURL(file);
+            preview.src = selectedImageUrl;
+            previewWrap.classList.remove('d-none');
+            updateHolidayKioskPreview();
+        });
+
+        document.querySelectorAll('[name^="Kiosk"]').forEach(field => {
+            field.addEventListener('input', updateHolidayKioskPreview);
+            field.addEventListener('change', updateHolidayKioskPreview);
+        });
+
+        previewModal?.addEventListener('shown.bs.modal', updateHolidayKioskPreview);
+        window.addEventListener('resize', updateHolidayKioskPreview);
+    })();
+</script>

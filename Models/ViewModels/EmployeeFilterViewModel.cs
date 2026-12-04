@@ -9,6 +9,7 @@ namespace PunchServerMVC.Models.ViewModels
         public int? OrganisationId { get; set; }
         public int? DepartmentId { get; set; }
         public bool? IsActive { get; set; }
+        public string? ValidIdStatus { get; set; }
 
         public List<Organisation> Organisations { get; set; } = new();
         public List<Department> Departments { get; set; } = new();

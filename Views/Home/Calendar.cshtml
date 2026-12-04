@@ -1,20 +1,131 @@
-@using PunchServerMVC.Models.ViewModels
+﻿@using PunchServerMVC.Models.ViewModels
 @model CalendarViewModel
 @inject Microsoft.AspNetCore.Mvc.IUrlHelper Url
 @using System.Collections
+@using System.Collections.Generic
+@using System.Globalization
 @using System.Linq
 
 @{
-    ViewData["Title"] = "Calendar View";
+    ViewData["Title"] = L["Calendar"];
     ViewBag.LoadJQueryInHead = true;
-    var monthName = new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy");
+    var selectedMonth = new DateTime(Model.Year, Model.Month, 1);
+    var monthName = $"{L[selectedMonth.ToString("MMMM", CultureInfo.InvariantCulture)].Value} {Model.Year}";
     var holidayMap = Model.Holidays.ToDictionary(h => h.Date.Date, h => h);
     var calendarPunchGraceMinutes = (ViewBag.CalendarPunchGraceMinutes as int?) ?? 15;
     var selectedEmployeeFilterText = Model.SelectedEmployeeId.HasValue
-        ? Model.Employees.FirstOrDefault(e => e.Id == Model.SelectedEmployeeId.Value)?.FullName ?? "All Employees"
-        : "All Employees";
+        ? Model.Employees.FirstOrDefault(e => e.Id == Model.SelectedEmployeeId.Value)?.FullName ?? L["AllEmployees"].Value
+        : L["AllEmployees"].Value;
     var hidePunchImages = (ViewBag.HidePunchImages as bool?) ?? false;
     var hideProfilePictures = (ViewBag.HideProfilePictures as bool?) ?? false;
+    var addPunchShort = L["AddPunchShort"].Value;
+    var addVacationShort = L["AddVacationShort"].Value;
+    var addScheduleShort = L["AddScheduleShort"].Value;
+    var addHourAdjustmentShort = L["AddHourAdjustmentShort"].Value;
+    var hourShort = L["HourShort"].Value;
+    var deletePunchConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeletePunchConfirm"].Value);
+    var deleteScheduleDayConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteScheduleDayConfirm"].Value);
+    var deleteVacationConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisVacationConfirm"].Value);
+    var deleteHourAdjustmentConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteHourAdjustmentConfirm"].Value);
+    var canManageCalendar = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin)
+        || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR);
+    var canRequestMissingPunches = (ViewBag.CanRequestMissingPunches as bool?) ?? false;
+    var calendarEmployeeVacationData = Model.Employees.Select(e =>
+    {
+        var workingDays = PunchServerMVC.Services.VacationDayCalculator.GetEffectiveWorkingDays(e, Model.Departments)
+            .Select(d => d.ToString())
+            .ToArray();
+
+        return new
+        {
+            id = e.Id,
+            workingDays
+        };
+    });
+    var calendarHolidayDates = (ViewBag.VacationHolidayDates as IEnumerable<string>)?.ToArray()
+        ?? Model.Holidays.Select(h => h.Date.ToString("yyyy-MM-dd")).ToArray();
+
+    static string BuildCalendarSuggestedAdjustmentType(string punchType, int differenceMinutes)
+    {
+        if (string.Equals(punchType, "In", StringComparison.OrdinalIgnoreCase))
+            return differenceMinutes > 0 ? "LateComing" : "Overtime";
+
+        return differenceMinutes >= 0 ? "Overtime" : "LateComing";
+    }
+
+    static int BuildCalendarSuggestedAdjustmentHours(int differenceMinutes, string adjustmentType)
+    {
+        var max = string.Equals(adjustmentType, "LateComing", StringComparison.OrdinalIgnoreCase) ? 15 : 9;
+        return Math.Clamp((int)Math.Floor(Math.Abs(differenceMinutes) / 60.0), 1, max);
+    }
+
+    static (string Type, int Hours)? BuildCalendarHourAdjustmentSuggestion(
+        CalendarEmployeeGroup? group,
+        DateTime date,
+        Dictionary<DateTime, List<CalendarEmployeeGroup>> groupedCalendarEntries)
+    {
+        if (group == null)
+            return null;
+
+        var schedules = group.Schedules
+            .OrderByDescending(s => s.IsScheduleContinuation)
+            .ThenBy(s => s.ScheduleStart)
+            .ToList();
+        if (!schedules.Any())
+            return null;
+
+        var candidates = new List<(string PunchType, int DifferenceMinutes)>();
+        foreach (var schedule in schedules)
+        {
+            if (!schedule.IsScheduleContinuation)
+            {
+                var expectedIn = date.Date + schedule.ScheduleStart;
+                var punchIn = group.Punches
+                    .Where(p => string.Equals(p.PunchType, "In", StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(p => Math.Abs((p.PunchTime - expectedIn).Ticks))
+                    .FirstOrDefault();
+                if (punchIn != null)
+                    candidates.Add(("In", (int)Math.Round((punchIn.PunchTime - expectedIn).TotalMinutes)));
+            }
+
+            var expectedOut = date.Date + schedule.ScheduleEnd;
+            if (!schedule.IsScheduleContinuation &&
+                (schedule.IsNightShift || schedule.ScheduleEnd <= schedule.ScheduleStart))
+            {
+                var nextDate = date.Date.AddDays(1);
+                var continuation = groupedCalendarEntries.TryGetValue(nextDate, out var nextDayGroups)
+                    ? nextDayGroups
+                        .FirstOrDefault(g => g.EmployeeId == group.EmployeeId)?
+                        .Schedules
+                        .FirstOrDefault(s =>
+                            s.ScheduleId == schedule.ScheduleId &&
+                            s.IsNightShift &&
+                            s.IsScheduleContinuation)
+                    : null;
+
+                expectedOut = nextDate + (continuation?.ScheduleEnd ?? schedule.ScheduleEnd);
+            }
+
+            var punchOut = group.Punches
+                .Where(p => string.Equals(p.PunchType, "Out", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(p => Math.Abs((p.PunchTime - expectedOut).Ticks))
+                .FirstOrDefault();
+            if (punchOut != null)
+                candidates.Add(("Out", (int)Math.Round((punchOut.PunchTime - expectedOut).TotalMinutes)));
+        }
+
+        var strongestDifference = candidates
+            .Where(c => Math.Abs(c.DifferenceMinutes) >= 60)
+            .OrderByDescending(c => Math.Abs(c.DifferenceMinutes))
+            .FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(strongestDifference.PunchType))
+            return null;
+
+        var adjustmentType = BuildCalendarSuggestedAdjustmentType(strongestDifference.PunchType, strongestDifference.DifferenceMinutes);
+        return (
+            adjustmentType,
+            BuildCalendarSuggestedAdjustmentHours(strongestDifference.DifferenceMinutes, adjustmentType));
+    }
 }
 
 @section Styles {
@@ -29,6 +140,61 @@
         .calendar-employee-select-wrap {
             position: relative;
             min-height: calc(1.5em + .75rem + 2px);
+        }
+
+        @@media (min-width: 1200px) {
+            .calendar-main-filter-row {
+                flex-wrap: nowrap;
+            }
+
+            .calendar-main-filter-org,
+            .calendar-main-filter-dept {
+                flex: 0 0 24%;
+                max-width: 24%;
+            }
+
+            .calendar-main-filter-employee {
+                flex: 1 1 auto;
+                min-width: 260px;
+            }
+
+            .calendar-main-filter-extra {
+                flex: 0 0 auto;
+                min-width: 132px;
+            }
+
+            .calendar-main-filter-actions {
+                flex: 0 0 auto;
+                min-width: 206px;
+            }
+
+            .calendar-missing-filter-row {
+                flex-wrap: nowrap;
+            }
+
+            .calendar-missing-date {
+                flex: 0 0 18%;
+                max-width: 18%;
+                min-width: 190px;
+            }
+
+            .calendar-missing-check-col {
+                flex: 0 0 auto;
+                min-width: 170px;
+            }
+
+            .calendar-missing-action-col {
+                flex: 1 0 auto;
+                min-width: 360px;
+            }
+        }
+
+        .calendar-missing-check {
+            margin-top: 2rem;
+        }
+
+        .calendar-missing-actions {
+            margin-top: 0;
         }
 
         #employeeIdCalendarWrap .select2-container,
@@ -71,6 +237,51 @@
         .calendar-employee-select-wrap.is-select2-ready .calendar-employee-filter-placeholder {
             display: none;
         }
+
+        .calendar-month-title-button {
+            background: transparent;
+            border: 0;
+            color: var(--ps-text);
+            cursor: pointer;
+            font: inherit;
+            font-weight: inherit;
+            padding: 0;
+            text-align: left;
+        }
+
+        .calendar-month-title-button:hover,
+        .calendar-month-title-button:focus {
+            text-decoration: underline;
+        }
+
+        .calendar-month-native-input {
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            width: 1px;
+        }
+
+        .calendar-month-year-row {
+            align-items: center;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: .75rem;
+        }
+
+        .calendar-month-grid {
+            display: grid;
+            gap: .5rem;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .calendar-month-grid .btn {
+            min-height: 2.4rem;
+        }
+
+        .calendar-month-grid .btn.active {
+            pointer-events: none;
+        }
     </style>
 }
 
@@ -79,8 +290,39 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="mb-0">@monthName</h2>
-    <button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()">Print</button>
+    <h2 class="mb-0">
+        <button type="button"
+                class="calendar-month-title-button"
+                data-calendar-month-trigger
+                title="@L["Month"]">
+            @monthName
+        </button>
+        <input type="month"
+               class="calendar-month-native-input"
+               value="@selectedMonth.ToString("yyyy-MM")"
+               data-calendar-month-input
+               aria-label="@L["Month"]" />
+    </h2>
+    <button type="button" class="btn btn-outline-secondary no-print" onclick="window.print()">@L["Print"]</button>
+</div>
+
+<div class="modal fade" id="calendarMonthModal" tabindex="-1" aria-labelledby="calendarMonthModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="calendarMonthModalLabel">@L["Month"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Close"]"></button>
+            </div>
+            <div class="modal-body">
+                <div class="calendar-month-year-row">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-calendar-picker-prev-year>&lt;</button>
+                    <strong data-calendar-picker-year>@Model.Year</strong>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-calendar-picker-next-year>&gt;</button>
+                </div>
+                <div class="calendar-month-grid" data-calendar-month-grid></div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @if (TempData["Success"] != null)
@@ -99,10 +341,10 @@
     </div>
 }
 
-<form method="get" class="row g-2 mb-3 no-print">
-    <div class="col-md-3">
+<form method="get" class="row g-2 mb-3 no-print calendar-main-filter-row" data-filter-memory="calendar-main" data-filter-auto-submit="true">
+    <div class="col-md-6 col-xl-3 calendar-main-filter-org">
         <select name="organisationId" id="organisationFilter" class="form-select">
-            <option value="">All Organisations</option>
+            <option value="">@L["AllOrganisations"]</option>
             @foreach (var org in Model.Organisations)
             {
                 <option value="@org.Id" selected="@(Model.SelectedOrganisationId == org.Id ? "selected" : null)">
@@ -112,9 +354,9 @@
         </select>
     </div>
 
-    <div class="col-md-3">
+    <div class="col-md-6 col-xl-3 calendar-main-filter-dept">
         <select name="departmentId" id="departmentFilter" class="form-select">
-            <option value="">All Departments</option>
+            <option value="">@L["AllDepartments"]</option>
             @foreach (var dept in Model.Departments)
             {
                 <option value="@dept.Id"
@@ -126,11 +368,11 @@
         </select>
     </div>
 
-    <div class="col-md-3">
-        <!-- ✅ Employee search dropdown -->
+    <div class="col-md-6 col-xl-3 calendar-main-filter-employee">
+        <!-- Employee search dropdown -->
         <div id="employeeIdCalendarWrap" class="calendar-employee-select-wrap">
             <select name="employeeId" id="employeeIdCalendar" class="form-select calendar-employee-filter">
-                <option value="">All Employees</option>
+                <option value="">@Html.Raw(L["AllEmployees"].Value)</option>
                 @foreach (var emp in Model.Employees)
                 {
                     <option value="@emp.Id" selected="@(Model.SelectedEmployeeId == emp.Id ? "selected" : null)">
@@ -142,7 +384,7 @@
         </div>
     </div>
 
-    <div class="col-md-2">
+    <div class="col-md-6 col-xl-auto calendar-main-filter-extra">
         <div class="form-check mt-md-2 pt-md-1">
             <input class="form-check-input"
                    type="checkbox"
@@ -150,13 +392,13 @@
                    value="true"
                    id="showExtraPunchesOnly"
                    @(((bool?)ViewBag.ShowExtraPunchesOnly ?? false) ? "checked" : "") />
-            <label class="form-check-label" for="showExtraPunchesOnly">Extra punches</label>
+            <label class="form-check-label text-nowrap" for="showExtraPunchesOnly">@L["ExtraPunches"]</label>
         </div>
     </div>
 
-    <div class="col-md-1 d-flex align-items-start justify-content-end gap-2">
-        <button type="submit" class="btn btn-primary">Filter</button>
-        <a href="@Url.Action("Calendar")" class="btn btn-outline-secondary">Reset</a>
+    <div class="col-md-12 col-xl-auto d-flex align-items-start justify-content-xl-end justify-content-start gap-2 calendar-main-filter-actions">
+        <button type="submit" class="btn btn-primary">@L["Filter"]</button>
+        <a href="@Url.Action("Calendar")" class="btn btn-outline-secondary">@L["Reset"]</a>
     </div>
 </form>
 
@@ -168,7 +410,7 @@
 
         $emp.select2({
             width: '100%',
-            placeholder: 'All Employees',
+            placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["AllEmployees"].Value)),
             allowClear: true,
             minimumResultsForSearch: 0
         });
@@ -190,7 +432,7 @@
     window.initializeCalendarEmployeeSelect();
 </script>
 
-<div class="d-flex justify-content-between mb-3 no-print">
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 no-print">
     <a class="btn btn-outline-secondary"
        href="@Url.Action("Calendar", new {
            employeeId = Model.SelectedEmployeeId,
@@ -199,17 +441,39 @@
            showExtraPunchesOnly = (bool?)ViewBag.ShowExtraPunchesOnly ?? false,
            month = (Model.Month == 1 ? 12 : Model.Month - 1),
            year = (Model.Month == 1 ? Model.Year - 1 : Model.Year)
-       })">Previous</a>
+       })">@L["Previous"]</a>
 
-    <a class="btn btn-outline-secondary"
-       href="@Url.Action("Calendar", new {
-           employeeId = Model.SelectedEmployeeId,
-           organisationId = Model.SelectedOrganisationId,
-           departmentId = Model.SelectedDepartmentId,
-           showExtraPunchesOnly = (bool?)ViewBag.ShowExtraPunchesOnly ?? false,
-           month = (Model.Month == 12 ? 1 : Model.Month + 1),
-           year = (Model.Month == 12 ? Model.Year + 1 : Model.Year)
-       })">Next</a>
+    <div class="d-flex align-items-center gap-2">
+        <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary calendar-legend-toggle"
+                    type="button"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false">
+                @L["CalendarLegend"]
+            </button>
+            <div class="dropdown-menu dropdown-menu-end calendar-legend-menu p-2">
+                <span class="calendar-legend-item"><span class="text-primary calendar-legend-symbol">&#9728;</span> @L["DayShift"]</span>
+                <span class="calendar-legend-item"><span class="text-primary calendar-legend-symbol">&#127761;</span> @L["NightShift"]</span>
+                <span class="calendar-legend-item"><span class="text-danger calendar-legend-symbol">&#127796;</span> @L["Vacation"]</span>
+                <span class="calendar-legend-item"><span class="calendar-holiday-marker calendar-legend-symbol">&#9405;</span> @L["Holiday"]</span>
+                <span class="calendar-legend-item"><span class="text-success calendar-legend-symbol">&#9398;</span> @L["AutoPunch"]</span>
+                <span class="calendar-legend-item"><span class="text-primary calendar-legend-symbol">&#9399;</span> @L["AutoPunchOutTitle"]</span>
+                <span class="calendar-legend-item"><span class="text-primary calendar-legend-symbol">&#9410;</span> @L["ManualPunch"]</span>
+                <span class="calendar-legend-item"><span class="text-danger calendar-legend-symbol">&#9402;</span> @L["EditedPunch"]</span>
+                <span class="calendar-legend-item"><span class="text-warning calendar-legend-symbol">&#9420;</span> @L["WebPunch"]</span>
+            </div>
+        </div>
+
+        <a class="btn btn-outline-secondary"
+           href="@Url.Action("Calendar", new {
+               employeeId = Model.SelectedEmployeeId,
+               organisationId = Model.SelectedOrganisationId,
+               departmentId = Model.SelectedDepartmentId,
+               showExtraPunchesOnly = (bool?)ViewBag.ShowExtraPunchesOnly ?? false,
+               month = (Model.Month == 12 ? 1 : Model.Month + 1),
+               year = (Model.Month == 12 ? Model.Year + 1 : Model.Year)
+           })">@L["Next"]</a>
+    </div>
 </div>
 
 @{
@@ -224,14 +488,37 @@
                              ?? new List<dynamic>();
     var punchTypeSuggestions = (ViewBag.PunchTypeSuggestions as IEnumerable)?.Cast<dynamic>().ToList()
                               ?? new List<dynamic>();
+
+    string CalendarPunchTypeText(object? punchType)
+    {
+        var value = punchType?.ToString();
+        if (string.Equals(value, "In", StringComparison.OrdinalIgnoreCase))
+            return L["In"].Value;
+        if (string.Equals(value, "Out", StringComparison.OrdinalIgnoreCase))
+            return L["Out"].Value;
+
+        return value ?? string.Empty;
+    }
+
+    string CalendarReasonText(object? reason)
+    {
+        var value = reason?.ToString();
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+
+        var localized = L[value];
+        return localized.ResourceNotFound ? value : localized.Value;
+    }
 }
 
+@if (canManageCalendar || canRequestMissingPunches)
+{
 <div class="card mb-3 no-print">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span><strong>Missing Punches</strong> (schedule based)</span>
+        <span><strong>@L["MissingPunches"]</strong> (@L["ScheduleBased"])</span>
     </div>
     <div class="card-body">
-        <form method="get" class="row g-2 align-items-end">
+        <form method="get" class="row g-2 calendar-missing-filter-row" data-filter-memory="calendar-missing">
             <input type="hidden" name="employeeId" value="@Model.SelectedEmployeeId" />
             <input type="hidden" name="organisationId" value="@Model.SelectedOrganisationId" />
             <input type="hidden" name="departmentId" value="@Model.SelectedDepartmentId" />
@@ -239,53 +526,67 @@
             <input type="hidden" name="month" value="@Model.Month" />
             <input type="hidden" name="year" value="@Model.Year" />
 
-            <div class="col-md-3">
-                <label class="form-label">From</label>
+            <div class="col-md-6 col-xl-auto calendar-missing-date">
+                <label class="form-label">@L["From"]</label>
                 <input type="date" class="form-control" name="missingFrom" value="@missingFrom.ToString("yyyy-MM-dd")" />
             </div>
-            <div class="col-md-3">
-                <label class="form-label">To</label>
+            <div class="col-md-6 col-xl-auto calendar-missing-date">
+                <label class="form-label">@L["To"]</label>
                 <input type="date" class="form-control" name="missingTo" value="@missingTo.ToString("yyyy-MM-dd")" />
             </div>
-           <div class="col-md-2">
-    <div class="form-check mt-4">
-        <input class="form-check-input"
-               type="checkbox"
-               name="includeMissingIn"
-               value="true"
-               id="includeMissingIn"
-               @((bool)(ViewBag.IncludeMissingIn ?? true) ? "checked" : "") />
-        <label class="form-check-label" for="includeMissingIn">Suggest IN</label>
-    </div>
-</div>
+            <div class="col-md-6 col-xl-auto calendar-missing-check-col">
+                <div class="form-check calendar-missing-check">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           name="includeMissingIn"
+                           value="true"
+                           id="includeMissingIn"
+                           @((bool)(ViewBag.IncludeMissingIn ?? true) ? "checked" : "") />
+                    <label class="form-check-label text-nowrap" for="includeMissingIn">@L["SuggestIn"]</label>
+                </div>
+            </div>
 
-<div class="col-md-2">
-    <div class="form-check mt-4">
-        <input class="form-check-input"
-               type="checkbox"
-               name="includeMissingOut"
-               value="true"
-               id="includeMissingOut"
-               @((bool)(ViewBag.IncludeMissingOut ?? true) ? "checked" : "") />
-        <label class="form-check-label" for="includeMissingOut">Suggest OUT</label>
-    </div>
-</div>
-            <div class="col-md-2 text-end">
-                <div class="calendar-filter-actions d-flex gap-2">
-                    <button type="submit"
-                            name="showMissing"
-                            value="true"
-                            class="btn btn-sm btn-outline-primary calendar-filter-btn"
-                            style="white-space: nowrap; font-size: .8rem; padding-left: .5rem; padding-right: .5rem;">
-                        Find Missing
-                    </button>
-                    <button type="submit"
-                            name="showPunchTypeSuggestions"
-                            value="true"
-                            class="btn btn-sm btn-outline-warning calendar-filter-btn"
-                            style="white-space: nowrap; font-size: .8rem; padding-left: .5rem; padding-right: .5rem;">
-                        Compare Types
-                    </button>
+            <div class="col-md-6 col-xl-auto calendar-missing-check-col">
+                <div class="form-check calendar-missing-check">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           name="includeMissingOut"
+                           value="true"
+                           id="includeMissingOut"
+                           @((bool)(ViewBag.IncludeMissingOut ?? true) ? "checked" : "") />
+                    <label class="form-check-label text-nowrap" for="includeMissingOut">@L["SuggestOut"]</label>
+                </div>
+            </div>
+            <div class="col-12 col-xl-auto text-xl-end calendar-missing-action-col">
+                <div class="calendar-filter-actions d-flex flex-column align-items-xl-end align-items-start gap-2 calendar-missing-actions">
+                    @if (canManageCalendar)
+                    {
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary calendar-filter-btn"
+                                style="white-space: nowrap; font-size: .8rem; padding-left: .5rem; padding-right: .5rem;"
+                                onclick="openHourAdjustmentModal('', '', '@DateTime.Today.ToString("yyyy-MM-dd")', 'Overtime', '', '')">
+                            <span class="text-success fw-semibold">@L["HourAdjustmentHourPart"]</span> <span class="text-danger fw-semibold">@L["HourAdjustmentAdjustmentPart"]</span>
+                        </button>
+                    }
+                    <div class="d-flex flex-nowrap gap-2">
+                        <button type="submit"
+                                name="showMissing"
+                                value="true"
+                                class="btn btn-sm btn-outline-primary calendar-filter-btn"
+                                style="white-space: nowrap; font-size: .8rem; padding-left: .5rem; padding-right: .5rem;">
+                            @L["FindMissing"]
+                        </button>
+                        @if (canManageCalendar)
+                        {
+                            <button type="submit"
+                                    name="showPunchTypeSuggestions"
+                                    value="true"
+                                    class="btn btn-sm btn-outline-warning calendar-filter-btn"
+                                    style="white-space: nowrap; font-size: .8rem; padding-left: .5rem; padding-right: .5rem;">
+                                @L["CompareTypes"]
+                            </button>
+                        }
+                    </div>
                 </div>
             </div>
         </form>
@@ -296,11 +597,12 @@
 
             if (!missingSuggestions.Any())
             {
-                <div class="alert alert-info mb-0">No missing punches found for the selected period.</div>
+                <div class="alert alert-info mb-0">@L["NoMissingPunchesFound"]</div>
             }
             else
             {
                 <form asp-action="AddMissingPunches" method="post" class="mt-2">
+                    @Html.AntiForgeryToken()
                     <input type="hidden" name="employeeId" value="@Model.SelectedEmployeeId" />
                     <input type="hidden" name="organisationId" value="@Model.SelectedOrganisationId" />
                     <input type="hidden" name="departmentId" value="@Model.SelectedDepartmentId" />
@@ -312,33 +614,45 @@
                     <input type="hidden" name="month" value="@Model.Month" />
                     <input type="hidden" name="year" value="@Model.Year" />
 
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="selectAllMissing" />
-                            <label class="form-check-label" for="selectAllMissing">Select all</label>
+                            <label class="form-check-label" for="selectAllMissing">@L["SelectAll"]</label>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <select name="vacationTypeId" class="form-select form-select-sm" style="min-width: 220px;">
-                                <option value="">-- Vacation Type --</option>
-                                @foreach (var vacationType in Model.VacationTypes)
-                                {
-                                    <option value="@vacationType.Id">@vacationType.Name (@vacationType.Abbreviation)</option>
-                                }
-                            </select>
-                            <button type="submit" class="btn btn-success calendar-bulk-action-btn">Add Punches</button>
-                            <button type="submit"
-                                    class="btn btn-outline-primary calendar-bulk-action-btn"
-                                    formaction="@Url.Action("AddVacationsFromMissingSuggestions", "Home")"
-                                    formmethod="post"
-                                    @(Model.VacationTypes.Any() ? null : "disabled")>
-                                Add Vacations
-                            </button>
+                        <div class="d-flex align-items-center flex-wrap justify-content-end gap-2">
+                            @if (canManageCalendar)
+                            {
+                                <select name="vacationTypeId" class="form-select form-select-sm" style="min-width: 220px;">
+                                    <option value="">-- @L["VacationType"] --</option>
+                                    @foreach (var vacationType in Model.VacationTypes)
+                                    {
+                                        <option value="@vacationType.Id">@vacationType.Name (@vacationType.Abbreviation)</option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-success calendar-bulk-action-btn">@L["AddPunches"]</button>
+                                <button type="submit"
+                                        class="btn btn-outline-primary calendar-bulk-action-btn"
+                                        formaction="@Url.Action("AddVacationsFromMissingSuggestions", "Home")"
+                                        formmethod="post"
+                                        @(Model.VacationTypes.Any() ? null : "disabled")>
+                                    @L["AddVacations"]
+                                </button>
+                            }
+                            @if (canRequestMissingPunches)
+                            {
+                                <button type="submit"
+                                        class="btn btn-success calendar-bulk-action-btn"
+                                        formaction="@Url.Action("RequestMissingPunchesFromCalendar", "Home")"
+                                        formmethod="post">
+                                    @L["Request"]
+                                </button>
+                            }
                         </div>
                     </div>
 
-                    @if (!Model.VacationTypes.Any())
+                    @if (canManageCalendar && !Model.VacationTypes.Any())
                     {
-                        <div class="alert alert-warning py-2 mb-2">Add at least one active vacation type to use Add Vacations.</div>
+                        <div class="alert alert-warning py-2 mb-2">@L["AddVacationTypeFirst"]</div>
                     }
 
                     <div class="table-responsive">
@@ -346,11 +660,11 @@
                             <thead>
                                 <tr>
                                     <th></th>
-                                    <th>Employee</th>
-                                    <th>Type</th>
-                                    <th>Suggested Time</th>
-                                    <th>Schedule</th>
-                                    <th>Reason</th>
+                                    <th>@L["Employee"]</th>
+                                    <th>@L["Type"]</th>
+                                    <th>@L["SuggestedTime"]</th>
+                                    <th>@L["Schedule"]</th>
+                                    <th>@L["Reason"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -361,10 +675,10 @@
                                             <input class="form-check-input missingRow" type="checkbox" name="selectedKeys" value="@s.Key" checked />
                                         </td>
                                         <td>@s.EmployeeName</td>
-                                        <td>@s.MissingType</td>
+                                        <td>@CalendarPunchTypeText(s.MissingType)</td>
                                         <td>@(((DateTime)s.SuggestedTimestamp).ToString("dd.MM.yyyy HH:mm"))</td>
                                         <td>@(s.ScheduleType ?? "") (@(s.ShiftStart ?? "")-@(s.ShiftEnd ?? ""))</td>
-                                        <td>@s.Reason</td>
+                                        <td>@CalendarReasonText(s.Reason)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -380,7 +694,7 @@
 
             if (!punchTypeSuggestions.Any())
             {
-                <div class="alert alert-info mb-0">No punch type changes suggested for the selected period.</div>
+                <div class="alert alert-info mb-0">@L["NoPunchTypeChangesSuggested"]</div>
             }
             else
             {
@@ -397,9 +711,9 @@
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" id="selectAllPunchTypeSuggestions" />
-                            <label class="form-check-label" for="selectAllPunchTypeSuggestions">Select all</label>
+                            <label class="form-check-label" for="selectAllPunchTypeSuggestions">@L["SelectAll"]</label>
                         </div>
-                        <button type="submit" class="btn btn-warning">Apply Selected Type Changes</button>
+                        <button type="submit" class="btn btn-warning">@L["ApplySelectedTypeChanges"]</button>
                     </div>
 
                     <div class="table-responsive">
@@ -407,12 +721,12 @@
                             <thead>
                                 <tr>
                                     <th></th>
-                                    <th>Employee</th>
-                                    <th>Timestamp</th>
-                                    <th>Schedule</th>
-                                    <th>Current</th>
-                                    <th>Proposed</th>
-                                    <th>Reason</th>
+                                    <th>@L["Employee"]</th>
+                                    <th>@L["Timestamp"]</th>
+                                    <th>@L["Schedule"]</th>
+                                    <th>@L["Current"]</th>
+                                    <th>@L["Proposed"]</th>
+                                    <th>@L["Reason"]</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -425,9 +739,9 @@
                                         <td>@s.EmployeeName</td>
                                         <td>@(((DateTime)s.Timestamp).ToString("dd.MM.yyyy HH:mm"))</td>
                                         <td>@(s.ScheduleType ?? "") (@(s.ShiftStart ?? "")-@(s.ShiftEnd ?? ""))</td>
-                                        <td>@s.CurrentType</td>
-                                        <td><strong>@s.ProposedType</strong></td>
-                                        <td>@s.Reason</td>
+                                        <td>@CalendarPunchTypeText(s.CurrentType)</td>
+                                        <td><strong>@CalendarPunchTypeText(s.ProposedType)</strong></td>
+                                        <td>@CalendarReasonText(s.Reason)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -438,8 +752,9 @@
         }
     </div>
 </div>
+}
 
-<div id="calendarPrintArea">
+<div id="calendarPrintArea" class="ps-mobile-table-scroll">
 <div class="calendar-print-title">@monthName</div>
 <table class="table table-bordered calendar text-center">
     <thead>
@@ -452,7 +767,7 @@
             @foreach (var day in daysOfWeek)
             {
                 var weekend = day == DayOfWeek.Saturday || day == DayOfWeek.Sunday;
-                <th class="@(weekend ? "bg-light text-danger" : "")">@day</th>
+                <th class="@(weekend ? "bg-light text-danger" : "")">@L[day.ToString()]</th>
             }
         </tr>
     </thead>
@@ -475,26 +790,44 @@
                 var currentDate = isValidDay ? firstDayOfMonth.AddDays(cell - startOffset) : DateTime.MinValue;
                 var isWeekend = isValidDay && (currentDate.DayOfWeek == DayOfWeek.Saturday || currentDate.DayOfWeek == DayOfWeek.Sunday);
                 var isHoliday = isValidDay && holidayMap.ContainsKey(currentDate.Date);
-                List<CalendarEmployeeGroup> groupedEntries = null;
+                List<CalendarEmployeeGroup>? groupedEntries = null;
                 var hasGroupedData = isValidDay && Model.GroupedCalendarEntries.TryGetValue(currentDate.Date, out groupedEntries);
 
                 <td class="align-top @((isWeekend || isHoliday) ? "bg-light text-danger" : "")" style="position: relative;">
                     @if (isValidDay)
                     {
                         var hasScheduleForSelectedEmployee = false;
+                        var hasHourAdjustmentForSelectedEmployee = false;
+                        CalendarEmployeeGroup? selectedEmployeeGroup = null;
                         if (Model.SelectedEmployeeId.HasValue && hasGroupedData && groupedEntries != null)
                         {
                             foreach (var groupedEntry in groupedEntries)
                             {
                                 int? groupedEmployeeId = groupedEntry.EmployeeId;
                                 List<CalendarEntry> groupedSchedules = groupedEntry.Schedules;
+                                List<CalendarEntry> groupedHourAdjustments = groupedEntry.HourAdjustments;
 
-                                if (groupedEmployeeId == Model.SelectedEmployeeId && groupedSchedules.Count > 0)
+                                if (groupedEmployeeId == Model.SelectedEmployeeId)
                                 {
-                                    hasScheduleForSelectedEmployee = true;
+                                    selectedEmployeeGroup = groupedEntry;
+
+                                    if (groupedSchedules.Count > 0)
+                                    {
+                                        hasScheduleForSelectedEmployee = true;
+                                    }
+
+                                    if (groupedHourAdjustments.Count > 0)
+                                    {
+                                        hasHourAdjustmentForSelectedEmployee = true;
+                                    }
+                                }
+
+                                if (hasScheduleForSelectedEmployee && hasHourAdjustmentForSelectedEmployee)
+                                {
                                     break;
                                 }
                             }
+
                         }
 
                         <div class="calendar-day-header d-flex justify-content-between align-items-center gap-1">
@@ -506,23 +839,19 @@
                                     var holidayTooltip = string.IsNullOrWhiteSpace(holiday.Description)
                                         ? holiday.Name
                                         : $"{holiday.Name} - {holiday.Description}";
-                                    <span class="calendar-holiday-marker"
-                                          title="@holidayTooltip"
-                                          aria-label="@holidayTooltip">
-                                        Ⓗ
-                                    </span>
+                                    <span class="calendar-holiday-marker" title="@holidayTooltip" aria-label="@holidayTooltip">&#9405;</span>
                                 }
                             </div>
-                            @if (Model.SelectedEmployeeId.HasValue)
+                            @if (canManageCalendar && Model.SelectedEmployeeId.HasValue)
                             {
                                 <div class="calendar-day-actions d-flex gap-1">
                                     <button type="button" class="btn btn-sm btn-success calendar-action-btn calendar-mini-btn no-print"
                                             onclick="openAddPunchModal(@Model.SelectedEmployeeId, '@currentDate.ToString("yyyy-MM-dd")')">
-                                        +P
+                                        @addPunchShort
                                     </button>
                                     <button type="button" class="btn btn-sm btn-outline-primary calendar-action-btn calendar-mini-btn no-print"
                                             onclick="openAddVacationModal(@Model.SelectedEmployeeId, '@currentDate.ToString("yyyy-MM-dd")')">
-                                        +V
+                                        @addVacationShort
                                     </button>
                                     @if (!hasScheduleForSelectedEmployee)
                                     {
@@ -537,8 +866,19 @@
                                                calendarOrganisationId = Model.SelectedOrganisationId,
                                                calendarDepartmentId = Model.SelectedDepartmentId
                                            })">
-                                            +S
+                                            @addScheduleShort
                                         </a>
+                                    }
+                                    @if (!hasHourAdjustmentForSelectedEmployee)
+                                    {
+                                        var hourAdjustmentSuggestion = BuildCalendarHourAdjustmentSuggestion(selectedEmployeeGroup, currentDate, Model.GroupedCalendarEntries);
+                                        var suggestedAdjustmentType = hourAdjustmentSuggestion?.Type ?? "Overtime";
+                                        var suggestedAdjustmentHours = hourAdjustmentSuggestion?.Hours.ToString() ?? string.Empty;
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary calendar-action-btn calendar-mini-btn calendar-hour-adjustment-action no-print"
+                                                onclick="openHourAdjustmentModal('', @Model.SelectedEmployeeId, '@currentDate.ToString("yyyy-MM-dd")', '@suggestedAdjustmentType', '@suggestedAdjustmentHours', '')">
+                                            <span class="calendar-hour-adjustment-short">@addHourAdjustmentShort</span>
+                                        </button>
                                     }
                                 </div>
                             }
@@ -559,11 +899,29 @@
                                               data-image-url="@profileImageUrl">
                                             <span class="calendar-employee-name">@group.EmployeeName</span>
                                         </span>
+                                        @{
+                                            var firstHourAdjustmentForName = group.HourAdjustments.FirstOrDefault();
+                                            if (firstHourAdjustmentForName != null)
+                                            {
+                                                var nameAdjustmentIsLate = firstHourAdjustmentForName.LateComingHours.HasValue;
+                                                var nameAdjustmentHours = firstHourAdjustmentForName.LateComingHours ?? firstHourAdjustmentForName.OvertimeHours ?? 0;
+                                                var nameAdjustmentClass = nameAdjustmentIsLate ? "text-danger" : "text-success";
+                                                var nameAdjustmentType = nameAdjustmentIsLate ? "LateComing" : "Overtime";
+                                                var nameAdjustmentPrefix = nameAdjustmentIsLate ? "-" : "+";
+
+                                                <button type="button"
+                                                        class="btn btn-sm calendar-mini-btn ms-1 align-baseline @(nameAdjustmentIsLate ? "btn-outline-danger" : "btn-outline-success") fw-semibold no-print"
+                                                        onclick='openHourAdjustmentModal(@firstHourAdjustmentForName.HourAdjustmentId, @group.EmployeeId, "@currentDate.ToString("yyyy-MM-dd")", "@nameAdjustmentType", "@nameAdjustmentHours", @Html.Raw(System.Text.Json.JsonSerializer.Serialize(firstHourAdjustmentForName.HourAdjustmentNote ?? string.Empty)))'>
+                                                    @nameAdjustmentPrefix@nameAdjustmentHours @hourShort
+                                                </button>
+                                            }
+                                        }
                                     </strong><br />
                                     @{
                                         List<CalendarEntry> punches = group.Punches;
                                         List<CalendarEntry> schedulesForDay = group.Schedules;
                                         List<CalendarEntry> vacations = group.Vacations;
+                                        List<CalendarEntry> hourAdjustments = group.HourAdjustments;
 
                                         if (schedulesForDay.Any())
                                         {
@@ -571,21 +929,20 @@
                                             {
                                                 var scheduleStartText = schedule.ScheduleStart == TimeSpan.Zero
                                                     ? string.Empty
-                                                    : schedule.ScheduleStart.ToString();
+                                                    : schedule.ScheduleStart.ToString(@"hh\:mm");
                                                 var scheduleEndText = schedule.ScheduleEnd == new TimeSpan(23, 59, 0)
                                                     ? string.Empty
-                                                    : schedule.ScheduleEnd.ToString();
-                                                var scheduleIcon = schedule.IsNightShift ? "🌑" : "☀️";
+                                                    : schedule.ScheduleEnd.ToString(@"hh\:mm");
+                                                var scheduleIcon = schedule.IsNightShift ? "\U0001F311" : "\u2600";
 
                                                 <div class="mb-1">
                                                     <div class="calendar-schedule-row d-flex justify-content-between align-items-center gap-1">
                                                         <div class="text-primary calendar-schedule-text">
                                                             @scheduleIcon @scheduleStartText - @scheduleEndText
                                                         </div>
-                                                        @if (schedule.ScheduleId.HasValue && !schedule.IsScheduleContinuation)
+                                                        @if (canManageCalendar && schedule.ScheduleId.HasValue && !schedule.IsScheduleContinuation)
                                                         {
-                                                            <div class="d-flex gap-1 flex-shrink-0">
-                                                                <a class="btn btn-sm btn-outline-primary calendar-mini-btn no-print"
+                                                            <div class="ps-action-group flex-shrink-0"><a class="btn btn-sm btn-outline-primary calendar-mini-btn ps-action-btn no-print"
                                                                    href="@Url.Action("Edit", "Schedules", new {
                                                                        id = schedule.ScheduleId,
                                                                        returnToCalendar = true,
@@ -594,15 +951,7 @@
                                                                        calendarEmployeeId = Model.SelectedEmployeeId ?? schedule.EmployeeId,
                                                                        calendarOrganisationId = Model.SelectedOrganisationId,
                                                                        calendarDepartmentId = Model.SelectedDepartmentId
-                                                                   })">
-                                                                    ✏️
-                                                                </a>
-                                                                <button type="button"
-                                                                        class="btn btn-sm btn-outline-danger calendar-mini-btn no-print"
-                                                                        onclick="deleteScheduleDay(@schedule.ScheduleId, '@currentDate.ToString("yyyy-MM-dd")')">
-                                                                    🗑️
-                                                                </button>
-                                                            </div>
+                                                                   })" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a><button type="button" class="btn btn-sm btn-outline-danger calendar-mini-btn ps-action-btn no-print" title="@L["Delete"]" aria-label="@L["Delete"]" onclick="deleteScheduleDay(@schedule.ScheduleId, '@currentDate.ToString("yyyy-MM-dd")')"><span class="ps-icon">&#128465;</span></button></div>
                                                         }
                                                     </div>
                                                     @if (!string.IsNullOrWhiteSpace(schedule.ScheduleNote))
@@ -617,21 +966,36 @@
                                         {
                                             foreach (var vacation in vacations)
                                             {
-                                                <div class="text-danger fw-semibold">
+                                                <div class="calendar-schedule-row d-flex justify-content-between align-items-center gap-1 mb-1">
+                                                    <div class="text-danger fw-semibold calendar-schedule-text">
                                                     @if (!string.IsNullOrWhiteSpace(vacation.VacationNotes))
                                                     {
                                                         <span class="calendar-vacation-note-trigger"
                                                               tabindex="0"
-                                                              data-note-text="@vacation.VacationNotes">🌴</span>
+                                                              data-note-text="@vacation.VacationNotes">&#127796;</span>
                                                     }
                                                     else
                                                     {
-                                                        <span>🌴</span>
+                                                        <span>&#127796;</span>
                                                     }
                                                     @vacation.VacationTypeAbbreviation
                                                     <span class="text-muted">
                                                         (@vacation.VacationStartDate?.ToString("dd.MM") - @vacation.VacationEndDate?.ToString("dd.MM"))
                                                     </span>
+                                                    </div>
+                                                    @if (canManageCalendar && vacation.VacationId.HasValue)
+                                                    {
+                                                        <div class="ps-action-group flex-shrink-0"><a class="btn btn-sm btn-outline-primary calendar-mini-btn ps-action-btn no-print"
+                                                               href="@Url.Action("Edit", "Vacations", new {
+                                                                   id = vacation.VacationId,
+                                                                   returnToCalendar = true,
+                                                                   calendarMonth = Model.Month,
+                                                                   calendarYear = Model.Year,
+                                                                   calendarEmployeeId = Model.SelectedEmployeeId ?? vacation.EmployeeId,
+                                                                   calendarOrganisationId = Model.SelectedOrganisationId,
+                                                                   calendarDepartmentId = Model.SelectedDepartmentId
+                                                               })" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a><button type="button" class="btn btn-sm btn-outline-danger calendar-mini-btn ps-action-btn no-print" title="@L["Delete"]" aria-label="@L["Delete"]" onclick="deleteVacationDay(@vacation.VacationId, '@currentDate.ToString("yyyy-MM-dd")')"><span class="ps-icon">&#128465;</span></button></div>
+                                                    }
                                                 </div>
                                             }
                                         }
@@ -652,51 +1016,46 @@
                                             {
                                                 var punchClass = punch.PunchType == "In" ? punchInClass : punchOutClass;
                                                 var punchInfoLabel = punch.IsAutoPunchOut
-                                                    ? "Auto Ⓑ"
+                                                    ? L["AutoPunchOut"].Value
                                                     : punch.IsManualEdited
-                                                        ? "Edited manually"
+                                                        ? L["EditedManually"].Value
                                                         : punch.IsManualCreated
-                                                            ? "Added manually"
-                                                            : "Auto";
-                                                var punchMarker = punch.IsAutoPunchOut
-                                                    ? "Ⓑ"
-                                                    : punch.IsManualEdited
-                                                        ? "Ⓔ"
-                                                        : punch.IsManualCreated
-                                                            ? "Ⓜ"
-                                                            : "Ⓐ";
+                                                            ? L["AddedManually"].Value
+                                                            : L["Auto"].Value;
+                                                var punchMarker = punch.IsAutoPunchOut ? "\u24B7" : punch.IsManualEdited ? "\u24BA" : punch.IsManualCreated ? "\u24C2" : "\u24B6";
                                                 var punchMarkerClass = punch.IsAutoPunchOut
                                                     ? "text-primary"
                                                     : punch.IsManualEdited || punch.IsManualCreated
                                                         ? "text-danger"
                                                         : "text-success";
+                                                if (punch.IsWebPunch)
+                                                {
+                                                    punchInfoLabel = "Auto \u24CC";
+                                                    punchMarker = "\u24CC";
+                                                    punchMarkerClass = "text-warning";
+                                                }
 
                                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                                     <span class="@punchClass">
-                                                        @punch.PunchType: @punch.PunchTime.ToString("HH:mm")
+                                                        @(string.Equals(punch.PunchType, "In", StringComparison.OrdinalIgnoreCase) ? L["In"] : string.Equals(punch.PunchType, "Out", StringComparison.OrdinalIgnoreCase) ? L["Out"] : punch.PunchType): @punch.PunchTime.ToString("HH:mm")
                                                         <span class="calendar-punch-marker-wrapper"
                                                               tabindex="0"
                                                               data-tooltip-title="@punchInfoLabel"
                                                               data-tooltip-title-class="@punchMarkerClass"
                                                               data-image-url="@(!hidePunchImages && !string.IsNullOrWhiteSpace(punch.PunchImageUrl) ? $"/punch_images/{punch.PunchImageUrl}" : string.Empty)"
-                                                              data-created-text="Created: @(punch.PunchCreatedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-")"
-                                                              data-note-text="@(!string.IsNullOrWhiteSpace(punch.Note) ? $"Note: {punch.Note}" : string.Empty)">
+                                                              data-created-text="@L["CreatedAt"]: @(punch.PunchCreatedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "-")"
+                                                              data-note-text="@(!punch.IsWebPunch && !string.IsNullOrWhiteSpace(punch.Note) ? $"{L["Note"]}: {punch.Note}" : string.Empty)">
                                                             <span class="@punchMarkerClass calendar-punch-marker">@punchMarker</span>
                                                         </span>
                                                     </span>
-                                                    <div>
-                                                        <button type="button" class="btn btn-sm btn-outline-primary px-1 py-0 no-print"
-                                                                onclick='openEditPunchModal(@punch.PunchId, "@punch.PunchTime.ToString("yyyy-MM-dd")", "@punch.PunchTime.ToString("HH:mm")", "@punch.PunchType", @Html.Raw(System.Text.Json.JsonSerializer.Serialize(punch.Note ?? string.Empty)))'>
-                                                            ✏️
-                                                        </button>
-                                                        <button type="button" class="btn btn-sm btn-outline-danger px-1 py-0 no-print"
-                                                                onclick="deletePunch(@punch.PunchId)">
-                                                            🗑️
-                                                        </button>
-                                                    </div>
+                                                    @if (canManageCalendar)
+                                                    {
+                                                    <div class="ps-action-group"><button type="button" class="btn btn-sm btn-outline-primary ps-action-btn no-print" title="@L["Edit"]" aria-label="@L["Edit"]" onclick='openEditPunchModal(@punch.PunchId, "@punch.PunchTime.ToString("yyyy-MM-dd")", "@punch.PunchTime.ToString("HH:mm")", "@punch.PunchType", @Html.Raw(System.Text.Json.JsonSerializer.Serialize(punch.Note ?? string.Empty)))'><span class="ps-icon">&#9998;</span></button><button type="button" class="btn btn-sm btn-outline-danger ps-action-btn no-print" title="@L["Delete"]" aria-label="@L["Delete"]" onclick="deletePunch(@punch.PunchId)"><span class="ps-icon">&#128465;</span></button></div>
+                                                    }
                                                 </div>
                                             }
                                         }
+
                                     }
                                 </div>
                             }
@@ -719,20 +1078,20 @@
     <img id="calendarSharedPunchTooltipImage"
          alt="Punch image"
          class="calendar-punch-tooltip-image"
-         style="display: none;"
-         onerror="this.style.display='none'" />
-    <span id="calendarSharedPunchTooltipNoImage" class="calendar-punch-tooltip-text">No image</span>
+         style="display: none;" />
+    <span id="calendarSharedPunchTooltipNoImage" class="calendar-punch-tooltip-text">@L["NoImage"]</span>
     <span id="calendarSharedPunchTooltipCreated" class="calendar-punch-tooltip-text"></span>
     <span id="calendarSharedPunchTooltipNote" class="calendar-punch-tooltip-text" style="display: none;"></span>
 </div>
 
 <div id="calendarSharedEmployeeTooltip" class="calendar-shared-tooltip calendar-shared-employee-tooltip">
     <img id="calendarSharedEmployeeTooltipImage"
-         alt="Profile image"
+         alt="@L["ProfileImage"]"
          class="calendar-employee-tooltip-image"
          style="display: none;"
          onerror="this.removeAttribute('src'); this.style.display='none'; this.closest('#calendarSharedEmployeeTooltip').style.display='none';" />
 </div>
+}
 
 <div id="calendarSharedVacationTooltip" class="calendar-shared-tooltip">
     <span id="calendarSharedVacationTooltipNote" class="calendar-punch-tooltip-text"></span>
@@ -744,7 +1103,7 @@
         <div class="modal-content">
             <form asp-action="AddPunchFromCalendar" method="post">
                 <div class="modal-header">
-                    <h5 class="modal-title">Add Punch</h5>
+                    <h5 class="modal-title">@L["AddPunch"]</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -752,31 +1111,31 @@
                     <input type="hidden" name="punchDate" id="addPunchDate" />
 
                     <div class="mb-3">
-                        <label class="form-label">Date</label>
+                        <label class="form-label">@L["Date"]</label>
                         <input type="text" class="form-control" id="addPunchDateDisplay" readonly />
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Time</label>
+                        <label class="form-label">@L["Time"]</label>
                         <input type="time" name="punchTime" class="form-control" required />
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Type</label>
+                        <label class="form-label">@L["Type"]</label>
                         <select name="punchType" class="form-select" required>
-                            <option value="In">In</option>
-                            <option value="Out">Out</option>
+                            <option value="In">@L["In"]</option>
+                            <option value="Out">@L["Out"]</option>
                         </select>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Note</label>
+                        <label class="form-label">@L["Note"]</label>
                         <textarea name="note" class="form-control" rows="2"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Add Punch</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary">@L["AddPunch"]</button>
                 </div>
             </form>
         </div>
@@ -789,26 +1148,26 @@
         <div class="modal-content">
             <form asp-action="AddVacationFromCalendar" method="post">
                 <div class="modal-header">
-                    <h5 class="modal-title">Add Vacation</h5>
+                    <h5 class="modal-title">@L["AddVacation"]</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="employeeId" id="addVacationEmployeeId" />
 
                     <div class="mb-3">
-                        <label class="form-label">Start Date</label>
+                        <label class="form-label">@L["StartDate"]</label>
                         <input type="date" name="startDate" id="addVacationStartDate" class="form-control" required />
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">End Date</label>
+                        <label class="form-label">@L["EndDate"]</label>
                         <input type="date" name="endDate" id="addVacationEndDate" class="form-control" required />
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Vacation Type</label>
+                        <label class="form-label">@L["VacationType"]</label>
                         <select name="vacationTypeId" class="form-select" required>
-                            <option value="">-- Select Vacation Type --</option>
+                            <option value="">-- @L["SelectVacationType"] --</option>
                             @foreach (var vacationType in Model.VacationTypes)
                             {
                                 <option value="@vacationType.Id">@vacationType.Name (@vacationType.Abbreviation)</option>
@@ -817,13 +1176,86 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Notes</label>
+                        <label class="form-label">@L["VacationDays"]</label>
+                        <input type="number" name="vacationDays" id="addVacationDays" class="form-control" min="1" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Notes"]</label>
                         <input type="text" name="notes" class="form-control" />
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Add Vacation</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary">@L["AddVacation"]</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Hour Adjustment Modal -->
+<div class="modal fade" id="hourAdjustmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form asp-action="SaveHourAdjustmentFromCalendar" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title">@L["HourAdjustment"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="adjustmentId" id="hourAdjustmentId" />
+                    <input type="hidden" name="employeeId" id="hourAdjustmentEmployeeId" />
+                    <div id="calendarResolutionPunchField" class="mb-3">
+                        <label class="form-label" for="calendarResolutionPunchType">@L["PunchType"]</label>
+                        <select name="punchType" id="calendarResolutionPunchType" class="form-select">
+                            <option value="In">@L["PunchIn"]</option>
+                            <option value="Out">@L["PunchOut"]</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Date"]</label>
+                        <input type="date" name="date" class="form-control" id="hourAdjustmentDate" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Employees"]</label>
+                        <select name="employeeIds" id="calendarHourAdjustmentEmployeeIds" class="form-select" multiple required>
+                            @foreach (var emp in Model.Employees)
+                            {
+                                <option value="@emp.Id">@emp.FullName</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Type"]</label>
+                        <select name="adjustmentType" id="hourAdjustmentType" class="form-select" required>
+                            <option value="Overtime">@L["Overtime"] +</option>
+                            <option value="LateComing">@L["LateComing"] -</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Hours"]</label>
+                        <input type="number" name="hours" id="hourAdjustmentHours" class="form-control" min="1" max="9" step="1" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">@L["Note"]</label>
+                        <textarea name="note" id="hourAdjustmentNote" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <div class="d-flex flex-wrap gap-2 me-auto">
+                        <button type="submit" id="calendarMarkOkButton" name="resolutionAction" value="Ok" class="btn btn-outline-success" onclick="prepareCalendarResolution(true)">@L["MarkOk"]</button>
+                        <button type="submit" id="calendarUndoOkButton" name="resolutionAction" value="UndoOk" class="btn btn-outline-danger" onclick="prepareCalendarResolution(true)">@L["UndoOk"]</button>
+                        <button type="button" id="deleteHourAdjustmentButton" class="btn btn-outline-danger" onclick="deleteHourAdjustmentFromModal()">@L["Delete"]</button>
+                    </div>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                    <button type="submit" id="calendarSaveAdjustmentButton" class="btn btn-primary" onclick="prepareCalendarResolution(false)">@L["SaveChanges"]</button>
                 </div>
             </form>
         </div>
@@ -836,7 +1268,7 @@
         <div class="modal-content">
             <form asp-action="EditPunchFromCalendar" method="post">
                 <div class="modal-header">
-                    <h5 class="modal-title">Edit Punch</h5>
+                    <h5 class="modal-title">@L["EditPunch"]</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
@@ -844,31 +1276,31 @@
                     <input type="hidden" name="punchDate" id="editPunchDate" />
 
                     <div class="mb-3">
-                        <label class="form-label">Date</label>
+                        <label class="form-label">@L["Date"]</label>
                         <input type="text" class="form-control" id="editPunchDateDisplay" readonly />
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Time</label>
+                        <label class="form-label">@L["Time"]</label>
                         <input type="time" name="punchTime" id="editPunchTime" class="form-control" required />
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Type</label>
+                        <label class="form-label">@L["Type"]</label>
                         <select name="punchType" id="editPunchType" class="form-select" required>
-                            <option value="In">In</option>
-                            <option value="Out">Out</option>
+                            <option value="In">@L["In"]</option>
+                            <option value="Out">@L["Out"]</option>
                         </select>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Note</label>
+                        <label class="form-label">@L["Note"]</label>
                         <textarea name="note" id="editPunchNote" class="form-control" rows="2"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                    <button type="submit" class="btn btn-primary">@L["SaveChanges"]</button>
                 </div>
             </form>
         </div>
@@ -889,6 +1321,24 @@
     <input type="hidden" name="calendarEmployeeId" value="@Model.SelectedEmployeeId" />
     <input type="hidden" name="calendarOrganisationId" value="@Model.SelectedOrganisationId" />
     <input type="hidden" name="calendarDepartmentId" value="@Model.SelectedDepartmentId" />
+</form>
+
+<form id="deleteVacationDayForm" asp-action="DeleteVacationDayFromCalendar" method="post" style="display: none;">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="vacationId" id="deleteVacationId" />
+    <input type="hidden" name="selectedDate" id="deleteVacationDate" />
+    <input type="hidden" name="calendarMonth" value="@Model.Month" />
+    <input type="hidden" name="calendarYear" value="@Model.Year" />
+    <input type="hidden" name="calendarEmployeeId" value="@Model.SelectedEmployeeId" />
+    <input type="hidden" name="calendarOrganisationId" value="@Model.SelectedOrganisationId" />
+    <input type="hidden" name="calendarDepartmentId" value="@Model.SelectedDepartmentId" />
+</form>
+
+<form id="deleteHourAdjustmentForm" asp-action="DeleteHourAdjustmentFromCalendar" method="post" style="display: none;">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="adjustmentId" id="deleteHourAdjustmentId" />
+    <input type="hidden" name="employeeId" id="deleteHourAdjustmentEmployeeId" />
+    <input type="hidden" name="date" id="deleteHourAdjustmentDate" />
 </form>
 
 <style>
@@ -949,11 +1399,45 @@
         white-space: nowrap;
     }
 
+    .calendar-legend-toggle {
+        border-radius: 999px;
+        font-size: .78rem;
+        padding: .25rem .65rem;
+    }
+
+    .calendar-legend-menu {
+        min-width: 13rem;
+    }
+
+    .calendar-legend-item {
+        align-items: center;
+        display: flex;
+        gap: .45rem;
+        padding: .2rem .35rem;
+        white-space: nowrap;
+    }
+
+    .calendar-legend-symbol {
+        display: inline-flex;
+        font-weight: 700;
+        justify-content: center;
+        line-height: 1;
+        min-width: 1.15rem;
+    }
+
     .calendar-mini-btn {
         padding: .15rem .35rem;
         font-size: .8rem;
         line-height: 1.1;
         min-width: 2rem;
+    }
+
+    .calendar-hour-adjustment-short {
+        background: linear-gradient(90deg, #198754 0 50%, #dc3545 50% 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        font-weight: 700;
     }
 
     .calendar-schedule-row {
@@ -982,7 +1466,7 @@
         white-space: nowrap;
     }
 
-    /* ✅ Your requested dropdown height + padding */
+    /* Employee dropdown height and padding */
     .calendar-punch-marker-wrapper {
         position: relative;
         display: inline-flex;
@@ -1178,7 +1662,7 @@
 
             $emp.select2({
                 width: '100%',
-                placeholder: 'All Employees',
+                placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["AllEmployees"].Value)),
                 allowClear: true,
                 minimumResultsForSearch: 0
             });
@@ -1198,6 +1682,101 @@
         };
 
         window.initializeCalendarEmployeeSelect();
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const calendarMonthTrigger = document.querySelector('[data-calendar-month-trigger]');
+            const calendarMonthInput = document.querySelector('[data-calendar-month-input]');
+            const calendarMonthModalElement = document.getElementById('calendarMonthModal');
+            const calendarMonthGrid = document.querySelector('[data-calendar-month-grid]');
+            const calendarPickerYear = document.querySelector('[data-calendar-picker-year]');
+            const calendarPickerPrevYear = document.querySelector('[data-calendar-picker-prev-year]');
+            const calendarPickerNextYear = document.querySelector('[data-calendar-picker-next-year]');
+            const calendarMonthNames = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(1, 12).Select(m => L[new DateTime(2000, m, 1).ToString("MMMM", CultureInfo.InvariantCulture)].Value).ToList()));
+            const calendarSelectedYear = @Model.Year;
+            const calendarSelectedMonth = @Model.Month;
+            let calendarPickerYearValue = calendarSelectedYear;
+
+            function navigateToCalendarMonth(year, month) {
+                if (!year || !month) return;
+                const url = new URL(window.location.href);
+                url.searchParams.set('year', String(year));
+                url.searchParams.set('month', String(parseInt(month, 10)));
+                window.location.href = url.toString();
+            }
+
+            function openCalendarDesktopMonthPicker() {
+                if (!calendarMonthInput) return;
+                if (typeof calendarMonthInput.showPicker === 'function') {
+                    calendarMonthInput.showPicker();
+                } else {
+                    calendarMonthInput.focus();
+                    calendarMonthInput.click();
+                }
+            }
+
+            function renderCalendarMonthGrid() {
+                if (!calendarMonthGrid || !calendarPickerYear) return;
+                calendarPickerYear.textContent = calendarPickerYearValue;
+                calendarMonthGrid.textContent = '';
+
+                calendarMonthNames.forEach(function (monthName, index) {
+                    const month = index + 1;
+                    const isSelected = calendarPickerYearValue === calendarSelectedYear && month === calendarSelectedMonth;
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'btn btn-sm ' + (isSelected ? 'btn-primary active' : 'btn-outline-secondary');
+                    button.textContent = monthName;
+                    button.addEventListener('click', function () {
+                        navigateToCalendarMonth(calendarPickerYearValue, month);
+                    });
+                    calendarMonthGrid.appendChild(button);
+                });
+            }
+
+            calendarMonthTrigger?.addEventListener('click', function () {
+                const isTouchDevice = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+                if (!isTouchDevice) {
+                    openCalendarDesktopMonthPicker();
+                    return;
+                }
+
+                calendarPickerYearValue = calendarSelectedYear;
+                renderCalendarMonthGrid();
+                if (calendarMonthModalElement && window.bootstrap) {
+                    bootstrap.Modal.getOrCreateInstance(calendarMonthModalElement).show();
+                }
+            });
+
+            calendarPickerPrevYear?.addEventListener('click', function () {
+                calendarPickerYearValue--;
+                renderCalendarMonthGrid();
+            });
+
+            calendarPickerNextYear?.addEventListener('click', function () {
+                calendarPickerYearValue++;
+                renderCalendarMonthGrid();
+            });
+
+            calendarMonthInput?.addEventListener('change', function () {
+                if (!calendarMonthInput.value || !/^\d{4}-\d{2}$/.test(calendarMonthInput.value)) return;
+                const parts = calendarMonthInput.value.split('-');
+                navigateToCalendarMonth(parts[0], parts[1]);
+            });
+
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            const strayBraceNodes = [];
+            let node;
+
+            while ((node = walker.nextNode())) {
+                if (node.textContent.trim() === '}') {
+                    strayBraceNodes.push(node);
+                }
+            }
+
+            for (const strayNode of strayBraceNodes) {
+                strayNode.remove();
+            }
+        });
 
         const orgFilter = document.getElementById('organisationFilter');
         const deptFilter = document.getElementById('departmentFilter');
@@ -1315,14 +1894,32 @@
                     sharedPunchTooltipNote.style.display = 'none';
                 }
 
-                if (!hideCalendarPunchImages && imageUrl) {
-                    if (sharedPunchTooltipImage.getAttribute('src') !== imageUrl) {
-                        sharedPunchTooltipImage.onload = () => positionSharedTooltip(wrapper, sharedPunchTooltip, lastPunchTooltipEvent);
-                        sharedPunchTooltipImage.setAttribute('src', imageUrl);
-                    }
-
+                const showLoadedPunchImage = () => {
                     sharedPunchTooltipImage.style.display = 'block';
                     sharedPunchTooltipNoImage.style.display = 'none';
+                    positionSharedTooltip(wrapper, sharedPunchTooltip, lastPunchTooltipEvent);
+                };
+
+                const hideBrokenPunchImage = () => {
+                    sharedPunchTooltipImage.removeAttribute('src');
+                    sharedPunchTooltipImage.style.display = 'none';
+                    sharedPunchTooltipNoImage.style.display = 'block';
+                    positionSharedTooltip(wrapper, sharedPunchTooltip, lastPunchTooltipEvent);
+                };
+
+                if (!hideCalendarPunchImages && imageUrl) {
+                    if (sharedPunchTooltipImage.getAttribute('src') !== imageUrl) {
+                        sharedPunchTooltipImage.style.display = 'none';
+                        sharedPunchTooltipNoImage.style.display = 'none';
+                        sharedPunchTooltipImage.onload = showLoadedPunchImage;
+                        sharedPunchTooltipImage.onerror = hideBrokenPunchImage;
+                        sharedPunchTooltipImage.setAttribute('src', imageUrl);
+                    } else if (sharedPunchTooltipImage.complete && sharedPunchTooltipImage.naturalWidth > 0) {
+                        sharedPunchTooltipImage.style.display = 'block';
+                        sharedPunchTooltipNoImage.style.display = 'none';
+                    } else if (sharedPunchTooltipImage.complete) {
+                        hideBrokenPunchImage();
+                    }
                 } else {
                     sharedPunchTooltipImage.removeAttribute('src');
                     sharedPunchTooltipImage.style.display = 'none';
@@ -1455,10 +2052,164 @@
             document.getElementById('addVacationEmployeeId').value = employeeId;
             document.getElementById('addVacationStartDate').value = date;
             document.getElementById('addVacationEndDate').value = date;
+            updateAddVacationDays();
 
             var modal = new bootstrap.Modal(document.getElementById('addVacationModal'));
             modal.show();
         }
+
+        function openHourAdjustmentModal(adjustmentId, employeeId, date, adjustmentType, hours, note) {
+            document.getElementById('calendarResolutionPunchType').value = 'In';
+            document.getElementById('calendarMarkOkButton').hidden = !!adjustmentId;
+            document.getElementById('calendarUndoOkButton').hidden = true;
+            document.getElementById('calendarResolutionPunchField').hidden = !!adjustmentId;
+            prepareCalendarResolution(false);
+            document.getElementById('hourAdjustmentId').value = adjustmentId || '';
+            document.getElementById('hourAdjustmentEmployeeId').value = employeeId || '';
+            document.getElementById('hourAdjustmentDate').value = date;
+            document.getElementById('hourAdjustmentType').value = adjustmentType || 'Overtime';
+            document.getElementById('hourAdjustmentHours').value = hours || '';
+            document.getElementById('hourAdjustmentNote').value = note || '';
+            document.getElementById('deleteHourAdjustmentButton').style.display = adjustmentId ? '' : 'none';
+            syncHourAdjustmentMax();
+
+            const employeeSelect = $('#calendarHourAdjustmentEmployeeIds');
+            if (!employeeSelect.hasClass('select2-hidden-accessible')) {
+                employeeSelect.select2({
+                    dropdownParent: $('#hourAdjustmentModal'),
+                    width: '100%',
+                    placeholder: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Employees"].Value)),
+                    minimumResultsForSearch: 0
+                });
+            }
+            employeeSelect.val(employeeId ? [String(employeeId)] : []).trigger('change');
+            employeeSelect.prop('disabled', !!adjustmentId);
+            syncCalendarResolutionState();
+
+            var modal = new bootstrap.Modal(document.getElementById('hourAdjustmentModal'));
+            modal.show();
+        }
+
+        let calendarResolutionRequest = 0;
+        async function syncCalendarResolutionState() {
+            const request = ++calendarResolutionRequest;
+            const mark = document.getElementById('calendarMarkOkButton');
+            const undo = document.getElementById('calendarUndoOkButton');
+            const save = document.getElementById('calendarSaveAdjustmentButton');
+            mark.hidden = true;
+            undo.hidden = true;
+            save.disabled = true;
+            const editing = !!document.getElementById('hourAdjustmentId').value;
+            const ids = $('#calendarHourAdjustmentEmployeeIds').val() || [];
+            const date = document.getElementById('hourAdjustmentDate').value;
+            if (!ids.length || !date) return;
+            const query = new URLSearchParams({ date, punchType: document.getElementById('calendarResolutionPunchType').value });
+            ids.forEach(id => query.append('employeeIds', id));
+            try {
+                const response = await fetch('@Url.Action("CalendarResolutionState", "Home")?' + query);
+                if (!response.ok) throw new Error('Could not load resolution state');
+                const state = await response.json();
+                if (request !== calendarResolutionRequest) return;
+                mark.hidden = editing || !state.canMarkOk || state.allOk;
+                undo.hidden = editing || !state.anyOk;
+                save.disabled = !state.canAdjust;
+                for (const id of ['hourAdjustmentType', 'hourAdjustmentHours']) {
+                    const input = document.getElementById(id);
+                    input.closest('.mb-3').hidden = !state.canAdjust;
+                    input.disabled = !state.canAdjust;
+                }
+            } catch (error) {
+                if (request === calendarResolutionRequest) console.error(error);
+            }
+        }
+
+        $('#calendarHourAdjustmentEmployeeIds').on('change', syncCalendarResolutionState);
+        document.getElementById('hourAdjustmentDate').addEventListener('change', syncCalendarResolutionState);
+        document.getElementById('calendarResolutionPunchType').addEventListener('change', syncCalendarResolutionState);
+
+        function prepareCalendarResolution(isOk) {
+            for (const id of ['hourAdjustmentType', 'hourAdjustmentHours']) {
+                const input = document.getElementById(id);
+                input.disabled = isOk;
+            }
+        }
+
+        function syncHourAdjustmentMax() {
+            const type = document.getElementById('hourAdjustmentType').value;
+            const hours = document.getElementById('hourAdjustmentHours');
+            const max = type === 'LateComing' ? 15 : 9;
+            hours.max = max;
+            if (Number(hours.value) > max) {
+                hours.value = max;
+            }
+        }
+
+        document.getElementById('hourAdjustmentType')?.addEventListener('change', syncHourAdjustmentMax);
+
+        function deleteHourAdjustmentFromModal() {
+            const adjustmentId = document.getElementById('hourAdjustmentId').value;
+            if (!adjustmentId || !confirm(@Html.Raw(deleteHourAdjustmentConfirm))) return;
+
+            document.getElementById('deleteHourAdjustmentId').value = adjustmentId;
+            document.getElementById('deleteHourAdjustmentEmployeeId').value = document.getElementById('hourAdjustmentEmployeeId').value;
+            document.getElementById('deleteHourAdjustmentDate').value = document.getElementById('hourAdjustmentDate').value;
+            document.getElementById('deleteHourAdjustmentForm').submit();
+        }
+
+        const vacationEmployeeData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(calendarEmployeeVacationData));
+        const vacationHolidayDates = new Set(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(calendarHolidayDates)));
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+        function countCalendarDays(startValue, endValue) {
+            const start = new Date(`${startValue}T00:00:00`);
+            const end = new Date(`${endValue}T00:00:00`);
+            if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return 0;
+            return Math.floor((end - start) / 86400000) + 1;
+        }
+
+        function formatLocalDate(date) {
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${date.getFullYear()}-${month}-${day}`;
+        }
+
+        function updateAddVacationDays() {
+            const employeeId = Number(document.getElementById('addVacationEmployeeId')?.value || 0);
+            const startValue = document.getElementById('addVacationStartDate')?.value;
+            const endValue = document.getElementById('addVacationEndDate')?.value;
+            const daysInput = document.getElementById('addVacationDays');
+            if (!employeeId || !startValue || !endValue || !daysInput) return;
+
+            const employee = vacationEmployeeData.find(e => e.id === employeeId);
+            const workingDays = new Set(employee?.workingDays || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+            const start = new Date(`${startValue}T00:00:00`);
+            const end = new Date(`${endValue}T00:00:00`);
+            if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+                daysInput.value = 0;
+                daysInput.max = 0;
+                return;
+            }
+
+            if (start.getTime() === end.getTime()) {
+                daysInput.value = 1;
+                daysInput.max = 1;
+                return;
+            }
+
+            let count = 0;
+            for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+                const iso = formatLocalDate(date);
+                if (workingDays.has(dayNames[date.getDay()]) && !vacationHolidayDates.has(iso)) {
+                    count++;
+                }
+            }
+
+            daysInput.value = count;
+            daysInput.max = countCalendarDays(startValue, endValue);
+        }
+
+        document.getElementById('addVacationStartDate')?.addEventListener('change', updateAddVacationDays);
+        document.getElementById('addVacationEndDate')?.addEventListener('change', updateAddVacationDays);
 
         // Edit Punch Modal
         function openEditPunchModal(punchId, date, time, type, note) {
@@ -1475,18 +2226,27 @@
 
         // Delete Punch
         function deletePunch(punchId) {
-            if (confirm('Are you sure you want to delete this punch?')) {
+            if (confirm(@Html.Raw(deletePunchConfirm))) {
                 document.getElementById('deletePunchId').value = punchId;
                 document.getElementById('deletePunchForm').submit();
             }
         }
 
         function deleteScheduleDay(scheduleId, date) {
-            if (confirm('Are you sure you want to delete only the schedule for this selected day?')) {
+            if (confirm(@Html.Raw(deleteScheduleDayConfirm))) {
                 document.getElementById('deleteScheduleId').value = scheduleId;
                 document.getElementById('deleteScheduleDate').value = date;
                 document.getElementById('deleteScheduleDayForm').submit();
             }
         }
+
+        function deleteVacationDay(vacationId, date) {
+            if (confirm(@Html.Raw(deleteVacationConfirm))) {
+                document.getElementById('deleteVacationId').value = vacationId;
+                document.getElementById('deleteVacationDate').value = date;
+                document.getElementById('deleteVacationDayForm').submit();
+            }
+        }
     </script>
 }
+

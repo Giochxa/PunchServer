@@ -1,10 +1,102 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+<!DOCTYPE html>
+@using System.Globalization
+@using Microsoft.AspNetCore.Antiforgery
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using PunchServerMVC.Data
+@inject IAntiforgery Antiforgery
+@inject UserManager<PunchServerMVC.Models.ApplicationUser> UserManager
+@inject AuthDbContext AuthDb
+@inject IRepository Repo
+@{
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var currentUser = isAuthenticated ? await UserManager.GetUserAsync(User) : null;
+    var currentUserDisplayName = currentUser?.FullName;
+    if (string.IsNullOrWhiteSpace(currentUserDisplayName))
+    {
+        currentUserDisplayName = User.Identity?.Name ?? "";
+    }
+
+    var currentUiCulture = CultureInfo.CurrentUICulture.Name;
+    var isGeorgian = currentUiCulture.Equals("ka-GE", StringComparison.OrdinalIgnoreCase);
+    var nextCulture = isGeorgian ? "en" : "ka-GE";
+    var languageTitle = isGeorgian ? L["English"] : L["Georgian"];
+    var languageFlagClass = isGeorgian ? "flag-gb" : "flag-ge";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var showHeaderKioskStatus = isAuthenticated && (User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin) || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR));
+    var headerKioskOnlineCount = 0;
+    var headerKioskDelayedCount = 0;
+    var headerKioskOfflineCount = 0;
+    var headerNotificationSignatureParts = new List<string>();
+    if (showHeaderKioskStatus)
+    {
+        var nowLocal = DateTime.Now;
+        var settings = Repo.GetAdministrationSettings();
+        var offlineThresholdMinutes = Math.Max(1, settings.KioskOfflineThresholdMinutes);
+        var delayedThresholdMinutes = Math.Min(2, offlineThresholdMinutes);
+        foreach (var device in Repo.GetKioskDevices().Where(d => d.IsActive))
+        {
+            var lastSeenLocal = device.LastSeenAtUtc.Kind == DateTimeKind.Utc
+                ? device.LastSeenAtUtc.ToLocalTime()
+                : device.LastSeenAtUtc;
+            var age = nowLocal - lastSeenLocal;
+            if (age.TotalMinutes <= delayedThresholdMinutes)
+            {
+                headerKioskOnlineCount++;
+            }
+            else if (age.TotalMinutes <= offlineThresholdMinutes)
+            {
+                headerKioskDelayedCount++;
+                headerNotificationSignatureParts.Add($"{device.DeviceId}:delayed");
+            }
+            else
+            {
+                headerKioskOfflineCount++;
+                headerNotificationSignatureParts.Add($"{device.DeviceId}:offline");
+            }
+        }
+    }
+    var headerKioskTotalCount = headerKioskOnlineCount + headerKioskDelayedCount + headerKioskOfflineCount;
+    var headerActiveNotificationCount = headerKioskDelayedCount + headerKioskOfflineCount;
+    var headerNotificationScope = "HeaderKioskStatus";
+    var headerNotificationSignature = string.Join("|", headerNotificationSignatureParts.OrderBy(p => p));
+    var headerNotificationViewed = headerActiveNotificationCount > 0
+        && currentUser != null
+        && await AuthDb.NotificationViewStates.AsNoTracking().AnyAsync(n =>
+            n.UserId == currentUser.Id &&
+            n.Scope == headerNotificationScope &&
+            n.Signature == headerNotificationSignature);
+    var headerNotificationCount = headerNotificationViewed ? 0 : headerActiveNotificationCount;
+    var headerKioskStatusClass = headerKioskOfflineCount > 0
+        ? "layout-kiosk-status-offline"
+        : headerKioskDelayedCount > 0
+            ? "layout-kiosk-status-delayed"
+            : "layout-kiosk-status-online";
+    var antiforgeryToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+}
+<html lang="@(isGeorgian ? "ka" : "en")">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Punch Server</title>
+    <meta name="theme-color" content="#0d6efd" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="@L["PunchServer"]" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="request-verification-token" content="@antiforgeryToken" />
+    <title>@ViewData["Title"] - @L["PunchServer"]</title>
+    <script>
+        (function () {
+            const savedTheme = localStorage.getItem('punchServerTheme');
+            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-theme', savedTheme || (prefersDark ? 'dark' : 'light'));
+        })();
+    </script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="manifest" href="~/manifest.webmanifest?v=4" />
+    <link rel="icon" href="~/favicon.ico?v=4" sizes="any" />
+    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/favicon-app-192.png?v=4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="~/icons/favicon-app-192.png?v=4" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PunchServer.styles.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
@@ -18,42 +110,189 @@
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">Punch Server</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                             <a class="nav-link text-dark" asp-controller="Home" asp-action="Dashboard">Dashboard</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Home" asp-action="PunchLog">Punch Log</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Employees" asp-action="Index">Employees</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" href="/Schedules">Schedules</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Schedules" asp-action="Grid">Grid</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Home" asp-action="Calendar">Calendar</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-controller="Vacations" asp-action="Index">Vacations</a>
-                        </li>
-                        <li class="nav-item">
-                             <a class="nav-link text-dark" asp-controller="Reports" asp-action="MonthlyPunchReport">Report</a>
-                        </li>
-                        <li class="nav-item">
-                             <a class="nav-link text-dark" asp-controller="Settings" asp-action="Index">Settings</a>
-                        </li>
-                    </ul>
-                </div>
+                <a class="navbar-brand" href="/">@L["PunchServer"]</a>
+                @if (isAuthenticated)
+                {
+                    @if (showHeaderKioskStatus)
+                    {
+                        <a class="layout-kiosk-status @headerKioskStatusClass d-sm-none"
+                           asp-controller="Settings"
+                           asp-action="Index"
+                           asp-route-activeTab="kiosk"
+                           title="@L["Kiosk"]">
+                            <span class="layout-kiosk-status-dot" aria-hidden="true"></span>
+                            <span>@L["Kiosks"]: @headerKioskOnlineCount/@headerKioskTotalCount @L["Online"]</span>
+                        </a>
+                    }
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                            aria-expanded="false" aria-label="Toggle navigation">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                    <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                        <ul class="navbar-nav flex-grow-1 flex-wrap">
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Home" asp-action="Dashboard">@L["Dashboard"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Home" asp-action="PunchLog">@L["PunchLog"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Employees" asp-action="Index">@L["Employees"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" href="/Schedules">@L["Schedules"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Schedules" asp-action="Grid">@L["Grid"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Home" asp-action="Calendar">@L["Calendar"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Vacations" asp-action="Index">@L["Vacations"]</a>
+                            </li>
+                            @if (User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin) || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="Variance" asp-action="Index">@L["Variance"]</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-controller="HourAdjustments" asp-action="Index">@L["HourAdjustments"]</a>
+                                </li>
+                            }
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Reports" asp-action="MonthlyPunchReport">@L["Report"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Charts" asp-action="Index">@L["Charts"]</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-controller="Settings" asp-action="Index">@L["Settings"]</a>
+                            </li>
+                        </ul>
+                        <div class="d-flex align-items-center gap-2">
+                            @if (showHeaderKioskStatus)
+                            {
+                                <div class="dropdown"
+                                     data-notification-center
+                                     data-notification-scope="@headerNotificationScope"
+                                     data-notification-signature="@headerNotificationSignature"
+                                     data-notification-view-url="@Url.Action("MarkViewed", "Notifications")">
+                                    <button class="btn btn-sm btn-outline-secondary position-relative"
+                                            type="button"
+                                            data-bs-toggle="dropdown"
+                                            aria-expanded="false"
+                                            title="@L["NotificationCenter"]"
+                                            aria-label="@L["NotificationCenter"]">
+                                        <span class="ps-icon" aria-hidden="true">&#128276;</span>
+                                        @if (headerNotificationCount > 0)
+                                        {
+                                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                                                  data-notification-badge>
+                                                @headerNotificationCount
+                                            </span>
+                                        }
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-end notification-center-menu p-2">
+                                        <div class="dropdown-header px-2">@L["NotificationCenter"]</div>
+                                        @if (headerActiveNotificationCount == 0)
+                                        {
+                                            <div class="dropdown-item-text small text-muted">@L["NoNotifications"]</div>
+                                        }
+                                        else
+                                        {
+                                            @if (headerKioskOfflineCount > 0)
+                                            {
+                                                <a class="dropdown-item notification-center-item"
+                                                   asp-controller="Settings"
+                                                   asp-action="Index"
+                                                   asp-route-activeTab="kiosk">
+                                                    <span class="notification-center-dot is-danger" aria-hidden="true"></span>
+                                                    <span>@L["Kiosks"]: @headerKioskOfflineCount @L["Offline"]</span>
+                                                </a>
+                                            }
+                                            @if (headerKioskDelayedCount > 0)
+                                            {
+                                                <a class="dropdown-item notification-center-item"
+                                                   asp-controller="Settings"
+                                                   asp-action="Index"
+                                                   asp-route-activeTab="kiosk">
+                                                    <span class="notification-center-dot is-warning" aria-hidden="true"></span>
+                                                    <span>@L["Kiosks"]: @headerKioskDelayedCount @L["Delayed"]</span>
+                                                </a>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                                        type="button"
+                                        data-bs-toggle="dropdown"
+                                        aria-expanded="false">
+                                    @currentUserDisplayName
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <a class="dropdown-item account-menu-action" asp-controller="Account" asp-action="ChangePassword">
+                                            <span class="account-menu-icon" aria-hidden="true">&#128273;</span>
+                                            <span>@L["ChangePassword"]</span>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="dropdown-item account-menu-action">
+                                                <span class="account-menu-icon" aria-hidden="true">&#x23FB;</span>
+                                                <span>@L["Logout"]</span>
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                            <a asp-controller="Language"
+                               asp-action="SetLanguage"
+                               asp-route-culture="@nextCulture"
+                               asp-route-returnUrl="@returnUrl"
+                               class="btn btn-sm btn-outline-secondary language-toggle"
+                               title="@languageTitle"
+                               aria-label="@languageTitle">
+                                <span class="language-flag @languageFlagClass" aria-hidden="true"></span>
+                            </a>
+                            <button type="button"
+                                    id="themeToggle"
+                                    class="btn btn-sm btn-outline-secondary theme-toggle"
+                                    aria-label="Toggle dark mode"
+                                    data-dark-label="@L["Dark"]"
+                                    data-light-label="@L["Light"]">
+                                <span class="theme-toggle-icon" aria-hidden="true">@Html.Raw("&#x263E;")</span>
+                            </button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        <a asp-controller="Language"
+                           asp-action="SetLanguage"
+                           asp-route-culture="@nextCulture"
+                           asp-route-returnUrl="@returnUrl"
+                           class="btn btn-sm btn-outline-secondary language-toggle"
+                           title="@languageTitle"
+                           aria-label="@languageTitle">
+                            <span class="language-flag @languageFlagClass" aria-hidden="true"></span>
+                        </a>
+                        <button type="button"
+                                id="themeToggle"
+                                class="btn btn-sm btn-outline-secondary theme-toggle"
+                                aria-label="Toggle dark mode"
+                                data-dark-label="@L["Dark"]"
+                                data-light-label="@L["Light"]">
+                            <span class="theme-toggle-icon" aria-hidden="true">@Html.Raw("&#x263E;")</span>
+                        </button>
+                    </div>
+                }
             </div>
         </nav>
     </header>
@@ -65,18 +304,34 @@
 
     <footer class="border-top footer text-muted">
         <div class="container">
-            &copy; 2026 - Punch Server - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 - @L["PunchServer"] - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+
+    <button type="button"
+            id="backToTop"
+            class="back-to-top-button"
+            aria-label="Back to top"
+            title="Back to top">
+        &#8593;
+    </button>
 
     @if (!((ViewBag.LoadJQueryInHead as bool?) == true))
     {
         <script src="~/lib/jquery/dist/jquery.min.js"></script>
     }
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        window.punchServerUi = Object.assign(window.punchServerUi || {}, {
+            savedViews: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["SavedViews"].Value)),
+            saveView: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["SaveView"].Value)),
+            deleteView: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["Delete"].Value)),
+            savedViewName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["SavedViewName"].Value))
+        });
+    </script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
-    <!-- ✅ Validation Scripts -->
+    <!-- Validation Scripts -->
     <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
     <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
 

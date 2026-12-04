@@ -1,19 +1,19 @@
 @model PunchServerMVC.Models.ViewModels.HolidayCopyViewModel
 
 @{
-    ViewData["Title"] = "Copy Holidays";
+    ViewData["Title"] = L["CopyHolidays"];
 }
 
-<h2>Copy Holidays</h2>
+<h2>@L["CopyHolidays"]</h2>
 
 <p class="text-muted">
-    Review holidays copied from @Model.SourceYear to @Model.TargetYear. Change dates, names, descriptions, or uncheck rows you do not want to create.
+    @string.Format(L["CopyHolidaysReview"].Value, Model.SourceYear, Model.TargetYear)
 </p>
 
 @if (!ViewData.ModelState.IsValid)
 {
     <div class="alert alert-danger">
-        Please fix the highlighted rows before confirming.
+        @L["FixHighlightedRows"]
     </div>
 }
 
@@ -30,13 +30,13 @@
     <table class="table table-striped align-middle">
         <thead>
             <tr>
-                <th>Copy</th>
-                <th>Source Date</th>
-                <th>New Date</th>
-                <th>Name</th>
-                <th>Description</th>
-                <th>Active</th>
-                <th>Status</th>
+                <th>@L["Copy"]</th>
+                <th>@L["SourceDate"]</th>
+                <th>@L["NewDate"]</th>
+                <th>@L["Name"]</th>
+                <th>@L["Description"]</th>
+                <th>@L["Active"]</th>
+                <th>@L["Status"]</th>
             </tr>
         </thead>
         <tbody>
@@ -47,6 +47,19 @@
                     <input asp-for="Holidays[i].Include" class="form-check-input" />
                     <input asp-for="Holidays[i].SourceDate" type="hidden" />
                     <input asp-for="Holidays[i].AlreadyExists" type="hidden" />
+                    <input asp-for="Holidays[i].KioskNoteActive" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleNote" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleSubText" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleNoteFontFamily" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleNoteFontSize" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleNoteTextStyle" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleSubTextFontFamily" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleSubTextFontSize" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleSubTextTextStyle" type="hidden" />
+                    <input asp-for="Holidays[i].KioskBackgroundColor" type="hidden" />
+                    <input asp-for="Holidays[i].KioskTextColor" type="hidden" />
+                    <input asp-for="Holidays[i].KioskSubTextColor" type="hidden" />
+                    <input asp-for="Holidays[i].KioskIdleNoteImageUrl" type="hidden" />
                 </td>
                 <td>@Model.Holidays[i].SourceDate.ToString("dd.MM.yyyy")</td>
                 <td>
@@ -67,11 +80,11 @@
                 <td>
                     @if (Model.Holidays[i].AlreadyExists)
                     {
-                        <span class="badge bg-warning text-dark">Date exists</span>
+                        <span class="badge bg-warning text-dark">@L["DateExists"]</span>
                     }
                     else
                     {
-                        <span class="badge bg-success">New</span>
+                        <span class="badge bg-success">@L["New"]</span>
                     }
                 </td>
             </tr>
@@ -80,8 +93,8 @@
     </table>
 
     <div class="d-flex justify-content-between">
-        <a asp-controller="Settings" asp-action="Index" asp-route-activeTab="holidays" asp-route-year="@Model.SourceYear" class="btn btn-secondary">Cancel</a>
-        <button type="submit" class="btn btn-primary">Confirm Copy</button>
+        <a asp-controller="Settings" asp-action="Index" asp-route-activeTab="holidays" asp-route-year="@Model.SourceYear" class="btn btn-secondary">@L["Cancel"]</a>
+        <button type="submit" class="btn btn-primary">@L["ConfirmCopy"]</button>
     </div>
 </form>
 
