@@ -81,6 +81,12 @@ builder.Services.AddHttpClient<WaybillNameLookupService>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(8);
 });
+builder.Services.AddSingleton<OneCExchangeCoordinator>();
+builder.Services.AddSingleton<OneCExchangeState>();
+builder.Services.AddHttpClient(OneCExchangeWorker.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromMinutes(5);
+});
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHostedService<AutoPunchOutWorker>();
 builder.Services.AddHostedService<DatabaseBackupWorker>();
@@ -89,6 +95,7 @@ builder.Services.AddHostedService<KioskOfflineNotificationWorker>();
 builder.Services.AddHostedService<TelegramCommandWorker>();
 builder.Services.AddHostedService<SystemAlertWorker>();
 builder.Services.AddHostedService<EmployeePersonalIdVerificationStartupWorker>();
+builder.Services.AddHostedService<OneCExchangeWorker>();
 builder.Host.UseWindowsService();
 // builder.Services.AddSingleton<IOrganisationRepository, OrganisationRepository>();
 
