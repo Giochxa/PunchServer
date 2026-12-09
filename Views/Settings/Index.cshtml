@@ -335,6 +335,7 @@
         {
             <li class="nav-item"><a class="nav-link @(activeTab == "administration" ? "active" : "")" asp-action="Index" asp-route-activeTab="administration" asp-route-year="@Model.SelectedYear">@L["Administration"]</a></li>
             <li class="nav-item"><a class="nav-link @(activeTab == "communications" ? "active" : "")" asp-action="Index" asp-route-activeTab="communications" asp-route-year="@Model.SelectedYear">@L["Communications"]</a></li>
+            <li class="nav-item"><a class="nav-link @(activeTab == "onec" ? "active" : "")" asp-action="Index" asp-route-activeTab="onec" asp-route-year="@Model.SelectedYear">@L["OneCExchange"]</a></li>
             <li class="nav-item"><a class="nav-link @(activeTab == "systemhealth" ? "active" : "")" asp-action="Index" asp-route-activeTab="systemHealth" asp-route-year="@Model.SelectedYear">@L["SystemHealth"]</a></li>
             <li class="nav-item"><a class="nav-link" asp-controller="AuditLogs" asp-action="Index">@L["AuditLog"]</a></li>
         }
@@ -756,6 +757,191 @@ else if (activeTab == "administration")
             </div>
         </div>
     </form>
+}
+else if (activeTab == "onec" && isAdmin)
+{
+    var oneCStatus = Model.OneCSyncStatus;
+    var oneCSettings = Model.AdministrationSettings;
+    string OneCDate(DateTime? value) => value?.ToString("dd.MM.yyyy") ?? "-";
+    string OneCDateTime(DateTime? value) => value?.ToString("dd.MM.yyyy HH:mm:ss") ?? L["Never"].Value;
+
+    <form asp-action="SaveOneCExchange" method="post" class="card mb-3">
+        @Html.AntiForgeryToken()
+        <div class="card-header">
+            <strong>@L["OneCExchange"]</strong>
+        </div>
+        <div class="card-body">
+            <div class="form-check form-switch mb-3">
+                <input asp-for="AdministrationSettings.OneCExchangeEnabled" class="form-check-input" role="switch" />
+                <label asp-for="AdministrationSettings.OneCExchangeEnabled" class="form-check-label">@L["OneCExchangeEnabled"]</label>
+            </div>
+            <div class="form-text mb-3">@L["OneCExchangeEnabledHint"]</div>
+            <div class="row g-3">
+                <div class="col-lg-6">
+                    <label asp-for="AdministrationSettings.OneCBaseUrl" class="form-label">@L["OneCBaseUrl"]</label>
+                    <input asp-for="AdministrationSettings.OneCBaseUrl" class="form-control" placeholder="http://1c-host/base/hs/punch" autocomplete="off" />
+                    <div class="form-text">@L["OneCBaseUrlHint"]</div>
+                </div>
+                <div class="col-lg-2 col-md-4">
+                    <label asp-for="AdministrationSettings.OneCSyncIntervalMinutes" class="form-label">@L["OneCSyncIntervalMinutes"]</label>
+                    <input asp-for="AdministrationSettings.OneCSyncIntervalMinutes" type="number" min="1" class="form-control" />
+                </div>
+                <div class="col-lg-4 col-md-8">
+                    <label asp-for="AdministrationSettings.OneCPhotoBaseUrl" class="form-label">@L["OneCPhotoBaseUrl"]</label>
+                    <input asp-for="AdministrationSettings.OneCPhotoBaseUrl" class="form-control" placeholder="http://punch-host:5067" autocomplete="off" />
+                    <div class="form-text">@L["OneCPhotoBaseUrlHint"]</div>
+                </div>
+            </div>
+            <div class="mt-4 text-end">
+                <button type="submit" class="btn btn-primary">@L["Save"]</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="card mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>@L["LastRun"]</strong>
+            <form asp-action="SyncOneCNow" method="post" class="m-0">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-outline-primary" disabled="@(!oneCSettings.OneCExchangeEnabled || Model.OneCSyncRunning)">@L["OneCSyncNow"]</button>
+            </form>
+        </div>
+        <div class="card-body">
+            @if (Model.OneCSyncRunning)
+            {
+                <div class="alert alert-info py-2">@L["OneCSyncRunning"]</div>
+            }
+            <div class="row g-2 small">
+                <div class="col-md-6"><strong>@L["OneCLastRunStarted"]:</strong> @OneCDateTime(oneCStatus.LastRunStartedAt)</div>
+                <div class="col-md-6"><strong>@L["OneCLastRunFinished"]:</strong> @OneCDateTime(oneCStatus.LastRunFinishedAt)</div>
+                <div class="col-md-6">
+                    <strong>@L["Status"]:</strong>
+                    @if (oneCStatus.LastRunSucceeded == true)
+                    {
+                        <span class="text-success fw-semibold">@L["Success"]</span>
+                    }
+                    else if (oneCStatus.LastRunSucceeded == false)
+                    {
+                        <span class="text-danger fw-semibold">@L["Failed"]</span>
+                    }
+                    else
+                    {
+                        <span>-</span>
+                    }
+                </div>
+                <div class="col-md-6"><strong>@L["OneCLastSuccess"]:</strong> @OneCDateTime(oneCStatus.LastSuccessAt)</div>
+                <div class="col-12"><strong>@L["OneCLastResult"]:</strong> <span class="text-break">@(string.IsNullOrWhiteSpace(oneCStatus.LastResult) ? "-" : oneCStatus.LastResult)</span></div>
+                @if (!string.IsNullOrWhiteSpace(oneCStatus.LastError))
+                {
+                    <div class="col-12 text-danger"><strong>@L["Error"]:</strong> <span class="text-break">@oneCStatus.LastError</span></div>
+                }
+                <div class="col-12 mt-2 text-muted">
+                    <strong>@L["OneCReceivedSettings"]:</strong>
+                    @L["StartDate"] @OneCDate(oneCStatus.StartDate) ·
+                    @L["OneCLockDate"] @OneCDate(oneCStatus.LockDate) ·
+                    @L["OneCSyncWindow"] @OneCDate(oneCStatus.SyncFrom) - @OneCDate(oneCStatus.SyncTo) ·
+                    @L["OneCLoadPhotos"] @(oneCStatus.LoadPhotos ? L["Yes"] : L["No"])
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header"><strong>@L["OneCEmployeeProblems"]</strong> (@oneCStatus.EmployeeProblems.Count)</div>
+        <div class="card-body">
+            @if (!oneCStatus.EmployeeProblems.Any())
+            {
+                <div class="text-muted">@L["OneCNothingToShow"]</div>
+            }
+            else
+            {
+                <table class="table table-sm table-striped mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["TimesheetNumber"]</th>
+                            <th>@L["FullName"]</th>
+                            <th>@L["PersonalId"]</th>
+                            <th>@L["Reason"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var problem in oneCStatus.EmployeeProblems)
+                        {
+                            <tr>
+                                <td>@problem.Code</td>
+                                <td>@problem.FullName</td>
+                                <td>@problem.PersonalId</td>
+                                <td>@(problem.Reason switch
+                                {
+                                    "empty_personal_id" => L["OneCProblemEmptyPersonalId"].Value,
+                                    "duplicate_personal_id" => L["OneCProblemDuplicatePersonalId"].Value,
+                                    _ => problem.Reason
+                                })</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
+    @if (oneCStatus.PunchIssues.Any())
+    {
+        <div class="card mb-3">
+            <div class="card-header"><strong>@L["OneCPunchIssues"]</strong> (@oneCStatus.PunchIssues.Count)</div>
+            <div class="card-body">
+                <ul class="mb-0 small">
+                    @foreach (var issue in oneCStatus.PunchIssues)
+                    {
+                        <li>@issue</li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+
+    @foreach (var (title, rows, referenceTitle) in new[]
+    {
+        (L["OneCRejectedPunches"].Value, Model.OneCRejectedPunches, "ID"),
+        (L["OneCRejectedAdjustments"].Value, Model.OneCRejectedAdjustments, L["Date"].Value)
+    })
+    {
+        <div class="card mb-3">
+            <div class="card-header"><strong>@title</strong> (@rows.Count)</div>
+            <div class="card-body">
+                @if (!rows.Any())
+                {
+                    <div class="text-muted">@L["OneCNothingToShow"]</div>
+                }
+                else
+                {
+                    <table class="table table-sm table-striped mb-0">
+                        <thead>
+                            <tr>
+                                <th>@referenceTitle</th>
+                                <th>@L["Employee"]</th>
+                                <th>@L["OneCDetails"]</th>
+                                <th>@L["Reason"]</th>
+                                <th>@L["OneCSentAt"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in rows)
+                            {
+                                <tr>
+                                    <td>@row.Reference</td>
+                                    <td>@row.EmployeeName</td>
+                                    <td>@row.Details @(row.Deleted ? $"({L["OneCDeleted"].Value})" : "")</td>
+                                    <td>@row.Reason@(string.IsNullOrWhiteSpace(row.Message) ? "" : $": {row.Message}")</td>
+                                    <td>@row.SentAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    }
 }
 else if (activeTab == "communications")
 {

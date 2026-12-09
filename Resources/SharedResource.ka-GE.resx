@@ -777,4 +777,40 @@
   <data name="WaybillApiFallback" xml:space="preserve"><value>ზედნადების API fallback</value></data>
   <data name="WaybillServiceUser" xml:space="preserve"><value>ზედნადების სერვისის მომხმარებელი</value></data>
   <data name="WaybillServicePassword" xml:space="preserve"><value>ზედნადების სერვისის პაროლი</value></data>
+  <data name="OneCExchange" xml:space="preserve"><value>1C გაცვლა</value></data>
+  <data name="OneCExchangeEnabled" xml:space="preserve"><value>1C გაცვლა ჩართულია</value></data>
+  <data name="OneCExchangeEnabledHint" xml:space="preserve"><value>გაცვლის ჩართვისას თანამშრომლები, გრაფიკები, გრაფიკის შაბლონები, უქმე დღეები, შვებულების ტიპები და შვებულებები 1C-დან მოდის და აქ ვერ შეიცვლება, ხოლო ფანჩები და საათების კორექტირებები 1C-ში იგზავნება. გამორთვისას Punch დამოუკიდებლად მუშაობს.</value></data>
+  <data name="OneCBaseUrl" xml:space="preserve"><value>1C-ის მისამართი (URL)</value></data>
+  <data name="OneCBaseUrlHint" xml:space="preserve"><value>გამოქვეყნებული 1C სერვისის "punch" მისამართი, მაგალითად http://1c-host/base/hs/punch. Punch ავტორიზაციის მონაცემებს არ აგზავნის.</value></data>
+  <data name="OneCSyncIntervalMinutes" xml:space="preserve"><value>სინქრონიზაციის ინტერვალი (წუთი)</value></data>
+  <data name="OneCPhotoBaseUrl" xml:space="preserve"><value>Punch-ის მისამართი ფოტოს ბმულებისთვის</value></data>
+  <data name="OneCPhotoBaseUrlHint" xml:space="preserve"><value>არასავალდებულო. მისამართი, რომლითაც 1C ამ სერვერს უკავშირდება; გამოიყენება ფანჩის ფოტოს ბმულში. ცარიელი: ამ კომპიუტერის სახელი და HTTP პორტი.</value></data>
+  <data name="OneCSyncNow" xml:space="preserve"><value>ახლავე სინქრონიზაცია</value></data>
+  <data name="OneCSyncRunning" xml:space="preserve"><value>სინქრონიზაცია ახლა მიმდინარეობს.</value></data>
+  <data name="OneCLastRunStarted" xml:space="preserve"><value>დაიწყო</value></data>
+  <data name="OneCLastRunFinished" xml:space="preserve"><value>დასრულდა</value></data>
+  <data name="OneCLastSuccess" xml:space="preserve"><value>ბოლო წარმატებული გაშვება</value></data>
+  <data name="OneCLastResult" xml:space="preserve"><value>შედეგი</value></data>
+  <data name="OneCReceivedSettings" xml:space="preserve"><value>1C-ის პარამეტრები</value></data>
+  <data name="OneCLockDate" xml:space="preserve"><value>დახურულია ჩათვლით</value></data>
+  <data name="OneCSyncWindow" xml:space="preserve"><value>გადაწერის პერიოდი</value></data>
+  <data name="OneCLoadPhotos" xml:space="preserve"><value>ფოტოები</value></data>
+  <data name="Yes" xml:space="preserve"><value>კი</value></data>
+  <data name="No" xml:space="preserve"><value>არა</value></data>
+  <data name="OneCEmployeeProblems" xml:space="preserve"><value>თანამშრომლები, რომლებიც 1C-მ ვერ გამოგზავნა</value></data>
+  <data name="OneCNothingToShow" xml:space="preserve"><value>საჩვენებელი არაფერია.</value></data>
+  <data name="OneCProblemEmptyPersonalId" xml:space="preserve"><value>1C-ში პირადი ნომერი ცარიელია</value></data>
+  <data name="OneCProblemDuplicatePersonalId" xml:space="preserve"><value>იგივე პირადი ნომერი 1C-ში სხვა თანამშრომელსაც აქვს</value></data>
+  <data name="OneCPunchIssues" xml:space="preserve"><value>Punch-ში ვერ აისახა</value></data>
+  <data name="OneCRejectedPunches" xml:space="preserve"><value>1C-ის მიერ უარყოფილი ფანჩები</value></data>
+  <data name="OneCRejectedAdjustments" xml:space="preserve"><value>1C-ის მიერ უარყოფილი საათების კორექტირებები</value></data>
+  <data name="OneCDetails" xml:space="preserve"><value>დეტალები</value></data>
+  <data name="OneCSentAt" xml:space="preserve"><value>გაგზავნილია</value></data>
+  <data name="OneCDeleted" xml:space="preserve"><value>წაშლილი</value></data>
+  <data name="OneCBaseUrlRequired" xml:space="preserve"><value>გაცვლის ჩასართავად მიუთითეთ 1C-ის სწორი მისამართი (http ან https).</value></data>
+  <data name="OneCPhotoBaseUrlInvalid" xml:space="preserve"><value>Punch-ის მისამართი ფოტოს ბმულებისთვის უნდა იყოს http ან https URL.</value></data>
+  <data name="OneCExchangeSettingsSaved" xml:space="preserve"><value>1C გაცვლის პარამეტრები შენახულია.</value></data>
+  <data name="OneCExchangeDisabledCannotSync" xml:space="preserve"><value>ჯერ ჩართეთ 1C გაცვლა.</value></data>
+  <data name="OneCSyncAlreadyRunning" xml:space="preserve"><value>სინქრონიზაცია უკვე მიმდინარეობს.</value></data>
+  <data name="OneCSyncStarted" xml:space="preserve"><value>სინქრონიზაცია დაიწყო. შედეგის სანახავად ცოტა ხანში განაახლეთ გვერდი.</value></data>
 </root>

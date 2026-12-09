@@ -28,6 +28,21 @@ namespace PunchServerMVC.Models.ViewModels
         public List<int> KioskOfflineNotificationRecipientEmployeeIds { get; set; } = new();
         public List<TelegramChatRequest> TelegramChatRequests { get; set; } = new();
         public SystemHealthViewModel SystemHealth { get; set; } = new();
+        public OneCSyncStatus OneCSyncStatus { get; set; } = new();
+        public bool OneCSyncRunning { get; set; }
+        public List<OneCRejectionRow> OneCRejectedPunches { get; set; } = new();
+        public List<OneCRejectionRow> OneCRejectedAdjustments { get; set; } = new();
+    }
+
+    public class OneCRejectionRow
+    {
+        public string Reference { get; set; } = string.Empty;
+        public string EmployeeName { get; set; } = string.Empty;
+        public string Details { get; set; } = string.Empty;
+        public bool Deleted { get; set; }
+        public string Reason { get; set; } = string.Empty;
+        public string? Message { get; set; }
+        public DateTime SentAt { get; set; }
     }
 
     public class KioskDeviceNameInput

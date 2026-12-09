@@ -779,4 +779,40 @@
   <data name="WaybillApiFallback" xml:space="preserve"><value>Waybill API fallback</value></data>
   <data name="WaybillServiceUser" xml:space="preserve"><value>Waybill service user</value></data>
   <data name="WaybillServicePassword" xml:space="preserve"><value>Waybill service password</value></data>
+  <data name="OneCExchange" xml:space="preserve"><value>1C exchange</value></data>
+  <data name="OneCExchangeEnabled" xml:space="preserve"><value>1C exchange enabled</value></data>
+  <data name="OneCExchangeEnabledHint" xml:space="preserve"><value>While the exchange is on, employees, schedules, schedule templates, holidays, vacation types and vacations come from 1C and cannot be changed here, and punches and hour adjustments are sent to 1C. While it is off, Punch works on its own.</value></data>
+  <data name="OneCBaseUrl" xml:space="preserve"><value>1C base URL</value></data>
+  <data name="OneCBaseUrlHint" xml:space="preserve"><value>Address of the published 1C service "punch", for example http://1c-host/base/hs/punch. Punch sends no credentials.</value></data>
+  <data name="OneCSyncIntervalMinutes" xml:space="preserve"><value>Sync interval (minutes)</value></data>
+  <data name="OneCPhotoBaseUrl" xml:space="preserve"><value>Punch address for photo links</value></data>
+  <data name="OneCPhotoBaseUrlHint" xml:space="preserve"><value>Optional. How 1C reaches this server; used in the photo link of each punch. Empty: this computer's name and HTTP port.</value></data>
+  <data name="OneCSyncNow" xml:space="preserve"><value>Sync now</value></data>
+  <data name="OneCSyncRunning" xml:space="preserve"><value>A sync is running now.</value></data>
+  <data name="OneCLastRunStarted" xml:space="preserve"><value>Started</value></data>
+  <data name="OneCLastRunFinished" xml:space="preserve"><value>Finished</value></data>
+  <data name="OneCLastSuccess" xml:space="preserve"><value>Last successful run</value></data>
+  <data name="OneCLastResult" xml:space="preserve"><value>Result</value></data>
+  <data name="OneCReceivedSettings" xml:space="preserve"><value>Settings from 1C</value></data>
+  <data name="OneCLockDate" xml:space="preserve"><value>closed up to</value></data>
+  <data name="OneCSyncWindow" xml:space="preserve"><value>overwrite window</value></data>
+  <data name="OneCLoadPhotos" xml:space="preserve"><value>photos</value></data>
+  <data name="Yes" xml:space="preserve"><value>Yes</value></data>
+  <data name="No" xml:space="preserve"><value>No</value></data>
+  <data name="OneCEmployeeProblems" xml:space="preserve"><value>Employees 1C could not send</value></data>
+  <data name="OneCNothingToShow" xml:space="preserve"><value>Nothing to show.</value></data>
+  <data name="OneCProblemEmptyPersonalId" xml:space="preserve"><value>Personal ID is empty in 1C</value></data>
+  <data name="OneCProblemDuplicatePersonalId" xml:space="preserve"><value>Same personal ID on another employee in 1C</value></data>
+  <data name="OneCPunchIssues" xml:space="preserve"><value>Not applied in Punch</value></data>
+  <data name="OneCRejectedPunches" xml:space="preserve"><value>Punches rejected by 1C</value></data>
+  <data name="OneCRejectedAdjustments" xml:space="preserve"><value>Hour adjustments rejected by 1C</value></data>
+  <data name="OneCDetails" xml:space="preserve"><value>Details</value></data>
+  <data name="OneCSentAt" xml:space="preserve"><value>Sent</value></data>
+  <data name="OneCDeleted" xml:space="preserve"><value>deleted</value></data>
+  <data name="OneCBaseUrlRequired" xml:space="preserve"><value>Enter a valid 1C base URL (http or https) to switch the exchange on.</value></data>
+  <data name="OneCPhotoBaseUrlInvalid" xml:space="preserve"><value>The Punch address for photo links must be an http or https URL.</value></data>
+  <data name="OneCExchangeSettingsSaved" xml:space="preserve"><value>1C exchange settings saved.</value></data>
+  <data name="OneCExchangeDisabledCannotSync" xml:space="preserve"><value>Switch the 1C exchange on first.</value></data>
+  <data name="OneCSyncAlreadyRunning" xml:space="preserve"><value>A sync is already running.</value></data>
+  <data name="OneCSyncStarted" xml:space="preserve"><value>Sync started. Refresh the page in a moment to see the result.</value></data>
 </root>

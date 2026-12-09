@@ -29,13 +29,20 @@ namespace PunchServerMVC.Controllers
         private readonly IStringLocalizer<SharedResource> _localizer;
         private readonly IWebHostEnvironment _env;
         private readonly AppRuntimeInfo _runtimeInfo;
+        private readonly OneCExchangeCoordinator _oneCExchangeCoordinator;
 
-        public SettingsController(IRepository repo, IStringLocalizer<SharedResource> localizer, IWebHostEnvironment env, AppRuntimeInfo runtimeInfo)
+        public SettingsController(
+            IRepository repo,
+            IStringLocalizer<SharedResource> localizer,
+            IWebHostEnvironment env,
+            AppRuntimeInfo runtimeInfo,
+            OneCExchangeCoordinator oneCExchangeCoordinator)
         {
             _repo = repo;
             _localizer = localizer;
             _env = env;
             _runtimeInfo = runtimeInfo;
+            _oneCExchangeCoordinator = oneCExchangeCoordinator;
         }
 
         public IActionResult Index(string? activeTab, int? year, string? noteSearch, string? noteStatus)
@@ -59,6 +66,12 @@ namespace PunchServerMVC.Controllers
             }
 
             if (string.Equals(activeTab, "communications", StringComparison.OrdinalIgnoreCase)
+                && !User.IsInRole(AuthRoles.Admin))
+            {
+                activeTab = "holidays";
+            }
+
+            if (string.Equals(activeTab, "onec", StringComparison.OrdinalIgnoreCase)
                 && !User.IsInRole(AuthRoles.Admin))
             {
                 activeTab = "holidays";
@@ -125,7 +138,141 @@ namespace PunchServerMVC.Controllers
                 SystemHealth = BuildSystemHealth(administrationSettings, kioskDevices)
             };
 
+            if (string.Equals(vm.ActiveTab, "onec", StringComparison.OrdinalIgnoreCase))
+                FillOneCExchange(vm);
+
             return View(vm);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = AuthRoles.Admin)]
+        public IActionResult SaveOneCExchange(SettingsIndexViewModel model)
+        {
+            var settings = _repo.GetAdministrationSettings();
+            var input = model.AdministrationSettings;
+            var baseUrl = input.OneCBaseUrl?.Trim();
+            var photoBaseUrl = input.OneCPhotoBaseUrl?.Trim();
+
+            if (input.OneCExchangeEnabled && !IsHttpUrl(baseUrl))
+            {
+                TempData["Error"] = _localizer["OneCBaseUrlRequired"].Value;
+                return RedirectToAction(nameof(Index), new { activeTab = "onec" });
+            }
+
+            if (!string.IsNullOrEmpty(photoBaseUrl) && !IsHttpUrl(photoBaseUrl))
+            {
+                TempData["Error"] = _localizer["OneCPhotoBaseUrlInvalid"].Value;
+                return RedirectToAction(nameof(Index), new { activeTab = "onec" });
+            }
+
+            var switchedOn = input.OneCExchangeEnabled && !settings.OneCExchangeEnabled;
+            settings.OneCExchangeEnabled = input.OneCExchangeEnabled;
+            settings.OneCBaseUrl = string.IsNullOrEmpty(baseUrl) ? null : baseUrl;
+            settings.OneCSyncIntervalMinutes = input.OneCSyncIntervalMinutes >= 1 ? input.OneCSyncIntervalMinutes : 15;
+            settings.OneCPhotoBaseUrl = string.IsNullOrEmpty(photoBaseUrl) ? null : photoBaseUrl;
+            _repo.SaveAdministrationSettings(settings);
+
+            if (switchedOn)
+                _oneCExchangeCoordinator.RequestRun();
+
+            TempData["Success"] = _localizer["OneCExchangeSettingsSaved"].Value;
+            return RedirectToAction(nameof(Index), new { activeTab = "onec" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = AuthRoles.Admin)]
+        public IActionResult SyncOneCNow()
+        {
+            if (!_repo.GetAdministrationSettings().OneCExchangeEnabled)
+            {
+                TempData["Error"] = _localizer["OneCExchangeDisabledCannotSync"].Value;
+            }
+            else if (_oneCExchangeCoordinator.IsRunning)
+            {
+                TempData["Success"] = _localizer["OneCSyncAlreadyRunning"].Value;
+            }
+            else
+            {
+                _oneCExchangeCoordinator.RequestRun();
+                TempData["Success"] = _localizer["OneCSyncStarted"].Value;
+            }
+
+            return RedirectToAction(nameof(Index), new { activeTab = "onec" });
+        }
+
+        private void FillOneCExchange(SettingsIndexViewModel vm)
+        {
+            vm.OneCSyncStatus = _repo.GetOneCSyncStatus();
+            vm.OneCSyncRunning = _oneCExchangeCoordinator.IsRunning;
+
+            var employees = _repo.GetEmployees().ToList();
+            var namesById = employees.ToDictionary(e => e.Id, e => e.FullName);
+            var namesByCode = employees
+                .Where(e => !string.IsNullOrWhiteSpace(e.TimesheetNumber))
+                .GroupBy(e => e.TimesheetNumber!.Trim())
+                .ToDictionary(g => g.Key, g => g.First().FullName);
+
+            vm.OneCRejectedPunches = _repo.GetOneCPunchSyncStates()
+                .Where(s => !s.Accepted && !string.IsNullOrEmpty(s.Reason))
+                .Select(s =>
+                {
+                    var payload = ReadPayload<OneCPunchPayload>(s.SentPayload);
+                    return new OneCRejectionRow
+                    {
+                        Reference = s.Id.ToString(),
+                        EmployeeName = payload != null && namesByCode.TryGetValue(payload.EmployeeCode, out var name) ? name : payload?.EmployeeCode ?? string.Empty,
+                        Details = payload == null ? string.Empty : $"{payload.Time.Replace('T', ' ')} {payload.Type}",
+                        Deleted = payload?.Deleted == true,
+                        Reason = s.Reason!,
+                        Message = s.Message,
+                        SentAt = s.SentAt
+                    };
+                })
+                .OrderByDescending(r => r.SentAt)
+                .ToList();
+
+            vm.OneCRejectedAdjustments = _repo.GetOneCAdjustmentSyncStates()
+                .Where(s => !s.Accepted && !string.IsNullOrEmpty(s.Reason))
+                .Select(s =>
+                {
+                    var payload = ReadPayload<OneCAdjustmentPayload>(s.SentPayload);
+                    return new OneCRejectionRow
+                    {
+                        Reference = s.Date.ToString("dd.MM.yyyy"),
+                        EmployeeName = namesById.TryGetValue(s.EmployeeId, out var name) ? name : payload?.EmployeeCode ?? string.Empty,
+                        Details = payload == null ? string.Empty : $"+{payload.OvertimeHours} / -{payload.LateHours}",
+                        Deleted = payload?.Deleted == true,
+                        Reason = s.Reason!,
+                        Message = s.Message,
+                        SentAt = s.SentAt
+                    };
+                })
+                .OrderByDescending(r => r.SentAt)
+                .ToList();
+        }
+
+        private static T? ReadPayload<T>(string? json)
+            where T : class
+        {
+            if (string.IsNullOrWhiteSpace(json))
+                return null;
+
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize<T>(json, OneCJson.Options);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return null;
+            }
+        }
+
+        private static bool IsHttpUrl(string? value)
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+                   (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
 
         [Authorize(Roles = AuthRoles.Admin + "," + AuthRoles.HR)]
