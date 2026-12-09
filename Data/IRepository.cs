@@ -134,6 +134,16 @@ namespace PunchServerMVC.Data
         TelegramChatRequest? GetTelegramChatRequestByChatId(string chatId);
         void UpsertTelegramChatRequest(TelegramChatRequest request);
 
+        // 1C exchange methods
+        OneCSyncStatus GetOneCSyncStatus();
+        void SaveOneCSyncStatus(OneCSyncStatus status);
+        IEnumerable<OneCPunchSyncState> GetOneCPunchSyncStates();
+        void UpsertOneCPunchSyncState(OneCPunchSyncState state);
+        void DeleteOneCPunchSyncState(int punchId);
+        IEnumerable<OneCAdjustmentSyncState> GetOneCAdjustmentSyncStates();
+        void UpsertOneCAdjustmentSyncState(OneCAdjustmentSyncState state);
+        void DeleteOneCAdjustmentSyncState(string key);
+
         // Calendar methods
         Dictionary<DateTime, List<CalendarEntry>> GetCalendarEntriesForMonth(
             int year, int month, int? employeeId, int? organisationId, int? departmentId);

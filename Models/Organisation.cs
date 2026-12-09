@@ -21,6 +21,9 @@ namespace PunchServerMVC.Models
 
         public bool IsActive { get; set; } = true;
 
+        [MaxLength(50)]
+        public string? OneCCode { get; set; }
+
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public DateTime? UpdatedAt { get; set; }

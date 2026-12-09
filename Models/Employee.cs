@@ -49,5 +49,7 @@ namespace PunchServerMVC.Models
         [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Date)]
         public DateTime? RemainingVacationsFrom { get; set; }
         public string? WorkingDaysOverride { get; set; }
+        // Annual paid leave left for the current year as computed by 1C (vacationLeft); null when 1C has no norm.
+        public decimal? OneCVacationLeft { get; set; }
     }
 }

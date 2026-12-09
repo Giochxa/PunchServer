@@ -55,5 +55,9 @@ namespace PunchServerMVC.Models
         public long TelegramLastUpdateId { get; set; }
         public string? TelegramBotToken { get; set; }
         public string? TelegramChatIds { get; set; }
+        public bool OneCExchangeEnabled { get; set; }
+        public string? OneCBaseUrl { get; set; }
+        public int OneCSyncIntervalMinutes { get; set; } = 15;
+        public string? OneCPhotoBaseUrl { get; set; }
     }
 }

@@ -21,6 +21,9 @@ namespace PunchServerMVC.Models
 
         public bool DoesNotCountAsUsedVacations { get; set; }
 
+        [MaxLength(50)]
+        public string? OneCCode { get; set; }
+
         public bool IsActive { get; set; } = true;
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

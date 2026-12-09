@@ -24,13 +24,19 @@ namespace PunchServerMVC.Data
         private readonly LiteDatabase _db;
 
         public PunchRepository()
+            : this(DatabasePath)
         {
-            _db = new LiteDatabase(DatabasePath);
+        }
+
+        // Opens a specific LiteDB file; used by tests that need an isolated database.
+        public PunchRepository(string databasePath)
+        {
+            _db = new LiteDatabase(databasePath);
 
             // âœ… Ensure unique indexes for Employee identifiers
             var employees = _db.GetCollection<Employee>();
             employees.EnsureIndex(e => e.PersonalId, unique: true);
-            employees.EnsureIndex(e => e.UniqueId, unique: true);
+            EnsureNonUniqueKioskCodeIndex(employees);
             EnsureDefaultPayType(employees);
 
             var holidays = _db.GetCollection<Holiday>("holidays");
@@ -80,6 +86,24 @@ namespace PunchServerMVC.Data
 
             var subDepartments = _db.GetCollection<SubDepartment>("subDepartments");
             subDepartments.EnsureIndex(s => s.DepartmentId);
+
+            var oneCAdjustmentSync = _db.GetCollection<OneCAdjustmentSyncState>("oneCAdjustmentSync");
+            oneCAdjustmentSync.EnsureIndex(s => s.EmployeeId);
+        }
+
+        // Employees that come from 1C have no kiosk code until HR sets one. LiteDB stores an empty
+        // code as null, and a unique index allows only one null, so the index on UniqueId is kept
+        // non-unique; AddEmployee/UpdateEmployee still reject a non-empty code used twice.
+        private void EnsureNonUniqueKioskCodeIndex(ILiteCollection<Employee> employees)
+        {
+            var existingIndex = _db.GetCollection("$indexes")
+                .Find(Query.EQ("collection", employees.Name))
+                .FirstOrDefault(index => index["name"].AsString == nameof(Employee.UniqueId));
+
+            if (existingIndex != null && existingIndex["unique"].AsBoolean)
+                employees.DropIndex(nameof(Employee.UniqueId));
+
+            employees.EnsureIndex(e => e.UniqueId, unique: false);
         }
 
         public void Dispose()
@@ -200,7 +224,7 @@ namespace PunchServerMVC.Data
             if (employees.Exists(e => e.PersonalId == emp.PersonalId))
                 throw new InvalidOperationException("Duplicate PersonalId detected.");
 
-            if (employees.Exists(e => e.UniqueId == emp.UniqueId))
+            if (!string.IsNullOrWhiteSpace(emp.UniqueId) && employees.Exists(e => e.UniqueId == emp.UniqueId))
                 throw new InvalidOperationException("Duplicate UniqueId detected.");
 
             try
@@ -221,7 +245,8 @@ namespace PunchServerMVC.Data
             if (col.Exists(e => e.Id != employee.Id && e.PersonalId == employee.PersonalId))
                 throw new InvalidOperationException("Another employee already has this PersonalId.");
 
-            if (col.Exists(e => e.Id != employee.Id && e.UniqueId == employee.UniqueId))
+            if (!string.IsNullOrWhiteSpace(employee.UniqueId) &&
+                col.Exists(e => e.Id != employee.Id && e.UniqueId == employee.UniqueId))
                 throw new InvalidOperationException("Another employee already has this UniqueId.");
 
             col.Update(employee);
@@ -802,6 +827,9 @@ namespace PunchServerMVC.Data
                 if (settings.KioskOfflineThresholdMinutes <= 0)
                     settings.KioskOfflineThresholdMinutes = 5;
 
+                if (settings.OneCSyncIntervalMinutes <= 0)
+                    settings.OneCSyncIntervalMinutes = 15;
+
                 return settings;
             }
 
@@ -947,6 +975,51 @@ namespace PunchServerMVC.Data
                 : null;
             request.LastSeenAtUtc = request.LastSeenAtUtc == default ? DateTime.UtcNow : request.LastSeenAtUtc;
             collection.Update(request);
+        }
+
+        #endregion
+
+        #region 1C Exchange Methods
+
+        public OneCSyncStatus GetOneCSyncStatus()
+        {
+            return _db.GetCollection<OneCSyncStatus>("oneCSyncStatus").FindById(1) ?? new OneCSyncStatus();
+        }
+
+        public void SaveOneCSyncStatus(OneCSyncStatus status)
+        {
+            status.Id = 1;
+            _db.GetCollection<OneCSyncStatus>("oneCSyncStatus").Upsert(status);
+        }
+
+        public IEnumerable<OneCPunchSyncState> GetOneCPunchSyncStates()
+        {
+            return _db.GetCollection<OneCPunchSyncState>("oneCPunchSync").FindAll();
+        }
+
+        public void UpsertOneCPunchSyncState(OneCPunchSyncState state)
+        {
+            _db.GetCollection<OneCPunchSyncState>("oneCPunchSync").Upsert(state);
+        }
+
+        public void DeleteOneCPunchSyncState(int punchId)
+        {
+            _db.GetCollection<OneCPunchSyncState>("oneCPunchSync").Delete(punchId);
+        }
+
+        public IEnumerable<OneCAdjustmentSyncState> GetOneCAdjustmentSyncStates()
+        {
+            return _db.GetCollection<OneCAdjustmentSyncState>("oneCAdjustmentSync").FindAll();
+        }
+
+        public void UpsertOneCAdjustmentSyncState(OneCAdjustmentSyncState state)
+        {
+            _db.GetCollection<OneCAdjustmentSyncState>("oneCAdjustmentSync").Upsert(state);
+        }
+
+        public void DeleteOneCAdjustmentSyncState(string key)
+        {
+            _db.GetCollection<OneCAdjustmentSyncState>("oneCAdjustmentSync").Delete(key);
         }
 
         #endregion
