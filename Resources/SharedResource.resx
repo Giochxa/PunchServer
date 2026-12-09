@@ -819,5 +819,6 @@
   <data name="OneCHolidaysReadOnly" xml:space="preserve"><value>Holiday dates come from 1C while the 1C exchange is on. The name, description and kiosk design can still be edited.</value></data>
   <data name="OneCEmployeesFrom1C" xml:space="preserve"><value>Employees come from 1C while the 1C exchange is on. Department, sub-department, kiosk code, photo, pay type and kiosk note can still be edited.</value></data>
   <data name="OneCEmployeeFieldsReadOnly" xml:space="preserve"><value>Name, personal ID, timesheet number, birth date, phone, e-mail, organisation, position, employment dates and the active flag come from 1C while the 1C exchange is on.</value></data>
+  <data name="OneCVacationLeft" xml:space="preserve"><value>Leave left this year (1C)</value></data>
   <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>Leave is approved in 1C and arrives with the next sync.</value></data>
 </root>

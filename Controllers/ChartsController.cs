@@ -136,7 +136,7 @@ namespace PunchServerMVC.Controllers
             BuildManualPunchResults(vm, days, manualPunches);
             BuildDepartmentHours(vm, selectedEmployees, days, schedules, punches, vacations, holidayDates, departmentById);
             BuildTodaySnapshot(vm, today, selectedEmployees, schedules, punches, vacations);
-            BuildVacationUsage(vm, monthStart.Year, today, selectedEmployees, vacations, departments, yearHolidays, departmentById, countedVacationTypeIds);
+            BuildVacationUsage(vm, monthStart.Year, today, selectedEmployees, vacations, departments, yearHolidays, departmentById, countedVacationTypeIds, _repo.GetAdministrationSettings().OneCExchangeEnabled);
 
             return View(vm);
         }
@@ -1075,7 +1075,8 @@ namespace PunchServerMVC.Controllers
             List<Department> departments,
             List<Holiday> holidays,
             Dictionary<int, Department> departmentById,
-            HashSet<int> countedVacationTypeIds)
+            HashSet<int> countedVacationTypeIds,
+            bool oneCExchangeEnabled)
         {
             foreach (var employee in employees)
             {
@@ -1094,7 +1095,8 @@ namespace PunchServerMVC.Controllers
 
                 vm.UsedVacationDays += used;
                 vm.PlannedVacationDays += planned;
-                vm.RemainingVacationDays += Math.Max(annualLimit - used - planned, 0);
+                vm.RemainingVacationDays += OneCLeaveBalance.RemainingDays(employee, year, oneCExchangeEnabled)
+                    ?? Math.Max(annualLimit - used - planned, 0);
             }
         }
 

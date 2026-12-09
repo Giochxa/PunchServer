@@ -587,7 +587,8 @@ namespace PunchServer.Controllers
                 UsedDays = used,
                 PlannedDays = planned,
                 AnnualLimit = annualLimit,
-                RemainingDays = Math.Max(annualLimit - used - planned, 0)
+                RemainingDays = OneCLeaveBalance.RemainingDays(employee, year, _repo.GetAdministrationSettings().OneCExchangeEnabled)
+                    ?? Math.Max(annualLimit - used - planned, 0)
             };
         }
 

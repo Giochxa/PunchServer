@@ -371,6 +371,7 @@ namespace PunchServerMVC.Controllers
             var reportYear = vm.VacationFrom.Year;
             var vacationTypesById = _repo.GetVacationTypes().ToDictionary(v => v.Id);
             var holidays = _repo.GetHolidaysInRange(vm.VacationFrom, vm.VacationTo).ToList();
+            var oneCExchangeEnabled = _repo.GetAdministrationSettings().OneCExchangeEnabled;
 
             return employees.Select(employee =>
                 {
@@ -416,7 +417,8 @@ namespace PunchServerMVC.Controllers
                                 ? employee.RemainingVacations.Value
                             : baseAnnualLimit;
 
-                    var remaining = Math.Max(annualLimit - usedDays, 0);
+                    var remaining = OneCLeaveBalance.RemainingDays(employee, reportYear, oneCExchangeEnabled)
+                        ?? Math.Max(annualLimit - usedDays, 0);
 
                     return new VacationReportRow
                     {

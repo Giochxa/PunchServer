@@ -276,6 +276,14 @@
                 </div>
             </div>
 
+            @if (oneCLocked)
+            {
+                <div class="mb-3">
+                    <label class="form-label" for="oneCVacationLeft">@L["OneCVacationLeft"]</label>
+                    <input id="oneCVacationLeft" class="form-control bg-light" readonly value="@(Model.Employee.OneCVacationLeft?.ToString("0.##") ?? "-")" />
+                </div>
+            }
+
             <div class="form-check mb-2">
                 <input class="form-check-input" type="checkbox" id="useWorkingDaysOverride" name="useWorkingDaysOverride" value="true" checked="@useWorkingDaysOverride" />
                 <label class="form-check-label" for="useWorkingDaysOverride">@L["OverrideDepartmentWorkingDays"]</label>
