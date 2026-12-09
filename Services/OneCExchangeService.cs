@@ -26,6 +26,9 @@ namespace PunchServerMVC.Services
         public string DefaultPhotoBaseUrl { get; set; } = string.Empty;
 
         public int BatchSize { get; set; } = 200;
+
+        // Punch batches carrying photos are kept smaller so one request stays a few megabytes.
+        public int PhotoBatchSize { get; set; } = 50;
     }
 
     public class OneCSyncRunResult
@@ -948,7 +951,8 @@ namespace PunchServerMVC.Services
             }
 
             int accepted = 0, rejected = 0, deletedSent = 0, unanswered = 0;
-            foreach (var batch in outgoing.Chunk(Math.Max(1, _options.BatchSize)))
+            var batchSize = loadPhotos ? Math.Min(_options.BatchSize, _options.PhotoBatchSize) : _options.BatchSize;
+            foreach (var batch in outgoing.Chunk(Math.Max(1, batchSize)))
             {
                 var response = await PostAsync<OneCPunchesRequest, OneCPunchesResponse>(
                     baseUrl,

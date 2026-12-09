@@ -254,7 +254,8 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
 
 - **Punches:** every punch of an employee with a timesheet number, dated on or after
   `startDate`, whose payload hash differs from the one stored in `oneCPunchSync`. `photo` is added when
-  `loadPhotos` is on and 1C has not yet accepted the punch with a photo. Batches of 200.
+  `loadPhotos` is on and 1C has not yet accepted the punch with a photo. Batches of 200, or 50 while photos are
+  sent.
 - **Adjustments:** the latest `HourAdjustment` per employee and day, for days after `lockDate` and from
   `startDate`; empty hours are sent as 0.
 - **Deletion:** a stored state with an accepted payload whose punch (or adjustment) is gone, or no longer
