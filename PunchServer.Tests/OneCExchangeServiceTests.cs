@@ -527,12 +527,18 @@ public sealed class OneCExchangeServiceTests : IDisposable
     }
 
     [Fact]
-    public void OneCTime_WritesTbilisiLocalTimeWithoutOffset()
+    public void OneCTime_WritesTheLocalWallClockWithoutOffset()
     {
         var utc = new DateTime(2027, 1, 4, 4, 57, 12, DateTimeKind.Utc);
+        var local = utc.ToLocalTime();
+        var expected = local.ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
-        Assert.Equal("2027-01-04T08:57:12", OneCTime.FormatDateTime(utc));
-        Assert.Equal("2027-01-04T08:57:12", OneCTime.FormatDateTime(utc.ToLocalTime()));
+        // What LiteDB returns (Kind=Local) and a UTC stamp of the same instant give the same text.
+        Assert.Equal(expected, OneCTime.FormatDateTime(utc));
+        Assert.Equal(expected, OneCTime.FormatDateTime(local));
+        Assert.Equal("2027-01-04T08:57:12", OneCTime.FormatDateTime(new DateTime(2027, 1, 4, 8, 57, 12, DateTimeKind.Unspecified)));
+        if (OneCTime.ServerUsesTbilisiTime)
+            Assert.Equal("2027-01-04T08:57:12", OneCTime.FormatDateTime(utc));
         Assert.Equal(new DateTime(2027, 1, 6, 8, 0, 0), OneCTime.ParseDateTime("2027-01-06T08:00:00"));
         Assert.Equal(new DateTime(2027, 1, 6), OneCTime.ParseDate("2027-01-06"));
         Assert.Null(OneCTime.ParseDate(""));

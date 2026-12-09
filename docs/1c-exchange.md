@@ -214,7 +214,7 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
   runs when the interval has passed or a run was requested; it is a single loop, so runs never overlap.
   After a run it syncs the logins of the employees the run created, changed or deactivated.
 - `Services/OneCExchangeContracts.cs`: request and response bodies. `Services/OneCTime.cs`: date formats and the
-  Tbilisi time zone.
+  time-zone check.
 - `Services/OneCExchangeGuard.cs`: `OneCExchangeState` (views) and the `BlockedWhileOneCExchangeOn` action filter.
 - LiteDB collections:
   - `oneCSyncStatus`: one document with the last run (times, result, error, the settings 1C returned,
@@ -252,7 +252,7 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
 
 ### Push rules
 
-- **Punches:** every punch of an employee with a timesheet number, dated (in Tbilisi time) on or after
+- **Punches:** every punch of an employee with a timesheet number, dated on or after
   `startDate`, whose payload hash differs from the one stored in `oneCPunchSync`. `photo` is added when
   `loadPhotos` is on and 1C has not yet accepted the punch with a photo. Batches of 200.
 - **Adjustments:** the latest `HourAdjustment` per employee and day, for days after `lockDate` and from
@@ -265,9 +265,13 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
 
 ### Times
 
-LiteDB stores `DateTime` as a UTC instant and returns it in the server's local time. Punch converts what it reads
-to `Asia/Tbilisi` before writing `time`, `createdAt` and `updatedAt`, so the values are right even on a server in
-another time zone. Schedule times and dates from 1C are wall-clock values and are used as they are.
+LiteDB stores every `DateTime` as a UTC instant and returns it in the server's local time; `Local` and
+`Unspecified` values are taken as server-local on write. So whether a punch was stamped with `DateTime.Now`,
+`DateTime.UtcNow` or a time the kiosk sent with an offset, it reads back as the same server-local time, and the
+wall-clock values Punch builds itself (manual punches, auto punch-out at the shift end, schedules) are server-local
+too. Punch's business time is therefore the server's local time, and `time`, `createdAt` and `updatedAt` are sent
+as that wall clock. **The server must run in the Tbilisi time zone**; the «1C exchange» tab shows a warning when it
+does not. Schedule times and dates from 1C are wall-clock values and are used as they are.
 
 ### While the exchange is on
 

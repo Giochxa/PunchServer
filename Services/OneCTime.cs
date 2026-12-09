@@ -4,6 +4,12 @@ using System.Globalization;
 namespace PunchServerMVC.Services
 {
     // Dates and times exchanged with 1C: local Tbilisi time, no offset, "yyyy-MM-dd" and "yyyy-MM-ddTHH:mm:ss".
+    //
+    // LiteDB stores every DateTime as a UTC instant (Local and Unspecified values are taken as server-local on
+    // write) and reads it back as server-local time. Wall-clock values Punch builds itself (manual punches,
+    // auto punch-out at the shift end, schedule times) are therefore server-local as well, so Punch's business
+    // time is the server's local time. Times are sent as that wall clock, which is Tbilisi time when the server
+    // runs in the Tbilisi time zone; the Settings page warns when it does not.
     public static class OneCTime
     {
         public const string DateFormat = "yyyy-MM-dd";
@@ -31,20 +37,26 @@ namespace PunchServerMVC.Services
             return TimeZoneInfo.CreateCustomTimeZone("Asia/Tbilisi", TimeSpan.FromHours(4), "Tbilisi", "Tbilisi");
         }
 
-        // LiteDB stores DateTime as a UTC instant and reads it back as server-local time (Kind=Local).
-        // Unspecified values are treated the same way LiteDB treats them on write: as server-local.
-        public static DateTime ToTbilisi(DateTime value)
+        public static bool ServerUsesTbilisiTime
         {
-            var source = value.Kind == DateTimeKind.Unspecified
-                ? DateTime.SpecifyKind(value, DateTimeKind.Local)
-                : value;
+            get
+            {
+                var now = DateTime.UtcNow;
+                return TimeZoneInfo.Local.GetUtcOffset(now) == Tbilisi.GetUtcOffset(now) &&
+                       TimeZoneInfo.Local.GetUtcOffset(now.AddMonths(6)) == Tbilisi.GetUtcOffset(now.AddMonths(6));
+            }
+        }
 
-            return DateTime.SpecifyKind(TimeZoneInfo.ConvertTime(source, Tbilisi), DateTimeKind.Unspecified);
+        // The wall-clock time Punch shows for a stored value: UTC values become server-local, others stay as they are.
+        public static DateTime ToLocalWallClock(DateTime value)
+        {
+            var local = value.Kind == DateTimeKind.Utc ? value.ToLocalTime() : value;
+            return DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
         }
 
         public static string FormatDateTime(DateTime value)
         {
-            return ToTbilisi(value).ToString(DateTimeFormat, CultureInfo.InvariantCulture);
+            return ToLocalWallClock(value).ToString(DateTimeFormat, CultureInfo.InvariantCulture);
         }
 
         public static string FormatDate(DateTime value)

@@ -830,6 +830,11 @@ else if (activeTab == "onec" && isAdmin)
         </div>
     </form>
 
+    @if (!PunchServerMVC.Services.OneCTime.ServerUsesTbilisiTime)
+    {
+        <div class="alert alert-warning">@string.Format(L["OneCServerTimeZoneWarning"].Value, TimeZoneInfo.Local.DisplayName)</div>
+    }
+
     <div class="card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center">
             <strong>@L["LastRun"]</strong>

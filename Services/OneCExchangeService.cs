@@ -912,7 +912,7 @@ namespace PunchServerMVC.Services
                     continue;
 
                 var employeeCode = Clean(employee.TimesheetNumber);
-                if (employeeCode == null || OneCTime.ToTbilisi(punch.Timestamp).Date < startDate.Date)
+                if (employeeCode == null || OneCTime.ToLocalWallClock(punch.Timestamp).Date < startDate.Date)
                     continue;
 
                 currentIds.Add(punch.Id);

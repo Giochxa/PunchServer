@@ -821,4 +821,5 @@
   <data name="OneCEmployeeFieldsReadOnly" xml:space="preserve"><value>Name, personal ID, timesheet number, birth date, phone, e-mail, organisation, position, employment dates and the active flag come from 1C while the 1C exchange is on.</value></data>
   <data name="OneCVacationLeft" xml:space="preserve"><value>Leave left this year (1C)</value></data>
   <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>Leave is approved in 1C and arrives with the next sync.</value></data>
+  <data name="OneCServerTimeZoneWarning" xml:space="preserve"><value>The server's time zone is {0}, not Tbilisi. Punch and 1C exchange times as local wall-clock time, so set the server to the Tbilisi time zone before switching the exchange on.</value></data>
 </root>

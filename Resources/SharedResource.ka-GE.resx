@@ -819,4 +819,5 @@
   <data name="OneCEmployeeFieldsReadOnly" xml:space="preserve"><value>1C გაცვლის ჩართვისას სახელი, პირადი ნომერი, ტაბელის ნომერი, დაბადების თარიღი, ტელეფონი, ელფოსტა, ორგანიზაცია, თანამდებობა, დასაქმების თარიღები და აქტიურობა 1C-დან მოდის.</value></data>
   <data name="OneCVacationLeft" xml:space="preserve"><value>წლის დარჩენილი შვებულება (1C)</value></data>
   <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>შვებულება მტკიცდება 1C-ში და შემდეგი სინქრონიზაციით გადმოვა.</value></data>
+  <data name="OneCServerTimeZoneWarning" xml:space="preserve"><value>სერვერის დროის სარტყელია {0} და არა თბილისი. Punch და 1C დროს ადგილობრივი დროით ცვლიან, ამიტომ გაცვლის ჩართვამდე სერვერზე დააყენეთ თბილისის დროის სარტყელი.</value></data>
 </root>
