@@ -19,6 +19,11 @@ dotnet build .\PunchServer.csproj
 dotnet test .\PunchServer.Tests\PunchServer.Tests.csproj
 ```
 
+## 1C exchange
+
+Optional data exchange with 1C:Enterprise, off by default. API, behaviour and the Punch-side
+implementation are described in [docs/1c-exchange.md](docs/1c-exchange.md).
+
 ## Publish for Windows
 
 ```powershell
