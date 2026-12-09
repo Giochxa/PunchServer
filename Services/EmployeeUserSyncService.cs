@@ -53,7 +53,7 @@ namespace PunchServerMVC.Services
             }
         }
 
-        public async Task<ApplicationUser> SyncEmployeeAsync(Employee employee)
+        public async Task<ApplicationUser?> SyncEmployeeAsync(Employee employee)
         {
             await EnsureRolesAsync();
 
@@ -63,6 +63,17 @@ namespace PunchServerMVC.Services
 
             if (user == null)
             {
+                // Employees that come from 1C have no kiosk code until HR sets one. The initial password
+                // would then fall back to the personal ID, which is also the login name, so no login is
+                // created until a kiosk code exists.
+                if (string.IsNullOrWhiteSpace(employee.UniqueId))
+                {
+                    _logger.LogInformation(
+                        "No login created for employee {EmployeeId}: the employee has no kiosk code yet.",
+                        employee.Id);
+                    return null;
+                }
+
                 user = new ApplicationUser
                 {
                     UserName = normalizedPersonalId,
@@ -72,10 +83,7 @@ namespace PunchServerMVC.Services
                     MustChangePassword = false
                 };
 
-                var defaultPassword = string.IsNullOrWhiteSpace(employee.UniqueId)
-                    ? employee.PersonalId
-                    : employee.UniqueId;
-                var createResult = await _userManager.CreateAsync(user, defaultPassword);
+                var createResult = await _userManager.CreateAsync(user, employee.UniqueId);
                 if (!createResult.Succeeded)
                 {
                     throw new InvalidOperationException(
