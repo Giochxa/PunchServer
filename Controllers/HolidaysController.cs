@@ -10,6 +10,7 @@ using PunchServer;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
 using PunchServerMVC.Models.ViewModels;
+using PunchServerMVC.Services;
 
 namespace PunchServerMVC.Controllers
 {
@@ -45,6 +46,7 @@ namespace PunchServerMVC.Controllers
             return View(holidays);
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "holidays")]
         public IActionResult Create()
         {
             return View(new Holiday
@@ -65,6 +67,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "holidays")]
         public IActionResult Create(Holiday model, IFormFile? kioskIdleNoteImage)
         {
             model.Date = model.Date.Date;
@@ -95,6 +98,20 @@ namespace PunchServerMVC.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult Edit(Holiday model, IFormFile? kioskIdleNoteImage, bool removeKioskImage = false)
         {
+            // While the 1C exchange is on, the dates come from 1C: only the name, description and kiosk design are edited here.
+            var oneCExchangeOn = _repo.GetAdministrationSettings().OneCExchangeEnabled;
+            if (oneCExchangeOn)
+            {
+                var stored = _repo.GetHolidayById(model.Id);
+                if (stored == null)
+                    return NotFound();
+
+                model.Date = stored.Date;
+                model.IsActive = stored.IsActive;
+                ModelState.Remove(nameof(Holiday.Date));
+                ModelState.Remove(nameof(Holiday.IsActive));
+            }
+
             model.Date = model.Date.Date;
             NormalizeHolidayKioskFields(model);
 
@@ -140,6 +157,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "holidays")]
         public IActionResult Delete(int id)
         {
             var holiday = _repo.GetHolidayById(id);
@@ -149,6 +167,7 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = holiday?.Date.Year ?? DateTime.Today.Year });
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "holidays")]
         public IActionResult Copy(int year)
         {
             var targetYear = year + 1;
@@ -205,6 +224,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "holidays")]
         public IActionResult CopyConfirm(HolidayCopyViewModel model)
         {
             var includedRows = model.Holidays

@@ -31,7 +31,10 @@
         <button type="submit" class="btn btn-outline-primary">@L["Filter"]</button>
     </form>
 
-    <a asp-action="Create" class="btn btn-primary">@L["AddHoliday"]</a>
+    @if (!OneC.Enabled)
+    {
+        <a asp-action="Create" class="btn btn-primary">@L["AddHoliday"]</a>
+    }
 </div>
 
 <table class="table table-striped">
@@ -55,6 +58,8 @@
             <td>
                 <span class="ps-action-group">
                 <a asp-action="Edit" asp-route-id="@holiday.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                @if (!OneC.Enabled)
+                {
                 <form asp-action="Delete"
                       method="post"
                       style="display:inline"
@@ -63,6 +68,7 @@
                     <input type="hidden" name="id" value="@holiday.Id" />
                     <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
                 </form>
+                }
                 </span>
             </td>
         </tr>

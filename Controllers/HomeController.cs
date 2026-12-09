@@ -1250,6 +1250,7 @@ namespace PunchServer.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Home", FallbackAction = "Dashboard")]
         public async Task<IActionResult> ApproveVacationRequest(int id, int vacationTypeId, DateTime startDate, DateTime endDate, int? vacationDays, string? decisionNotes, int month, int year)
         {
             if (!CanApproveVacationRequests())
@@ -3129,6 +3130,7 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
         }
 
         [HttpPost]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Home", FallbackAction = "Calendar")]
         public IActionResult AddVacationsFromMissingSuggestions(
             string[] selectedKeys,
             int vacationTypeId,
@@ -3426,6 +3428,7 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
         }
 
         [HttpPost]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Home", FallbackAction = "Calendar")]
         public IActionResult AddVacationFromCalendar(int employeeId, int vacationTypeId, DateTime startDate, DateTime endDate, int? vacationDays, string? notes)
         {
             if (!CanManageCalendarActions())
@@ -3702,6 +3705,7 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Home", FallbackAction = "Calendar")]
         public async Task<IActionResult> DeleteVacationDayFromCalendar(
             int vacationId,
             DateTime selectedDate,

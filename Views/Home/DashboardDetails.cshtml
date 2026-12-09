@@ -351,7 +351,14 @@
                                             <input type="hidden" name="id" value="@request.Id" />
                                             <input type="hidden" name="month" value="@Model.Month" />
                                             <input type="hidden" name="year" value="@Model.Year" />
-                                            <button type="submit" class="btn btn-sm btn-success">@L["Approve"]</button>
+                                            @if (OneC.Enabled)
+                                            {
+                                                <div class="text-muted small mb-1">@L["OneCApproveLeaveIn1C"]</div>
+                                            }
+                                            else
+                                            {
+                                                <button type="submit" class="btn btn-sm btn-success">@L["Approve"]</button>
+                                            }
                                             <button type="submit" formaction="@Url.Action("RejectVacationRequest", "Home")" class="btn btn-sm btn-outline-danger">@L["Reject"]</button>
                                         </form>
                                     }

@@ -290,6 +290,7 @@ namespace PunchServerMVC.Controllers
         }
 
         // Optional preselect employee and/or startDate (used from Grid view "Add" button)
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public async Task<IActionResult> Create(
             int? employeeId,
             DateTime? startDate,
@@ -334,6 +335,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public async Task<IActionResult> Create(
             Schedule schedule,
             List<int> EmployeeIds,
@@ -528,6 +530,7 @@ namespace PunchServerMVC.Controllers
 }
 
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public async Task<IActionResult> Edit(
             int id,
             bool returnToCalendar = false,
@@ -558,6 +561,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public async Task<IActionResult> Edit(
             int id,
             Schedule model,
@@ -649,6 +653,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public async Task<IActionResult> Delete(int id)
         {
             if (!CanManageSchedules())
@@ -665,6 +670,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public async Task<IActionResult> DeleteSelected(List<int> scheduleIds)
         {
             if (!CanManageSchedules())
@@ -704,6 +710,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public IActionResult DeleteDayFromCalendar(
             int id,
             DateTime selectedDate,
@@ -888,6 +895,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Schedules", FallbackAction = "Index")]
         public IActionResult ApplyPunchTypeUpdates(
             int scheduleId,
             List<int> selectedPunchIds,

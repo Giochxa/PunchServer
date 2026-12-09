@@ -18,6 +18,8 @@
         _ => L["VerifyPersonalId"].Value
     };
     var personalIdVerificationApiFullName = Model.Employee.PersonalIdVerificationApiFullName ?? "";
+    // While the 1C exchange is on, the fields 1C sends are shown read-only; the controller ignores posted values for them.
+    var oneCLocked = OneC.Enabled;
     var employeeWorkingDaysOverride = PunchServerMVC.Services.VacationDayCalculator.ParseWorkingDays(Model.Employee.WorkingDaysOverride);
     var useWorkingDaysOverride = !string.IsNullOrWhiteSpace(Model.Employee.WorkingDaysOverride);
     var weekDaysMondayFirst = new[]
@@ -111,9 +113,14 @@
                 </div>
             }
 
+            @if (oneCLocked)
+            {
+                <div class="alert alert-info py-2">@L["OneCEmployeeFieldsReadOnly"]</div>
+            }
+
             <div class="mb-3">
                 <label asp-for="Employee.FullName">@L["FullName"]</label>
-                <input asp-for="Employee.FullName" class="form-control" />
+                <input asp-for="Employee.FullName" class="form-control" readonly="@oneCLocked" />
                 <span asp-validation-for="Employee.FullName" class="text-danger"></span>
             </div>
 
@@ -126,7 +133,7 @@
                 <div class="col-md-4">
                     <label asp-for="Employee.PersonalId">@L["PersonalId"]</label>
                     <div class="input-group">
-                        <input asp-for="Employee.PersonalId" class="form-control personal-id-input" inputmode="numeric" />
+                        <input asp-for="Employee.PersonalId" class="form-control personal-id-input" inputmode="numeric" readonly="@oneCLocked" />
                         <button type="button" id="verifyPersonalIdButton" class="btn btn-outline-secondary" title="@L["VerifyPersonalId"]" aria-label="@L["VerifyPersonalId"]">
                             <span id="personalIdVerificationButtonIcon">?</span>
                         </button>
@@ -135,7 +142,7 @@
                 </div>
                 <div class="col-md-4">
                     <label asp-for="Employee.TimesheetNumber">@L["TimesheetNumber"]</label>
-                    <input asp-for="Employee.TimesheetNumber" class="form-control" />
+                    <input asp-for="Employee.TimesheetNumber" class="form-control" readonly="@oneCLocked" />
                     <span asp-validation-for="Employee.TimesheetNumber" class="text-danger"></span>
                 </div>
             </div>
@@ -154,7 +161,7 @@
                 </div>
                 <div class="col-md-4">
                     <label asp-for="Employee.BirthDate" class="form-label">@L["BirthDate"]</label>
-                    <input asp-for="Employee.BirthDate" type="date" class="form-control" id="birthDateInput" />
+                    <input asp-for="Employee.BirthDate" type="date" class="form-control" id="birthDateInput" readonly="@oneCLocked" />
                     <span asp-validation-for="Employee.BirthDate" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
@@ -166,12 +173,12 @@
             <div class="row mb-3 align-items-start">
                 <div class="col-md-4">
                     <label asp-for="Employee.TelephoneNumber" class="form-label">@L["TelephoneNumber"]</label>
-                    <input asp-for="Employee.TelephoneNumber" class="form-control georgian-mobile-input" type="tel" inputmode="tel" placeholder="+995 5XX XX XX XX" />
+                    <input asp-for="Employee.TelephoneNumber" class="form-control georgian-mobile-input" type="tel" inputmode="tel" placeholder="+995 5XX XX XX XX" readonly="@oneCLocked" />
                     <span asp-validation-for="Employee.TelephoneNumber" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
                     <label asp-for="Employee.Email" class="form-label">@L["Email"]</label>
-                    <input asp-for="Employee.Email" class="form-control" type="email" />
+                    <input asp-for="Employee.Email" class="form-control" type="email" readonly="@oneCLocked" />
                     <span asp-validation-for="Employee.Email" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
@@ -184,7 +191,7 @@
             <div class="row mb-3">
                 <div class="col-md-4">
                     <label asp-for="Employee.OrganisationId" class="form-label">@L["Organisation"]</label>
-                    <select asp-for="Employee.OrganisationId" class="form-select" id="organisationDropdown"
+                    <select asp-for="Employee.OrganisationId" class="form-select" id="organisationDropdown" disabled="@oneCLocked"
                             asp-items="@(new SelectList(Model.Organisations, "Id", "Name", Model.Employee.OrganisationId))">
                         <option value="">-- @L["SelectOrganisation"] --</option>
                     </select>
@@ -223,12 +230,12 @@
             <div class="row mb-3">
                 <div class="col-md-6">
                     <label asp-for="Employee.EmploymentStartDate">@L["EmploymentStartDate"]</label>
-                    <input asp-for="Employee.EmploymentStartDate" type="date" class="form-control" />
+                    <input asp-for="Employee.EmploymentStartDate" type="date" class="form-control" readonly="@oneCLocked" />
                     <span asp-validation-for="Employee.EmploymentStartDate" class="text-danger"></span>
                 </div>
                 <div class="col-md-6">
                     <label asp-for="Employee.EmploymentEndDate">@L["EmploymentEndDate"]</label>
-                    <input asp-for="Employee.EmploymentEndDate" type="date" class="form-control" />
+                    <input asp-for="Employee.EmploymentEndDate" type="date" class="form-control" readonly="@oneCLocked" />
                     <span asp-validation-for="Employee.EmploymentEndDate" class="text-danger"></span>
                 </div>
             </div>
@@ -236,7 +243,7 @@
             <div class="row mb-3">
                 <div class="col-md-6">
                     <label asp-for="Employee.Position" class="form-label">@L["Position"]</label>
-                    <input asp-for="Employee.Position" class="form-control" />
+                    <input asp-for="Employee.Position" class="form-control" readonly="@oneCLocked" />
                     <span asp-validation-for="Employee.Position" class="text-danger"></span>
                 </div>
                 <div class="col-md-6">
@@ -288,7 +295,7 @@
             </div>
 
             <div class="form-check mb-3">
-                <input asp-for="Employee.IsActive" class="form-check-input" />
+                <input asp-for="Employee.IsActive" class="form-check-input" disabled="@oneCLocked" />
                 <label asp-for="Employee.IsActive" class="form-check-label">@L["IsActive"]</label>
             </div>
 

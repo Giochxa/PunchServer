@@ -6,7 +6,14 @@
 
 <h2>Schedule Templates</h2>
 
-<a class="btn btn-primary mb-3" href="/ScheduleTemplates/Create">Add New Template</a>
+@if (OneC.Enabled)
+{
+    <div class="alert alert-info py-2">@L["OneCExchangeReadOnly"]</div>
+}
+else
+{
+    <a class="btn btn-primary mb-3" href="/ScheduleTemplates/Create">Add New Template</a>
+}
 
 <table class="table table-bordered table-striped">
     <thead class="table-dark">
@@ -29,6 +36,8 @@
             <td>@t.Type</td>
             <td>@t.BreakMinutes</td>
             <td>
+                @if (!OneC.Enabled)
+                {
                 <span class="ps-action-group">
                 <a class="btn btn-sm btn-outline-primary ps-action-btn" href="/ScheduleTemplates/Edit/@t.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
                 <form asp-action="Delete"
@@ -40,6 +49,7 @@
     <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
 </form>
                 </span>
+                }
 
             </td>
         </tr>

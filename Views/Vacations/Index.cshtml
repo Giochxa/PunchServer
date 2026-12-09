@@ -2,8 +2,8 @@
 
 @{
     ViewData["Title"] = L["Vacations"];
-    var canManageVacations = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin)
-        || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR);
+    var canManageVacations = (User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin)
+        || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR)) && !OneC.Enabled;
 }
 
 <style>
@@ -16,6 +16,11 @@
 </style>
 
 <h2>@L["Vacations"]</h2>
+
+@if (OneC.Enabled)
+{
+    <div class="alert alert-info py-2">@L["OneCExchangeReadOnly"]</div>
+}
 
 @if (TempData["Success"] != null)
 {

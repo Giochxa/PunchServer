@@ -24,7 +24,7 @@
     var departments = ViewBag.Departments as List<Department> ?? new();
     int? selectedDepartmentId = ViewBag.SelectedDepartmentId as int?;
     var holidaysInWeek = ViewBag.HolidaysInWeek as HashSet<DateTime> ?? new HashSet<DateTime>();
-    var canManageSchedules = User.IsInRole(AuthRoles.Admin) || User.IsInRole(AuthRoles.HR);
+    var canManageSchedules = (User.IsInRole(AuthRoles.Admin) || User.IsInRole(AuthRoles.HR)) && !OneC.Enabled;
 }
 
 <style>
@@ -90,6 +90,11 @@
 </style>
 
 <h2>@L["WeeklyScheduleGrid"]</h2>
+
+@if (OneC.Enabled)
+{
+    <div class="alert alert-info py-2 no-print">@L["OneCExchangeReadOnly"]</div>
+}
 
 <form method="get" asp-action="Grid" class="row g-2 mb-3 no-print">
     <div class="col-auto">

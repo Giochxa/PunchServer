@@ -54,7 +54,19 @@
     }
 </style>
 
-@if (canManageEmployees)
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@if (OneC.Enabled)
+{
+    <div class="alert alert-info py-2">@L["OneCEmployeesFrom1C"]</div>
+}
+else if (canManageEmployees)
 {
     <a class="btn btn-primary mb-3" href="/Employees/Create">@L["AddNewEmployee"]</a>
 }
@@ -168,7 +180,10 @@
                 <span class="ps-action-group">
                     <a class="btn btn-sm btn-outline-success ps-action-btn" href="/Employees/Edit/@emp.Id?activeTab=notes" title="@L["Notes"]" aria-label="@L["Notes"]"><span class="ps-icon">&#128221;</span></a>
                     <a class="btn btn-sm btn-outline-primary ps-action-btn" href="/Employees/Edit/@emp.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
-                    <a class="btn btn-sm btn-outline-danger ps-action-btn" href="/Employees/Delete/@emp.Id" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></a>
+                    @if (!OneC.Enabled)
+                    {
+                        <a class="btn btn-sm btn-outline-danger ps-action-btn" href="/Employees/Delete/@emp.Id" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></a>
+                    }
                 </span>
             </td>
             }

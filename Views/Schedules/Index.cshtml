@@ -13,10 +13,15 @@
 
     DateTime? selectedStartDate = ViewBag.SelectedStartDate as DateTime?;
     DateTime? selectedEndDate = ViewBag.SelectedEndDate as DateTime?;
-    var canManageSchedules = User.IsInRole(AuthRoles.Admin) || User.IsInRole(AuthRoles.HR);
+    var canManageSchedules = (User.IsInRole(AuthRoles.Admin) || User.IsInRole(AuthRoles.HR)) && !OneC.Enabled;
 }
 
 <h2>@L["Schedules"]</h2>
+
+@if (OneC.Enabled)
+{
+    <div class="alert alert-info py-2 no-print">@L["OneCExchangeReadOnly"]</div>
+}
 
 @if (TempData["Success"] != null)
 {

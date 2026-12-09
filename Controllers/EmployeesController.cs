@@ -291,6 +291,7 @@ namespace PunchServerMVC.Controllers
             return PhysicalFile(imagePath, contentType);
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Employees", FallbackAction = "Index")]
         public IActionResult Create()
         {
             if (!CanManageEmployees())
@@ -386,6 +387,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Employees", FallbackAction = "Index")]
         public async Task<IActionResult> Create(EmployeeFormViewModel model, IFormFile? profileImage, bool useWorkingDaysOverride, List<DayOfWeek> workingDaysOverride)
         {
             if (!CanManageEmployees())
@@ -487,6 +489,14 @@ namespace PunchServerMVC.Controllers
         {
             if (!CanManageEmployees())
                 return Forbid();
+
+            var storedEmployee = _repo.GetEmployees().FirstOrDefault(e => e.Id == model.Employee.Id);
+            if (storedEmployee != null)
+            {
+                model.Employee.OneCVacationLeft = storedEmployee.OneCVacationLeft;
+                if (_repo.GetAdministrationSettings().OneCExchangeEnabled)
+                    KeepOneCEmployeeFields(model.Employee, storedEmployee);
+            }
 
             model.Employee.WorkingDaysOverride = useWorkingDaysOverride
                 ? VacationDayCalculator.SerializeWorkingDays(workingDaysOverride)
@@ -654,6 +664,7 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction(nameof(Edit), new { id = employeeId, from, to, punchType, activeTab });
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Employees", FallbackAction = "Index")]
         public async Task<IActionResult> Delete(int id)
         {
             if (!CanManageEmployees())
@@ -669,6 +680,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Employees", FallbackAction = "Index")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             if (!CanManageEmployees())
@@ -703,6 +715,33 @@ namespace PunchServerMVC.Controllers
                 .ToList();
 
             return Ok(employees);
+        }
+
+        // While the 1C exchange is on, these fields come from 1C and the posted values are ignored.
+        private void KeepOneCEmployeeFields(Employee posted, Employee stored)
+        {
+            posted.FullName = stored.FullName;
+            posted.PersonalId = stored.PersonalId;
+            posted.TimesheetNumber = stored.TimesheetNumber;
+            posted.BirthDate = stored.BirthDate;
+            posted.TelephoneNumber = stored.TelephoneNumber;
+            posted.Email = stored.Email;
+            posted.OrganisationId = stored.OrganisationId;
+            posted.Position = stored.Position;
+            posted.EmploymentStartDate = stored.EmploymentStartDate;
+            posted.EmploymentEndDate = stored.EmploymentEndDate;
+            posted.IsActive = stored.IsActive;
+
+            foreach (var field in new[]
+                     {
+                         nameof(Employee.FullName), nameof(Employee.PersonalId), nameof(Employee.TimesheetNumber),
+                         nameof(Employee.BirthDate), nameof(Employee.TelephoneNumber), nameof(Employee.Email),
+                         nameof(Employee.OrganisationId), nameof(Employee.Position), nameof(Employee.EmploymentStartDate),
+                         nameof(Employee.EmploymentEndDate), nameof(Employee.IsActive)
+                     })
+            {
+                ModelState.Remove($"{nameof(EmployeeFormViewModel.Employee)}.{field}");
+            }
         }
 
         private bool CanManageEmployees()

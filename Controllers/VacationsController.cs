@@ -139,6 +139,7 @@ namespace PunchServerMVC.Controllers
             return View(vm);
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "vacationTypes")]
         public IActionResult CreateType()
         {
             if (!CanManageVacations())
@@ -149,6 +150,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "vacationTypes")]
         public IActionResult CreateType(VacationType model)
         {
             if (!CanManageVacations())
@@ -171,6 +173,7 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction("Index", "Settings", new { activeTab = "vacationTypes" });
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "vacationTypes")]
         public IActionResult EditType(int id)
         {
             if (!CanManageVacations())
@@ -182,6 +185,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "vacationTypes")]
         public IActionResult EditType(VacationType model)
         {
             if (!CanManageVacations())
@@ -199,6 +203,7 @@ namespace PunchServerMVC.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
+            model.OneCCode = _repo.GetVacationTypeById(model.Id)?.OneCCode;
             model.UpdatedAt = DateTime.UtcNow;
             _repo.UpdateVacationType(model);
             TempData["Success"] = "Vacation type updated successfully.";
@@ -207,6 +212,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "vacationTypes")]
         public IActionResult DeleteType(int id)
         {
             if (!CanManageVacations())
@@ -224,6 +230,7 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction("Index", "Settings", new { activeTab = "vacationTypes" });
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Vacations", FallbackAction = "Index")]
         public async Task<IActionResult> Create()
         {
             if (!CanManageVacations())
@@ -246,6 +253,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Vacations", FallbackAction = "Index")]
         public async Task<IActionResult> Create(VacationFormViewModel model)
         {
             if (!CanManageVacations())
@@ -271,6 +279,7 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Vacations", FallbackAction = "Index")]
         public async Task<IActionResult> Edit(
             int id,
             bool returnToCalendar = false,
@@ -307,6 +316,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Vacations", FallbackAction = "Index")]
         public async Task<IActionResult> Edit(
             VacationFormViewModel model,
             bool returnToCalendar = false,
@@ -355,6 +365,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Vacations", FallbackAction = "Index")]
         public async Task<IActionResult> Delete(int id, int? employeeId = null, int? departmentId = null,
             int? vacationTypeId = null, DateTime? fromDate = null, DateTime? toDate = null)
         {

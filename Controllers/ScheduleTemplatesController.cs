@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.AspNetCore.Mvc;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
+using PunchServerMVC.Services;
 
 namespace PunchServerMVC.Controllers
 {
@@ -22,6 +23,7 @@ namespace PunchServerMVC.Controllers
             return View(templates);
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "templates")]
         public IActionResult Create()
         {
             return View(new ScheduleTemplate());
@@ -29,6 +31,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "templates")]
         public IActionResult Create(ScheduleTemplate template, List<DayOfWeek> Days)
         {
             if (!ModelState.IsValid)
@@ -40,6 +43,7 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction("Index", "Settings", new { activeTab = "templates" });
         }
 
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "templates")]
         public IActionResult Edit(int id)
         {
             var template = _repo.GetTemplates().FirstOrDefault(t => t.Id == id);
@@ -49,6 +53,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "templates")]
         public IActionResult Edit(int id, ScheduleTemplate template, List<DayOfWeek> Days)
         {
             if (!ModelState.IsValid) return View(template);
@@ -70,6 +75,7 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "templates")]
         public IActionResult Delete(int id)
         {
             _repo.DeleteTemplate(id);

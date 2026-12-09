@@ -5,6 +5,7 @@
     var activeTab = (Model.ActiveTab ?? "holidays").ToLowerInvariant();
     var canManageSettings = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin) || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR);
     var isAdmin = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin);
+    var oneCLocked = OneC.Enabled;
     var deleteHolidayConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisHolidayConfirm"].Value);
     var deleteVacationTypeConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisVacationTypeConfirm"].Value);
     var deleteOrganisationConfirm = System.Text.Json.JsonSerializer.Serialize(L["DeleteThisOrganisationConfirm"].Value);
@@ -428,11 +429,19 @@ else if (activeTab == "holidays")
             <button type="submit" class="btn btn-outline-primary">@L["Filter"]</button>
         </form>
 
-        <div class="d-flex gap-2">
-            <a asp-controller="Holidays" asp-action="Copy" asp-route-year="@Model.SelectedYear" class="btn btn-outline-success">@L["CopyHolidays"]</a>
-            <a asp-controller="Holidays" asp-action="Create" class="btn btn-primary">@L["AddHoliday"]</a>
-        </div>
+        @if (!oneCLocked)
+        {
+            <div class="d-flex gap-2">
+                <a asp-controller="Holidays" asp-action="Copy" asp-route-year="@Model.SelectedYear" class="btn btn-outline-success">@L["CopyHolidays"]</a>
+                <a asp-controller="Holidays" asp-action="Create" class="btn btn-primary">@L["AddHoliday"]</a>
+            </div>
+        }
     </div>
+
+    @if (oneCLocked)
+    {
+        <div class="alert alert-info py-2">@L["OneCHolidaysReadOnly"]</div>
+    }
 
     <table class="table table-striped">
         <thead>
@@ -455,11 +464,14 @@ else if (activeTab == "holidays")
                 <td>
                     <span class="ps-action-group">
                         <a asp-controller="Holidays" asp-action="Edit" asp-route-id="@holiday.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
-                        <form asp-controller="Holidays" asp-action="Delete" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteHolidayConfirm));'>
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@holiday.Id" />
-                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
-                        </form>
+                        @if (!oneCLocked)
+                        {
+                            <form asp-controller="Holidays" asp-action="Delete" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteHolidayConfirm));'>
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@holiday.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
+                            </form>
+                        }
                     </span>
                 </td>
             </tr>
@@ -469,9 +481,16 @@ else if (activeTab == "holidays")
 }
 else if (activeTab == "vacationtypes")
 {
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <a asp-controller="Vacations" asp-action="CreateType" class="btn btn-primary">@L["AddVacationType"]</a>
-    </div>
+    @if (oneCLocked)
+    {
+        <div class="alert alert-info py-2">@L["OneCExchangeReadOnly"]</div>
+    }
+    else
+    {
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <a asp-controller="Vacations" asp-action="CreateType" class="btn btn-primary">@L["AddVacationType"]</a>
+        </div>
+    }
 
     <table class="table table-striped">
         <thead>
@@ -494,14 +513,17 @@ else if (activeTab == "vacationtypes")
                 <td>@(!type.DoesNotCountAsUsedVacations)</td>
                 <td>@(type.IsActive ? L["Active"] : L["Inactive"])</td>
                 <td>
-                    <span class="ps-action-group">
-                        <a asp-controller="Vacations" asp-action="EditType" asp-route-id="@type.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
-                        <form asp-controller="Vacations" asp-action="DeleteType" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteVacationTypeConfirm));'>
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@type.Id" />
-                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
-                        </form>
-                    </span>
+                    @if (!oneCLocked)
+                    {
+                        <span class="ps-action-group">
+                            <a asp-controller="Vacations" asp-action="EditType" asp-route-id="@type.Id" class="btn btn-sm btn-outline-primary ps-action-btn" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                            <form asp-controller="Vacations" asp-action="DeleteType" method="post" style="display:inline" onsubmit='return confirm(@Html.Raw(deleteVacationTypeConfirm));'>
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@type.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
+                            </form>
+                        </span>
+                    }
                 </td>
             </tr>
         }
@@ -627,7 +649,14 @@ else if (activeTab == "subdepartments")
 }
 else if (activeTab == "templates")
 {
-    <a class="btn btn-primary mb-3" asp-controller="ScheduleTemplates" asp-action="Create">@L["AddNewTemplate"]</a>
+    @if (oneCLocked)
+    {
+        <div class="alert alert-info py-2">@L["OneCExchangeReadOnly"]</div>
+    }
+    else
+    {
+        <a class="btn btn-primary mb-3" asp-controller="ScheduleTemplates" asp-action="Create">@L["AddNewTemplate"]</a>
+    }
 
     <table class="table table-bordered table-striped">
         <thead class="table-dark">
@@ -650,14 +679,17 @@ else if (activeTab == "templates")
                 <td>@t.Type</td>
                 <td>@t.BreakMinutes</td>
                 <td>
-                    <span class="ps-action-group">
-                        <a class="btn btn-sm btn-outline-primary ps-action-btn" asp-controller="ScheduleTemplates" asp-action="Edit" asp-route-id="@t.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
-                        <form asp-controller="ScheduleTemplates" asp-action="Delete" method="post" style="display:inline" onsubmit="return confirm('@L["DeleteThisScheduleTemplateConfirm"]');">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@t.Id" />
-                            <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
-                        </form>
-                    </span>
+                    @if (!oneCLocked)
+                    {
+                        <span class="ps-action-group">
+                            <a class="btn btn-sm btn-outline-primary ps-action-btn" asp-controller="ScheduleTemplates" asp-action="Edit" asp-route-id="@t.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
+                            <form asp-controller="ScheduleTemplates" asp-action="Delete" method="post" style="display:inline" onsubmit="return confirm('@L["DeleteThisScheduleTemplateConfirm"]');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@t.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger ps-action-btn" title="@L["Delete"]" aria-label="@L["Delete"]"><span class="ps-icon">&#128465;</span></button>
+                            </form>
+                        </span>
+                    }
                 </td>
             </tr>
         }

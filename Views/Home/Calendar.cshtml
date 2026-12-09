@@ -30,6 +30,8 @@
     var canManageCalendar = User.IsInRole(PunchServerMVC.Models.AuthRoles.Admin)
         || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR);
     var canRequestMissingPunches = (ViewBag.CanRequestMissingPunches as bool?) ?? false;
+    // While the 1C exchange is on, schedules and vacations come from 1C and are not edited here.
+    var oneCLocked = OneC.Enabled;
     var calendarEmployeeVacationData = Model.Employees.Select(e =>
     {
         var workingDays = PunchServerMVC.Services.VacationDayCalculator.GetEffectiveWorkingDays(e, Model.Departments)
@@ -630,13 +632,16 @@
                                     }
                                 </select>
                                 <button type="submit" class="btn btn-success calendar-bulk-action-btn">@L["AddPunches"]</button>
-                                <button type="submit"
-                                        class="btn btn-outline-primary calendar-bulk-action-btn"
-                                        formaction="@Url.Action("AddVacationsFromMissingSuggestions", "Home")"
-                                        formmethod="post"
-                                        @(Model.VacationTypes.Any() ? null : "disabled")>
-                                    @L["AddVacations"]
-                                </button>
+                                @if (!oneCLocked)
+                                {
+                                    <button type="submit"
+                                            class="btn btn-outline-primary calendar-bulk-action-btn"
+                                            formaction="@Url.Action("AddVacationsFromMissingSuggestions", "Home")"
+                                            formmethod="post"
+                                            @(Model.VacationTypes.Any() ? null : "disabled")>
+                                        @L["AddVacations"]
+                                    </button>
+                                }
                             }
                             @if (canRequestMissingPunches)
                             {
@@ -650,7 +655,7 @@
                         </div>
                     </div>
 
-                    @if (canManageCalendar && !Model.VacationTypes.Any())
+                    @if (canManageCalendar && !oneCLocked && !Model.VacationTypes.Any())
                     {
                         <div class="alert alert-warning py-2 mb-2">@L["AddVacationTypeFirst"]</div>
                     }
@@ -849,11 +854,14 @@
                                             onclick="openAddPunchModal(@Model.SelectedEmployeeId, '@currentDate.ToString("yyyy-MM-dd")')">
                                         @addPunchShort
                                     </button>
-                                    <button type="button" class="btn btn-sm btn-outline-primary calendar-action-btn calendar-mini-btn no-print"
-                                            onclick="openAddVacationModal(@Model.SelectedEmployeeId, '@currentDate.ToString("yyyy-MM-dd")')">
-                                        @addVacationShort
-                                    </button>
-                                    @if (!hasScheduleForSelectedEmployee)
+                                    @if (!oneCLocked)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary calendar-action-btn calendar-mini-btn no-print"
+                                                onclick="openAddVacationModal(@Model.SelectedEmployeeId, '@currentDate.ToString("yyyy-MM-dd")')">
+                                            @addVacationShort
+                                        </button>
+                                    }
+                                    @if (!hasScheduleForSelectedEmployee && !oneCLocked)
                                     {
                                         <a class="btn btn-sm btn-outline-dark calendar-action-btn calendar-mini-btn no-print"
                                            href="@Url.Action("Create", "Schedules", new {
@@ -940,7 +948,7 @@
                                                         <div class="text-primary calendar-schedule-text">
                                                             @scheduleIcon @scheduleStartText - @scheduleEndText
                                                         </div>
-                                                        @if (canManageCalendar && schedule.ScheduleId.HasValue && !schedule.IsScheduleContinuation)
+                                                        @if (canManageCalendar && !oneCLocked && schedule.ScheduleId.HasValue && !schedule.IsScheduleContinuation)
                                                         {
                                                             <div class="ps-action-group flex-shrink-0"><a class="btn btn-sm btn-outline-primary calendar-mini-btn ps-action-btn no-print"
                                                                    href="@Url.Action("Edit", "Schedules", new {
@@ -983,7 +991,7 @@
                                                         (@vacation.VacationStartDate?.ToString("dd.MM") - @vacation.VacationEndDate?.ToString("dd.MM"))
                                                     </span>
                                                     </div>
-                                                    @if (canManageCalendar && vacation.VacationId.HasValue)
+                                                    @if (canManageCalendar && !oneCLocked && vacation.VacationId.HasValue)
                                                     {
                                                         <div class="ps-action-group flex-shrink-0"><a class="btn btn-sm btn-outline-primary calendar-mini-btn ps-action-btn no-print"
                                                                href="@Url.Action("Edit", "Vacations", new {

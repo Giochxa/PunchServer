@@ -50,6 +50,7 @@ namespace PunchServerMVC.Controllers
         {
             if (!ModelState.IsValid) return View(model);
 
+            model.OneCCode = _repo.GetOrganisationById(model.Id)?.OneCCode;
             _repo.UpdateOrganisation(model);
             TempData["Success"] = "Organisation updated successfully.";
             return RedirectToAction("Index", "Settings", new { activeTab = "organisations" });

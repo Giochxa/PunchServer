@@ -11,7 +11,7 @@
 
     <div class="mb-3">
         <label asp-for="Date" class="form-label">@L["Date"]</label>
-        <input asp-for="Date" type="date" class="form-control" />
+        <input asp-for="Date" type="date" class="form-control" readonly="@OneC.Enabled" />
         <span asp-validation-for="Date" class="text-danger"></span>
     </div>
 
@@ -28,7 +28,7 @@
     </div>
 
     <div class="form-check">
-        <input asp-for="IsActive" class="form-check-input" />
+        <input asp-for="IsActive" class="form-check-input" disabled="@OneC.Enabled" />
         <label asp-for="IsActive" class="form-check-label">@L["Active"]</label>
     </div>
 

@@ -813,4 +813,9 @@
   <data name="OneCExchangeDisabledCannotSync" xml:space="preserve"><value>ჯერ ჩართეთ 1C გაცვლა.</value></data>
   <data name="OneCSyncAlreadyRunning" xml:space="preserve"><value>სინქრონიზაცია უკვე მიმდინარეობს.</value></data>
   <data name="OneCSyncStarted" xml:space="preserve"><value>სინქრონიზაცია დაიწყო. შედეგის სანახავად ცოტა ხანში განაახლეთ გვერდი.</value></data>
+  <data name="OneCExchangeReadOnly" xml:space="preserve"><value>ეს მონაცემები 1C-დან მოდის და 1C გაცვლის ჩართვისას Punch-ში ვერ შეიცვლება.</value></data>
+  <data name="OneCHolidaysReadOnly" xml:space="preserve"><value>1C გაცვლის ჩართვისას უქმე დღეების თარიღები 1C-დან მოდის. სახელი, აღწერა და კიოსკის დიზაინი კვლავ რედაქტირებადია.</value></data>
+  <data name="OneCEmployeesFrom1C" xml:space="preserve"><value>1C გაცვლის ჩართვისას თანამშრომლები 1C-დან მოდის. განყოფილება, ქვეგანყოფილება, კიოსკის კოდი, ფოტო, ანაზღაურების ტიპი და კიოსკის შენიშვნა კვლავ რედაქტირებადია.</value></data>
+  <data name="OneCEmployeeFieldsReadOnly" xml:space="preserve"><value>1C გაცვლის ჩართვისას სახელი, პირადი ნომერი, ტაბელის ნომერი, დაბადების თარიღი, ტელეფონი, ელფოსტა, ორგანიზაცია, თანამდებობა, დასაქმების თარიღები და აქტიურობა 1C-დან მოდის.</value></data>
+  <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>შვებულება მტკიცდება 1C-ში და შემდეგი სინქრონიზაციით გადმოვა.</value></data>
 </root>
