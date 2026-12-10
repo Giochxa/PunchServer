@@ -97,6 +97,9 @@ namespace PunchServerMVC.Controllers
             var accessibleEmployees = await _userAccessService.GetAccessibleEmployeesAsync(User);
             var accessibleEmployeeIds = accessibleEmployees.Select(e => e.Id).ToHashSet();
 
+            if (OneCExchangeState.IsAdjustmentDateLocked(_repo, date))
+                return Conflict(OneCExchangeState.PayrollLockedMessage);
+
             if (id.HasValue)
             {
                 var existing = _repo.GetHourAdjustmentById(id.Value);
@@ -108,6 +111,9 @@ namespace PunchServerMVC.Controllers
                 var selectedEmployeeId = employeeIds.First();
                 if (!accessibleEmployeeIds.Contains(selectedEmployeeId))
                     return Forbid();
+
+                if (OneCExchangeState.IsAdjustmentDateLocked(_repo, existing.Date))
+                    return Conflict(OneCExchangeState.PayrollLockedMessage);
 
                 existing.EmployeeId = selectedEmployeeId;
                 existing.Date = date.Date;
@@ -171,6 +177,9 @@ namespace PunchServerMVC.Controllers
                 return Forbid();
 
             var employee = _repo.GetEmployees().FirstOrDefault(e => e.Id == adjustment.EmployeeId);
+            if (OneCExchangeState.IsAdjustmentDateLocked(_repo, adjustment.Date))
+                return Conflict(OneCExchangeState.PayrollLockedMessage);
+
             _repo.DeleteHourAdjustment(id);
             await _auditLogService.LogAsync(
                 User,

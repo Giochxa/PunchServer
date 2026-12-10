@@ -548,6 +548,9 @@ namespace PunchServerMVC.Controllers
             if (hours < 1 || hours > maxHours || employeeIds == null || employeeIds.Count == 0)
                 return RedirectToAction(nameof(MonthlyPunchReport), new { activeTab = "houradjustments", organisationId, departmentId, employeeId, salaryMonthValue });
 
+            if (OneCExchangeState.IsAdjustmentDateLocked(_repo, date))
+                return Conflict(OneCExchangeState.PayrollLockedMessage);
+
             var accessibleEmployees = await _userAccessService.GetAccessibleEmployeesAsync(User);
             var accessibleEmployeeIds = accessibleEmployees.Select(e => e.Id).ToHashSet();
 
@@ -613,6 +616,9 @@ namespace PunchServerMVC.Controllers
                 return Forbid();
 
             var employee = _repo.GetEmployees().FirstOrDefault(e => e.Id == adjustment.EmployeeId);
+            if (OneCExchangeState.IsAdjustmentDateLocked(_repo, adjustment.Date))
+                return Conflict(OneCExchangeState.PayrollLockedMessage);
+
             _repo.DeleteHourAdjustment(id);
 
             await _auditLogService.LogAsync(

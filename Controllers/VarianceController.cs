@@ -188,6 +188,9 @@ namespace PunchServerMVC.Controllers
             if (string.Equals(resolutionAction, "DeleteHourAdjustment", StringComparison.OrdinalIgnoreCase))
             {
                 var deleteAdjustmentDate = adjustmentDate?.Date ?? date.Date;
+                if (OneCExchangeState.IsAdjustmentDateLocked(_repo, deleteAdjustmentDate))
+                    return Conflict(OneCExchangeState.PayrollLockedMessage);
+
                 var adjustment = _repo.GetHourAdjustment(employeeId, deleteAdjustmentDate);
                 if (adjustment != null)
                 {
@@ -286,6 +289,9 @@ namespace PunchServerMVC.Controllers
 
             if (normalizedAction == "HourAdjustment")
             {
+                if (OneCExchangeState.IsAdjustmentDateLocked(_repo, effectiveAdjustmentDate))
+                    return Conflict(OneCExchangeState.PayrollLockedMessage);
+
                 hours = HourAdjustmentWorkflowService.ClampHours(hours, normalizedAdjustmentType);
                 var adjustment = _repo.GetHourAdjustment(employeeId, effectiveAdjustmentDate);
                 var isNew = adjustment == null;

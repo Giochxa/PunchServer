@@ -20,6 +20,15 @@ namespace PunchServerMVC.Services
         }
 
         public bool Enabled => _repo.GetAdministrationSettings().OneCExchangeEnabled;
+
+        public const string PayrollLockedMessage = "This adjustment date is in a payroll period closed by 1C.";
+
+        public static bool IsAdjustmentDateLocked(IRepository repo, DateTime date)
+        {
+            return repo.GetAdministrationSettings().OneCExchangeEnabled &&
+                   repo.GetOneCSyncStatus().LockDate is DateTime lockDate &&
+                   date.Date <= lockDate.Date;
+        }
     }
 
     // Refuses an action that edits data owned by 1C while the exchange is on. Forms get the message in

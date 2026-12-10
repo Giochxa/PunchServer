@@ -328,8 +328,7 @@ public sealed class OneCExchangeServiceTests : IDisposable
             to = "2027-02-28",
             absences = new object[]
             {
-                new { employeeCode = "000000123", typeCode = "-1", startDate = "2027-01-10", endDate = "2027-01-14", days = 5 },
-                new { employeeCode = "000000123", typeCode = "-99", startDate = "2027-01-20", endDate = "2027-01-20", days = 1 }
+                new { employeeCode = "000000123", typeCode = "-1", startDate = "2027-01-10", endDate = "2027-01-14", days = 5 }
             }
         };
 
@@ -346,7 +345,6 @@ public sealed class OneCExchangeServiceTests : IDisposable
         Assert.Equal(new DateTime(2027, 1, 14), vacations[2].EndDate.Date);
         Assert.Equal(5, vacations[2].VacationDays);
         Assert.Equal(annual.Id, vacations[2].VacationTypeId);
-        Assert.Contains(_repo.GetOneCSyncStatus().PunchIssues, i => i.Contains("-99"));
     }
 
     [Fact]
@@ -565,6 +563,70 @@ public sealed class OneCExchangeServiceTests : IDisposable
         };
     }
 
+    [Fact]
+    public async Task InvalidReplacementRows_PreserveLocalSchedulesAbsencesAndHolidays()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001012345");
+        var date = new DateTime(2027, 1, 4);
+        _repo.AddSchedule(NewSchedule(employee.Id, date, date, 9, 18));
+        var type = new VacationType { Name = "Leave", Abbreviation = "L" };
+        _repo.AddVacationType(type);
+        _repo.AddVacation(new Vacation { EmployeeId = employee.Id, VacationTypeId = type.Id, StartDate = date, EndDate = date, IsActive = true });
+        _repo.AddHoliday(new Holiday { Date = date, Name = "Local holiday", IsActive = true });
+
+        _oneC.Schedules = new { from = "2027-01-01", to = "2027-02-28", schedules = new[]
+        {
+            new { employeeCode = "000000123", date = "2027-01-04", start = "invalid", end = "2027-01-04T18:00:00" }
+        } };
+        _oneC.Absences = new { from = "2027-01-01", to = "2027-02-28", absences = new[]
+        {
+            new { employeeCode = "000000123", typeCode = "unmapped", startDate = "2027-01-04", endDate = "2027-01-04" }
+        } };
+        _oneC.Holidays = new { from = "2027-01-01", to = "2028-12-31", holidays = new[] { "invalid" } };
+
+        await RunAsync();
+
+        Assert.Single(_repo.GetSchedules());
+        Assert.Single(_repo.GetVacations());
+        Assert.Equal("Local holiday", Assert.Single(_repo.GetHolidays()).Name);
+        Assert.Contains(_repo.GetOneCSyncStatus().PunchIssues, i => i.Contains("unmapped"));
+    }
+
+    [Fact]
+    public async Task AdjustmentRejectedForMissingSchedule_IsRetriedUnchanged()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001012345");
+        _repo.AddHourAdjustment(new HourAdjustment { EmployeeId = employee.Id, Date = new DateTime(2027, 1, 4), OvertimeHours = 2 });
+        _oneC.RejectAdjustment = _ => "no_schedule";
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.False(Assert.Single(_repo.GetOneCAdjustmentSyncStates()).Accepted);
+
+        _oneC.RejectAdjustment = _ => null;
+        _oneC.ClearPosts();
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal(2, Assert.Single(_oneC.SentAdjustments()).OvertimeHours);
+        Assert.True(Assert.Single(_repo.GetOneCAdjustmentSyncStates()).Accepted);
+
+        _oneC.ClearPosts();
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Empty(_oneC.SentAdjustments());
+    }
+
+    [Fact]
+    public void PayrollLock_IsInclusiveAndOnlyAppliesWhenExchangeIsEnabled()
+    {
+        var cutoff = new DateTime(2027, 1, 4);
+        _repo.SaveOneCSyncStatus(new OneCSyncStatus { LockDate = cutoff });
+        Assert.True(OneCExchangeState.IsAdjustmentDateLocked(_repo, cutoff.AddDays(-1)));
+        Assert.True(OneCExchangeState.IsAdjustmentDateLocked(_repo, cutoff.AddHours(21)));
+        Assert.False(OneCExchangeState.IsAdjustmentDateLocked(_repo, cutoff.AddDays(1)));
+
+        var settings = _repo.GetAdministrationSettings();
+        settings.OneCExchangeEnabled = false;
+        _repo.SaveAdministrationSettings(settings);
+        Assert.False(OneCExchangeState.IsAdjustmentDateLocked(_repo, cutoff));
+    }
+
     private static Schedule NewSchedule(int employeeId, DateTime start, DateTime end, int fromHour, int toHour)
     {
         return new Schedule
@@ -593,6 +655,7 @@ public sealed class OneCExchangeServiceTests : IDisposable
         public object Absences { get; set; } = new { from = "2027-01-01", to = "2027-02-28", absences = Array.Empty<object>() };
         public object Holidays { get; set; } = new { from = "2027-01-01", to = "2028-12-31", holidays = Array.Empty<string>() };
         public Func<OneCPunchPayload, string?> RejectPunch { get; set; } = _ => null;
+        public Func<OneCAdjustmentPayload, string?> RejectAdjustment { get; set; } = _ => null;
 
         public List<string> Requests { get; } = new();
         public List<OneCPunchesRequest> PunchRequests { get; } = new();
@@ -638,7 +701,14 @@ public sealed class OneCExchangeServiceTests : IDisposable
                 {
                     var adjustments = JsonSerializer.Deserialize<OneCAdjustmentsRequest>(body, OneCJson.Options)!;
                     AdjustmentRequests.Add(adjustments);
-                    return Json(new { results = adjustments.Adjustments.Select(a => new { employeeCode = a.EmployeeCode, date = a.Date, accepted = true }) });
+                    return Json(new
+                    {
+                        results = adjustments.Adjustments.Select(a =>
+                        {
+                            var reason = RejectAdjustment(a);
+                            return new { employeeCode = a.EmployeeCode, date = a.Date, accepted = reason == null, reason };
+                        })
+                    });
                 }
             }
 

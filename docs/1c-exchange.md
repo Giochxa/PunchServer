@@ -261,8 +261,9 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
 - **Deletion:** a stored state with an accepted payload whose punch (or adjustment) is gone, or no longer
   qualifies, is sent again from that payload with `deleted: true` (adjustments with 0 hours). An accepted deletion
   removes the state. Adjustment days that are closed or before the start date are left alone.
-- **Rejections:** the state keeps the hash, so the item is not sent again until it changes. A rejected deletion
-  is not repeated. Items 1C did not answer are sent on the next run.
+- **Rejections:** unchanged punches and permanently rejected adjustments stay suppressed. Adjustments rejected
+  as `no_schedule`, `period_locked`, `write_failed` or `unknown_employee` are retried on the next run while
+  their day is open, including deletions. Items 1C did not answer are also sent on the next run.
 
 ### Times
 

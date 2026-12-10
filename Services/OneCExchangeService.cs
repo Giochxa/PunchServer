@@ -88,10 +88,14 @@ namespace PunchServerMVC.Services
 
                 var remote = await GetAsync<OneCRemoteSettings>(baseUrl, "settings", cancellationToken);
                 status.StartDate = OneCTime.ParseDate(remote.StartDate);
-                status.LockDate = OneCTime.ParseDate(remote.LockDate);
+                var lockDate = OneCTime.ParseDate(remote.LockDate);
+                if (!string.IsNullOrWhiteSpace(remote.LockDate) && !lockDate.HasValue)
+                    throw new OneCExchangeException("1C returned an invalid payroll lock date.");
+                status.LockDate = lockDate;
                 status.SyncFrom = OneCTime.ParseDate(remote.SyncFrom);
                 status.SyncTo = OneCTime.ParseDate(remote.SyncTo);
                 status.LoadPhotos = remote.LoadPhotos == true;
+                _repo.SaveOneCSyncStatus(status);
 
                 if (remote.Enabled != true || !status.StartDate.HasValue)
                 {
@@ -507,7 +511,13 @@ namespace PunchServerMVC.Services
             var wanted = employeeIds.ToDictionary(id => id, _ => new List<Schedule>());
             var skipped = 0;
 
-            foreach (var item in response.Schedules ?? new())
+            if (response.Schedules == null || response.Schedules.Any(item => item == null || Clean(item.EmployeeCode) == null))
+            {
+                issues.Add("1C returned an incomplete schedule list; schedules were not changed.");
+                return;
+            }
+
+            foreach (var item in response.Schedules)
             {
                 var employeeCode = Clean(item.EmployeeCode);
                 if (employeeCode == null || !syncedEmployees.TryGetValue(employeeCode, out var employeeId))
@@ -519,16 +529,17 @@ namespace PunchServerMVC.Services
                 var date = OneCTime.ParseDate(item.Date);
                 var start = OneCTime.ParseDateTime(item.Start);
                 var end = OneCTime.ParseDateTime(item.End);
-                if (!date.HasValue || !start.HasValue || !end.HasValue || end < start)
+                if (!date.HasValue || !start.HasValue || !end.HasValue || end <= start ||
+                    start.Value.Date != date.Value || end.Value - start.Value >= TimeSpan.FromDays(1))
                 {
-                    issues.Add($"Schedule of {employeeCode} on {item.Date}: bad date or times ({item.Start} - {item.End}); skipped.");
-                    continue;
+                    issues.Add($"Schedule of {employeeCode} on {item.Date}: bad date or times ({item.Start} - {item.End}); schedules were not changed.");
+                    return;
                 }
 
                 if (date < from || date > to)
                 {
-                    skipped++;
-                    continue;
+                    issues.Add($"Schedule of {employeeCode} on {item.Date} is outside the returned window; schedules were not changed.");
+                    return;
                 }
 
                 var isNight = string.Equals(item.Type, "night", StringComparison.OrdinalIgnoreCase) ||
@@ -726,7 +737,6 @@ namespace PunchServerMVC.Services
             var employeesById = _repo.GetEmployees().Where(e => employeeIds.Contains(e.Id)).ToDictionary(e => e.Id);
             var departments = _repo.GetDepartments();
             var wanted = employeeIds.ToDictionary(id => id, _ => new List<Vacation>());
-            var unknownTypes = new HashSet<string>(StringComparer.Ordinal);
             var skipped = 0;
 
             int CalculateDays(int employeeId, DateTime start, DateTime end) =>
@@ -734,7 +744,13 @@ namespace PunchServerMVC.Services
                     ? VacationDayCalculator.CalculateVacationDays(employee, departments, _repo.GetHolidaysInRange(start, end), start, end)
                     : VacationDayCalculator.CountCalendarDays(start, end);
 
-            foreach (var item in response.Absences ?? new())
+            if (response.Absences == null || response.Absences.Any(item => item == null || Clean(item.EmployeeCode) == null))
+            {
+                issues.Add("1C returned an incomplete absence list; vacations were not changed.");
+                return;
+            }
+
+            foreach (var item in response.Absences)
             {
                 var employeeCode = Clean(item.EmployeeCode);
                 if (employeeCode == null || !syncedEmployees.TryGetValue(employeeCode, out var employeeId))
@@ -746,23 +762,22 @@ namespace PunchServerMVC.Services
                 var typeCode = Clean(item.TypeCode);
                 if (typeCode == null || !vacationTypeIds.TryGetValue(typeCode, out var vacationTypeId))
                 {
-                    if (unknownTypes.Add(typeCode ?? string.Empty))
-                        issues.Add($"Absence type {typeCode} is not in the 1C absence type list; such absences were skipped.");
-                    continue;
+                    issues.Add($"Absence type {typeCode} is not in the 1C absence type list; vacations were not changed.");
+                    return;
                 }
 
                 var start = OneCTime.ParseDate(item.StartDate);
                 var end = OneCTime.ParseDate(item.EndDate);
                 if (!start.HasValue || !end.HasValue || end < start)
                 {
-                    issues.Add($"Absence of {employeeCode} {item.StartDate}..{item.EndDate}: bad dates; skipped.");
-                    continue;
+                    issues.Add($"Absence of {employeeCode} {item.StartDate}..{item.EndDate}: bad dates; vacations were not changed.");
+                    return;
                 }
 
                 if (end < from || start > to)
                 {
-                    skipped++;
-                    continue;
+                    issues.Add($"Absence of {employeeCode} {item.StartDate}..{item.EndDate} is outside the returned window; vacations were not changed.");
+                    return;
                 }
 
                 // 1C cuts absences at the window; clip defensively so nothing outside it is touched.
@@ -849,11 +864,21 @@ namespace PunchServerMVC.Services
             }
 
             var dates = new HashSet<DateTime>();
-            foreach (var text in response.Holidays ?? new())
+            if (response.Holidays == null)
+            {
+                issues.Add("1C did not return a holiday list; holidays were not changed.");
+                return;
+            }
+
+            foreach (var text in response.Holidays)
             {
                 var date = OneCTime.ParseDate(text);
-                if (date.HasValue && date >= from && date <= to)
-                    dates.Add(date.Value);
+                if (!date.HasValue || date < from || date > to)
+                {
+                    issues.Add($"Invalid holiday date {text} in the returned window; holidays were not changed.");
+                    return;
+                }
+                dates.Add(date.Value);
             }
 
             var existing = _repo.GetHolidays().ToList();
@@ -1095,7 +1120,7 @@ namespace PunchServerMVC.Services
                 };
                 var json = Serialize(payload);
                 var hash = Hash(json);
-                if (states.TryGetValue(key, out var state) && state.Hash == hash)
+                if (states.TryGetValue(key, out var state) && state.Hash == hash && !ShouldRetryAdjustment(state))
                     continue;
 
                 outgoing.Add(new OutgoingAdjustment(key, adjustment.EmployeeId, date, payload, json, hash, false));
@@ -1104,7 +1129,7 @@ namespace PunchServerMVC.Services
             foreach (var state in states.Values.Where(s => !currentKeys.Contains(s.Id)))
             {
                 // Days that are closed or before the start date are left as 1C has them.
-                if (state.Hash == DeletedMarker || !IsOpen(state.Date))
+                if (!IsOpen(state.Date) || (state.Hash == DeletedMarker && !ShouldRetryAdjustment(state)))
                     continue;
 
                 if (state.AcceptedPayload == null)
@@ -1185,6 +1210,9 @@ namespace PunchServerMVC.Services
         }
 
         private sealed record OutgoingPunch(int Id, OneCPunchPayload Payload, string Json, string Hash, bool IsDeletion);
+
+        private static bool ShouldRetryAdjustment(OneCAdjustmentSyncState state) =>
+            !state.Accepted && state.Reason is "no_schedule" or "period_locked" or "write_failed" or "unknown_employee";
 
         private sealed record OutgoingAdjustment(string Key, int EmployeeId, DateTime Date, OneCAdjustmentPayload Payload, string Json, string Hash, bool IsDeletion);
 

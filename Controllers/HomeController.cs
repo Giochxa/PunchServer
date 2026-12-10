@@ -3532,7 +3532,7 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
             var anyOk = false;
             var allOk = true;
             var canMarkOk = true;
-            var canAdjust = true;
+            var canAdjust = !OneCExchangeState.IsAdjustmentDateLocked(_repo, date);
             foreach (var id in ids)
             {
                 if (!await _userAccessService.CanAccessEmployeeAsync(User, id))
@@ -3582,6 +3582,12 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
             }
 
             // Validate the whole selection before writing any changes.
+            if (!markOk && !undoOk &&
+                (OneCExchangeState.IsAdjustmentDateLocked(_repo, date) ||
+                 (adjustmentId.HasValue && _repo.GetHourAdjustmentById(adjustmentId.Value) is HourAdjustment existingAdjustment &&
+                  OneCExchangeState.IsAdjustmentDateLocked(_repo, existingAdjustment.Date))))
+                return Conflict(OneCExchangeState.PayrollLockedMessage);
+
             foreach (var selectedEmployeeId in selectedEmployeeIds)
             {
                 if (!await _userAccessService.CanAccessEmployeeAsync(User, selectedEmployeeId))
@@ -3691,6 +3697,9 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
                 return Forbid();
 
             var employee = _repo.GetEmployees().FirstOrDefault(e => e.Id == adjustment.EmployeeId);
+            if (OneCExchangeState.IsAdjustmentDateLocked(_repo, adjustment.Date))
+                return Conflict(OneCExchangeState.PayrollLockedMessage);
+
             _repo.DeleteHourAdjustment(adjustmentId);
 
             await _auditLogService.LogAsync(
