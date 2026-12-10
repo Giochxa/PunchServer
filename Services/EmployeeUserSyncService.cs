@@ -63,9 +63,7 @@ namespace PunchServerMVC.Services
 
             if (user == null)
             {
-                // Employees that come from 1C have no kiosk code until HR sets one. The initial password
-                // would then fall back to the personal ID, which is also the login name, so no login is
-                // created until a kiosk code exists.
+                // Account creation needs a kiosk code for the initial password.
                 if (string.IsNullOrWhiteSpace(employee.UniqueId))
                 {
                     _logger.LogInformation(

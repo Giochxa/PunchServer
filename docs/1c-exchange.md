@@ -231,7 +231,9 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
   number are taken from 1C. Never deleted.
 - **Employees:** matched by `TimesheetNumber`. An employee without a timesheet number whose personal ID matches
   is linked instead of creating a duplicate; a personal ID held by an employee with another timesheet number is
-  reported and skipped. A new employee gets an empty kiosk code (`UniqueId`) and pay type `FixedSalary`.
+  reported and skipped. A new employee gets pay type `FixedSalary`. The kiosk code (`UniqueId`) is the
+  shortest unused suffix of the numeric personal ID, starting at four digits. If none is available,
+  the code stays blank and the sync reports the issue. HR can edit the code in Punch, and later syncs preserve it.
   Employees with a timesheet number that 1C did not send become inactive, except those listed in `problems`.
   Gender is not taken over.
 - **Kiosk code:** the index on `UniqueId` is not unique, because LiteDB stores every empty code as null; a

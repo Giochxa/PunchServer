@@ -134,11 +134,10 @@ public sealed class OneCExchangeServiceTests : IDisposable
         Assert.True(employees.Single(e => e.Id == withProblem.Id).IsActive);
         Assert.True(employees.Single(e => e.Id == notFrom1C.Id).IsActive);
 
-        // Two new employees without a kiosk code fit next to each other.
         var newOne = employees.Single(e => e.TimesheetNumber == "000000500");
         var newTwo = employees.Single(e => e.TimesheetNumber == "000000600");
-        Assert.True(string.IsNullOrEmpty(newOne.UniqueId));
-        Assert.True(string.IsNullOrEmpty(newTwo.UniqueId));
+        Assert.Equal("0005", newOne.UniqueId);
+        Assert.Equal("0006", newTwo.UniqueId);
         Assert.True(newOne.IsActive);
         Assert.Equal("FixedSalary", newOne.PayType);
         Assert.Null(newOne.TelephoneNumber);
@@ -552,6 +551,30 @@ public sealed class OneCExchangeServiceTests : IDisposable
             problems = Array.Empty<object>()
         };
         return employee;
+    }
+
+    [Fact]
+    public async Task NewEmployees_ExtendTakenKioskCodesAndPreserveManualChanges()
+    {
+        _repo.AddEmployee(new Employee { FullName = "Local employee", PersonalId = "01001000001", UniqueId = "0123", IsActive = false });
+        _oneC.Employees = new
+        {
+            employees = new[]
+            {
+                NewEmployee("A", "01001450123", "First"),
+                NewEmployee("B", "02001450123", "Second")
+            }
+        };
+
+        Assert.True((await RunAsync()).Succeeded);
+        var first = _repo.GetEmployees().Single(e => e.TimesheetNumber == "A");
+        Assert.Equal("50123", first.UniqueId);
+        Assert.Equal("450123", _repo.GetEmployees().Single(e => e.TimesheetNumber == "B").UniqueId);
+
+        first.UniqueId = "9999";
+        _repo.UpdateEmployee(first);
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal("9999", _repo.GetEmployees().Single(e => e.Id == first.Id).UniqueId);
     }
 
     private static object NewEmployee(string code, string personalId, string fullName)

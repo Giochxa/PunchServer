@@ -334,10 +334,13 @@ namespace PunchServerMVC.Services
                 var isNew = employee == null;
                 employee ??= new Employee
                 {
-                    UniqueId = string.Empty,
+                    UniqueId = FindAvailableKioskCode(personalId!, employees),
                     PayType = "FixedSalary",
                     CreatedAt = DateTime.UtcNow
                 };
+
+                if (isNew && employee.UniqueId.Length == 0)
+                    issues.Add($"{displayName} ({code}): no available numeric kiosk code could be derived. Set it in Punch.");
 
                 var changed = ApplyEmployee(employee, item, code, organisationIds, issues);
 
@@ -395,6 +398,21 @@ namespace PunchServerMVC.Services
 
             summary.Add($"employees: {items.Count} received, {created} created, {updated} updated, {deactivated} deactivated, {(response.Problems?.Count ?? 0)} problems");
             return synced;
+        }
+
+        private static string FindAvailableKioskCode(string personalId, List<Employee> employees)
+        {
+            if (personalId.Any(c => !char.IsAsciiDigit(c)))
+                return string.Empty;
+
+            for (var length = 4; length <= personalId.Length; length++)
+            {
+                var candidate = personalId[^length..];
+                if (!employees.Any(employee => Clean(employee.UniqueId) == candidate))
+                    return candidate;
+            }
+
+            return string.Empty;
         }
 
         private static bool ApplyEmployee(Employee employee, OneCEmployee item, string code, Dictionary<string, int> organisationIds, List<string> issues)

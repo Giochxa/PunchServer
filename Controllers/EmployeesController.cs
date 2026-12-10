@@ -699,7 +699,7 @@ namespace PunchServerMVC.Controllers
         [HttpGet("api/employees")]
         public IActionResult GetEmployees()
         {
-            // An employee without a kiosk code (new from 1C, code not set yet) cannot punch, and the
+            // An employee without a kiosk code cannot punch, and the
             // kiosk keys its local employee table by this code: one null or empty key breaks its sync.
             var employees = _repo.GetEmployees()
                 .Where(e => !string.IsNullOrWhiteSpace(e.UniqueId))
