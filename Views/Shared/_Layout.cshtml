@@ -296,7 +296,7 @@
             </div>
         </nav>
     </header>
-    <div class="container">
+    <div class="@(ViewData["FullWidthContent"] is true ? "container-fluid" : "container")">
         <main role="main" class="pb-3">
             @RenderBody()
         </main>
@@ -321,6 +321,25 @@
         <script src="~/lib/jquery/dist/jquery.min.js"></script>
     }
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @if (TempData[PunchServerMVC.Services.OneCExchangeState.PayrollLockedPopupKey] is true)
+    {
+        <div class="modal fade" id="payrollLockedModal" tabindex="-1" aria-labelledby="payrollLockedTitle" aria-describedby="payrollLockedMessage">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h5" id="payrollLockedTitle">@L["OneCPayrollLockedTitle"]</h2>
+                    </div>
+                    <div class="modal-body" id="payrollLockedMessage">@L["OneCPayrollLockedMessage"]</div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('payrollLockedModal')).show();
+        </script>
+    }
     <script>
         window.punchServerUi = Object.assign(window.punchServerUi || {}, {
             savedViews: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(L["SavedViews"].Value)),

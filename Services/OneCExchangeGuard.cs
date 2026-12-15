@@ -21,7 +21,23 @@ namespace PunchServerMVC.Services
 
         public bool Enabled => _repo.GetAdministrationSettings().OneCExchangeEnabled;
 
-        public const string PayrollLockedMessage = "This adjustment date is in a payroll period closed by 1C.";
+        public const string PayrollLockedPopupKey = "OneCPayrollLockedPopup";
+
+        public static IActionResult ShowPayrollLockedPopup(Controller controller, IActionResult fallback)
+        {
+            controller.TempData[PayrollLockedPopupKey] = true;
+            var request = controller.Request;
+            if (Uri.TryCreate(request.Headers.Referer.ToString(), UriKind.Absolute, out var referer) &&
+                string.Equals(referer.Scheme, request.Scheme, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(referer.Authority, request.Host.Value, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(referer.AbsolutePath, request.Path.Value, StringComparison.OrdinalIgnoreCase) &&
+                controller.Url.IsLocalUrl(referer.PathAndQuery))
+            {
+                return controller.LocalRedirect(referer.PathAndQuery);
+            }
+
+            return fallback;
+        }
 
         public static bool IsAdjustmentDateLocked(IRepository repo, DateTime date)
         {

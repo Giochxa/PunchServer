@@ -830,6 +830,13 @@ else if (activeTab == "onec" && isAdmin)
         </div>
     </form>
 
+    @if (!oneCSettings.OneCExchangeEnabled && !Model.OneCSyncRunning)
+    {
+        <div class="mb-3">
+            <a asp-action="PreviewOneCExchange" class="btn btn-outline-primary">@L["OneCPreview.Launch"]</a>
+        </div>
+    }
+
     @if (!PunchServerMVC.Services.OneCTime.ServerUsesTbilisiTime)
     {
         <div class="alert alert-warning">@string.Format(L["OneCServerTimeZoneWarning"].Value, TimeZoneInfo.Local.DisplayName)</div>

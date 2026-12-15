@@ -68,10 +68,12 @@ namespace PunchServerMVC.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "holidays")]
-        public IActionResult Create(Holiday model, IFormFile? kioskIdleNoteImage)
+        public IActionResult Create(Holiday model, IFormFile? kioskIdleNoteImage,
+            int? kioskDesignSourceId = null, bool removeKioskImage = false)
         {
             model.Date = model.Date.Date;
             NormalizeHolidayKioskFields(model);
+            SetKioskImageFromSource(model, null, kioskDesignSourceId, removeKioskImage);
 
             if (_repo.GetHolidays().Any(h => h.Date.Date == model.Date.Date))
                 ModelState.AddModelError(nameof(Holiday.Date), _localizer["HolidayAlreadyExistsForThisDate"].Value);
@@ -96,24 +98,26 @@ namespace PunchServerMVC.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Edit(Holiday model, IFormFile? kioskIdleNoteImage, bool removeKioskImage = false)
+        public IActionResult Edit(Holiday model, IFormFile? kioskIdleNoteImage, bool removeKioskImage = false,
+            int? kioskDesignSourceId = null)
         {
+            var holiday = _repo.GetHolidayById(model.Id);
+            if (holiday == null)
+                return NotFound();
+
             // While the 1C exchange is on, the dates come from 1C: only the name, description and kiosk design are edited here.
             var oneCExchangeOn = _repo.GetAdministrationSettings().OneCExchangeEnabled;
             if (oneCExchangeOn)
             {
-                var stored = _repo.GetHolidayById(model.Id);
-                if (stored == null)
-                    return NotFound();
-
-                model.Date = stored.Date;
-                model.IsActive = stored.IsActive;
+                model.Date = holiday.Date;
+                model.IsActive = holiday.IsActive;
                 ModelState.Remove(nameof(Holiday.Date));
                 ModelState.Remove(nameof(Holiday.IsActive));
             }
 
             model.Date = model.Date.Date;
             NormalizeHolidayKioskFields(model);
+            SetKioskImageFromSource(model, holiday.KioskIdleNoteImageUrl, kioskDesignSourceId, removeKioskImage);
 
             if (_repo.GetHolidays().Any(h => h.Id != model.Id && h.Date.Date == model.Date.Date))
                 ModelState.AddModelError(nameof(Holiday.Date), _localizer["HolidayAlreadyExistsForThisDate"].Value);
@@ -121,29 +125,12 @@ namespace PunchServerMVC.Controllers
             if (!ModelState.IsValid)
                 return View(model);
 
-            var holiday = _repo.GetHolidayById(model.Id);
-            if (holiday == null)
-                return NotFound();
 
             holiday.Date = model.Date;
             holiday.Name = model.Name;
             holiday.Description = model.Description;
             holiday.IsActive = model.IsActive;
-            holiday.KioskNoteActive = model.KioskNoteActive;
-            holiday.KioskIdleNote = model.KioskIdleNote;
-            holiday.KioskIdleSubText = model.KioskIdleSubText;
-            holiday.KioskIdleNoteFontFamily = model.KioskIdleNoteFontFamily;
-            holiday.KioskIdleNoteFontSize = model.KioskIdleNoteFontSize;
-            holiday.KioskIdleNoteTextStyle = model.KioskIdleNoteTextStyle;
-            holiday.KioskIdleSubTextFontFamily = model.KioskIdleSubTextFontFamily;
-            holiday.KioskIdleSubTextFontSize = model.KioskIdleSubTextFontSize;
-            holiday.KioskIdleSubTextTextStyle = model.KioskIdleSubTextTextStyle;
-            holiday.KioskBackgroundColor = model.KioskBackgroundColor;
-            holiday.KioskTextColor = model.KioskTextColor;
-            holiday.KioskSubTextColor = model.KioskSubTextColor;
-
-            if (removeKioskImage)
-                holiday.KioskIdleNoteImageUrl = null;
+            HolidayKioskDesign.Copy(model, holiday);
 
             if (kioskIdleNoteImage != null && kioskIdleNoteImage.Length > 0)
                 holiday.KioskIdleNoteImageUrl = SaveKioskImage(kioskIdleNoteImage);
@@ -298,6 +285,28 @@ namespace PunchServerMVC.Controllers
             var redirectYear = includedRows.FirstOrDefault()?.Date.Year ?? model.TargetYear;
             CleanupKioskImages();
             return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = redirectYear });
+        }
+
+        private void SetKioskImageFromSource(Holiday model, string? currentImage, int? sourceId, bool removeImage)
+        {
+            ViewBag.KioskDesignSourceId = sourceId;
+            ViewBag.RemoveKioskImage = removeImage;
+            model.KioskIdleNoteImageUrl = currentImage;
+            if (sourceId.HasValue)
+            {
+                var source = _repo.GetHolidayById(sourceId.Value);
+                if (source == null || source.Date.Year >= model.Date.Year || !HolidayKioskDesign.HasContent(source))
+                {
+                    ModelState.AddModelError(string.Empty, _localizer["InvalidHolidayKioskDesignSource"].Value);
+                    ViewBag.KioskDesignSourceId = null;
+                }
+                else
+                {
+                    model.KioskIdleNoteImageUrl = source.KioskIdleNoteImageUrl;
+                }
+            }
+            if (removeImage)
+                model.KioskIdleNoteImageUrl = null;
         }
 
         private void NormalizeHolidayKioskFields(Holiday holiday)

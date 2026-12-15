@@ -1,4 +1,18 @@
 @model PunchServerMVC.Models.Holiday
+@inject PunchServerMVC.Data.IRepository HolidayRepository
+@{
+    var kioskDesignSources = HolidayRepository.GetHolidays()
+        .Where(h => h.Id != Model.Id)
+        .OrderByDescending(h => h.Date)
+        .Select(h => new
+        {
+            h.Id,
+            h.Name,
+            Date = h.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            Design = PunchServerMVC.Services.HolidayKioskDesign.HasContent(h) ? h : null
+        })
+        .ToList();
+}
 
 <style>
     .kiosk-preview-modal .modal-dialog {
@@ -57,12 +71,22 @@
 </style>
 
 <div class="card mt-4">
-    <input asp-for="KioskIdleNoteImageUrl" type="hidden" />
+    <input type="hidden" name="kioskDesignSourceId" id="appliedKioskDesignSource" value="@ViewBag.KioskDesignSourceId" />
+    <input type="hidden" name="removeKioskImage" id="removeHolidayKioskImage" value="@((ViewBag.RemoveKioskImage == true) ? "true" : "false")" />
 
     <div class="card-header">
         <strong>@L["Kiosk"]</strong>
     </div>
     <div class="card-body">
+        <div class="mb-3">
+            <label for="holidayKioskDesignSource" class="form-label">@L["CopyHolidayKioskDesignFrom"]</label>
+            <div class="input-group">
+                <select id="holidayKioskDesignSource" class="form-select">
+                    <option value="">@L["SelectHolidayKioskDesign"]</option>
+                </select>
+                <button type="button" id="applyHolidayKioskDesign" class="btn btn-outline-primary" disabled>@L["Copy"]</button>
+            </div>
+        </div>
         <div class="form-check mb-3">
             <input asp-for="KioskNoteActive" class="form-check-input" />
             <label asp-for="KioskNoteActive" class="form-check-label">@L["KioskNoteActive"]</label>
@@ -176,23 +200,9 @@
                 <img id="holidayKioskImagePreview"
                      alt="@L["KioskIdleNoteImage"]"
                      style="max-width:260px;max-height:160px;object-fit:contain;border:1px solid var(--ps-border);border-radius:6px;padding:4px;" />
+                <button type="button" id="removeHolidayKioskImageButton" class="btn btn-outline-danger btn-sm d-block mt-2">@L["Remove"]</button>
             </div>
         </div>
-
-        @if (!string.IsNullOrWhiteSpace(Model.KioskIdleNoteImageUrl))
-        {
-            <div class="mt-3">
-                <label class="form-label d-block">@L["CurrentKioskIdleNoteImage"]</label>
-                <img src="@Model.KioskIdleNoteImageUrl"
-                     alt="@L["KioskIdleNoteImage"]"
-                     style="max-width:260px;max-height:160px;object-fit:contain;border:1px solid var(--ps-border);border-radius:6px;padding:4px;"
-                     onerror="this.style.display='none'" />
-                <div class="small text-muted mt-1">@Model.KioskIdleNoteImageUrl</div>
-                <button type="submit" name="removeKioskImage" value="true" class="btn btn-outline-danger btn-sm mt-2">
-                    @L["Remove"]
-                </button>
-            </div>
-        }
 
         <div class="mt-4 text-end">
             <button type="button"
@@ -245,7 +255,8 @@
         const previewFrameImage = document.getElementById('holidayKioskPreviewFrameImage');
         const previewNote = document.getElementById('holidayKioskPreviewNote');
         const previewSubText = document.getElementById('holidayKioskPreviewSubText');
-        const currentImageUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.KioskIdleNoteImageUrl ?? string.Empty));
+        const initialImageUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.KioskIdleNoteImageUrl ?? string.Empty));
+        let currentImageUrl = initialImageUrl;
         let selectedImageUrl = '';
 
         function getField(name) {
@@ -307,32 +318,99 @@
 
         if (!imageInput || !previewWrap || !preview) return;
 
-        imageInput.addEventListener('change', () => {
-            const file = imageInput.files && imageInput.files[0];
-            if (!file) {
-                preview.removeAttribute('src');
-                previewWrap.classList.add('d-none');
-                if (selectedImageUrl) {
-                    URL.revokeObjectURL(selectedImageUrl);
-                    selectedImageUrl = '';
-                }
-                updateHolidayKioskPreview();
-                return;
-            }
-
+        function updateImage() {
             if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
-            selectedImageUrl = URL.createObjectURL(file);
-            preview.src = selectedImageUrl;
-            previewWrap.classList.remove('d-none');
+            const file = imageInput.files?.[0];
+            selectedImageUrl = file ? URL.createObjectURL(file) : '';
+            const url = selectedImageUrl || currentImageUrl;
+            if (url) preview.src = url;
+            else preview.removeAttribute('src');
+            previewWrap.classList.toggle('d-none', !url);
             updateHolidayKioskPreview();
+        }
+
+        const sources = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(kioskDesignSources));
+        const picker = document.getElementById('holidayKioskDesignSource');
+        const copyButton = document.getElementById('applyHolidayKioskDesign');
+        const appliedSource = document.getElementById('appliedKioskDesignSource');
+        const removeImage = document.getElementById('removeHolidayKioskImage');
+        const dateInput = getField('Date');
+        const nameInput = getField('Name');
+        const fields = [...document.querySelectorAll('input[name^="Kiosk"]:not([type="hidden"]), select[name^="Kiosk"], textarea[name^="Kiosk"]')];
+        const defaults = Object.fromEntries(fields.map(field => [field.name, field.type === 'checkbox' ? field.checked : field.value]));
+        let allowAutomaticCopy = @(Model.Id == 0 && ViewData.ModelState.Count == 0 ? "true" : "false");
+        let allowNameCopy = allowAutomaticCopy && !nameInput.value.trim();
+
+        function applyDesign(source) {
+            const design = source?.Design || defaults;
+            for (const field of fields) {
+                if (field.type === 'checkbox') field.checked = !!design[field.name];
+                else field.value = design[field.name] ?? '';
+                if (field.dataset.colorCodeTarget)
+                    document.getElementById(field.dataset.colorCodeTarget).value = field.value;
+            }
+            appliedSource.value = source?.Id ?? '';
+            removeImage.value = 'false';
+            currentImageUrl = source?.Design.KioskIdleNoteImageUrl || '';
+            imageInput.value = '';
+            updateImage();
+        }
+
+        function refreshSources() {
+            const year = dateInput.value.slice(0, 4);
+            const earlier = sources.filter(source => year && source.Date.slice(0, 4) < year);
+            const eligible = earlier.filter(source => source.Design);
+            if (allowNameCopy)
+                nameInput.value = earlier.find(source => source.Date.slice(5) === dateInput.value.slice(5) &&
+                    source.Name?.trim())?.Name.trim() || '';
+            if (allowAutomaticCopy) {
+                const match = eligible.find(source => source.Date.slice(5) === dateInput.value.slice(5));
+                if (match || appliedSource.value) applyDesign(match);
+            } else if (appliedSource.value && !eligible.some(source => String(source.Id) === appliedSource.value)) {
+                appliedSource.value = '';
+                currentImageUrl = removeImage.value === 'true' ? '' : initialImageUrl;
+                updateImage();
+            }
+            const selected = allowAutomaticCopy ? appliedSource.value : picker.value || appliedSource.value;
+            picker.options.length = 1;
+            for (const source of eligible)
+                picker.add(new Option(`${source.Name} (${source.Date})`, source.Id));
+            picker.value = eligible.some(source => String(source.Id) === selected) ? selected : appliedSource.value;
+            if (picker.selectedIndex < 0) picker.selectedIndex = 0;
+            copyButton.disabled = !picker.value;
+        }
+
+        dateInput.addEventListener('change', refreshSources);
+        nameInput.addEventListener('input', () => { allowNameCopy = false; });
+        picker.addEventListener('change', () => { copyButton.disabled = !picker.value; });
+        copyButton.addEventListener('click', () => {
+            const source = sources.find(item => String(item.Id) === picker.value);
+            if (!source) return;
+            allowAutomaticCopy = false;
+            applyDesign(source);
+            if (allowNameCopy && source.Name?.trim())
+                nameInput.value = source.Name.trim();
+        });
+        imageInput.addEventListener('change', () => {
+            allowAutomaticCopy = false;
+            updateImage();
+        });
+        document.getElementById('removeHolidayKioskImageButton').addEventListener('click', () => {
+            allowAutomaticCopy = false;
+            currentImageUrl = '';
+            imageInput.value = '';
+            removeImage.value = 'true';
+            updateImage();
         });
 
         document.querySelectorAll('[name^="Kiosk"]').forEach(field => {
-            field.addEventListener('input', updateHolidayKioskPreview);
-            field.addEventListener('change', updateHolidayKioskPreview);
+            field.addEventListener('input', () => { allowAutomaticCopy = false; updateHolidayKioskPreview(); });
+            field.addEventListener('change', () => { allowAutomaticCopy = false; updateHolidayKioskPreview(); });
         });
 
         previewModal?.addEventListener('shown.bs.modal', updateHolidayKioskPreview);
         window.addEventListener('resize', updateHolidayKioskPreview);
+        refreshSources();
+        updateImage();
     })();
 </script>

@@ -68,7 +68,10 @@ namespace PunchServerMVC.Services
             _logger = logger;
         }
 
-        public async Task<OneCSyncRunResult> RunAsync(CancellationToken cancellationToken)
+        public Task<OneCSyncRunResult> RunAsync(CancellationToken cancellationToken) =>
+            RunAsync(preview: false, cancellationToken);
+
+        internal async Task<OneCSyncRunResult> RunAsync(bool preview, CancellationToken cancellationToken)
         {
             var result = new OneCSyncRunResult();
             var status = _repo.GetOneCSyncStatus();
@@ -134,8 +137,11 @@ namespace PunchServerMVC.Services
                 var holidays = await GetAsync<OneCHolidaysResponse>(baseUrl, "holidays", cancellationToken);
                 SyncHolidays(holidays, summary, issues);
 
-                await PushPunchesAsync(baseUrl, settings, status.StartDate.Value, status.LoadPhotos, summary, cancellationToken);
-                await PushAdjustmentsAsync(baseUrl, status.StartDate.Value, status.LockDate, summary, cancellationToken);
+                if (!preview)
+                {
+                    await PushPunchesAsync(baseUrl, settings, status.StartDate.Value, status.LoadPhotos, summary, cancellationToken);
+                    await PushAdjustmentsAsync(baseUrl, status.StartDate.Value, status.LockDate, summary, cancellationToken);
+                }
 
                 result.Succeeded = true;
                 result.Summary = string.Join("; ", summary);
@@ -420,7 +426,7 @@ namespace PunchServerMVC.Services
             var changed = false;
             changed |= SetIfDifferent(employee.TimesheetNumber, code, v => employee.TimesheetNumber = v);
 
-            var fullName = Clean(item.FullName);
+            var fullName = Clean(PersonalNameMatcher.ToSurnameName(item.FullName));
             if (fullName != null)
                 changed |= SetIfDifferent(employee.FullName, fullName, v => employee.FullName = v);
 
@@ -429,7 +435,12 @@ namespace PunchServerMVC.Services
                 changed |= SetIfDifferent(employee.PersonalId, personalId, v => employee.PersonalId = v);
 
             changed |= SetIfDifferent(employee.BirthDate, OneCTime.ParseDate(item.BirthDate), v => employee.BirthDate = v);
-            changed |= SetIfDifferent(employee.TelephoneNumber, Clean(item.Phone), v => employee.TelephoneNumber = v);
+            var incomingPhone = NormalizePhone(item.Phone);
+            if (NormalizePhone(employee.TelephoneNumber) != incomingPhone)
+            {
+                employee.TelephoneNumber = incomingPhone == null ? null : Clean(item.Phone);
+                changed = true;
+            }
             changed |= SetIfDifferent(employee.Email, Clean(item.Email), v => employee.Email = v);
             changed |= SetIfDifferent(employee.Position, Clean(item.Position), v => employee.Position = v);
             changed |= SetIfDifferent(employee.EmploymentStartDate, OneCTime.ParseDate(item.HireDate), v => employee.EmploymentStartDate = v);
@@ -594,6 +605,8 @@ namespace PunchServerMVC.Services
                             s.EndDate.Date >= from.Value)
                 .ToList();
 
+            QueuePunchResendsForScheduleChanges(existing, wanted);
+
             var counts = ReplaceInWindow(
                 existing,
                 wanted,
@@ -620,6 +633,64 @@ namespace PunchServerMVC.Services
                 added => _repo.AddSchedule(added));
 
             summary.Add($"schedules {OneCTime.FormatDate(from.Value)}..{OneCTime.FormatDate(to.Value)}: {counts.Added} added, {counts.Deleted} deleted, {counts.Kept} unchanged, {counts.Trimmed} trimmed{(skipped > 0 ? $", {skipped} skipped" : string.Empty)}");
+        }
+
+        private void QueuePunchResendsForScheduleChanges(
+            List<Schedule> existing, Dictionary<int, List<Schedule>> wanted)
+        {
+            var existingByEmployee = existing.ToLookup(s => s.EmployeeId);
+            var changedDays = new HashSet<(int EmployeeId, DateTime Date)>();
+            var overnightCutoffs = new Dictionary<(int EmployeeId, DateTime Date), TimeSpan>();
+
+            foreach (var (employeeId, schedules) in wanted)
+            {
+                foreach (var day in schedules.GroupBy(s => s.StartDate.Date))
+                {
+                    var previous = existingByEmployee[employeeId]
+                        .Where(s => s.StartDate.Date <= day.Key && s.EndDate.Date >= day.Key &&
+                                    (s.Days == null || s.Days.Count == 0 || s.Days.Contains(day.Key.DayOfWeek)))
+                        .ToList();
+                    var unmatched = previous.ToList();
+                    foreach (var schedule in day)
+                    {
+                        var index = unmatched.FindIndex(s => SameSchedule(s, schedule));
+                        if (index >= 0)
+                            unmatched.RemoveAt(index);
+                    }
+                    if (unmatched.Count == 0 && previous.Count == day.Count())
+                        continue;
+
+                    changedDays.Add((employeeId, day.Key));
+                    foreach (var shift in day.Concat(previous).Where(s => s.ShiftEnd < s.ShiftStart))
+                    {
+                        var nextDay = (employeeId, day.Key.AddDays(1));
+                        var cutoff = shift.ShiftEnd + TimeSpan.FromTicks((shift.ShiftStart - shift.ShiftEnd).Ticks / 2);
+                        if (!overnightCutoffs.TryGetValue(nextDay, out var current) || cutoff > current)
+                            overnightCutoffs[nextDay] = cutoff;
+                    }
+                }
+            }
+
+            if (changedDays.Count == 0)
+                return;
+
+            // Save the work before changing schedules so a failed run can resume the resend.
+            var states = _repo.GetOneCPunchSyncStates().Where(s => !s.ScheduleResendPending).ToDictionary(s => s.Id);
+            foreach (var punch in _repo.GetAllPunches())
+            {
+                if (!states.TryGetValue(punch.Id, out var state))
+                    continue;
+
+                var time = OneCTime.ToLocalWallClock(punch.Timestamp);
+                var day = (punch.EmployeeId, time.Date);
+                var isOvernightOut = string.Equals(punch.PunchType?.Trim(), "Out", StringComparison.OrdinalIgnoreCase) &&
+                                     overnightCutoffs.TryGetValue(day, out var cutoff) && time.TimeOfDay < cutoff;
+                if (!changedDays.Contains(day) && !isOvernightOut)
+                    continue;
+
+                state.ScheduleResendPending = true;
+                _repo.UpsertOneCPunchSyncState(state);
+            }
         }
 
         private static bool SameSchedule(Schedule a, Schedule b)
@@ -907,13 +978,20 @@ namespace PunchServerMVC.Services
                 var holiday = existing.FirstOrDefault(h => h.Date.Date == date);
                 if (holiday == null)
                 {
-                    _repo.AddHoliday(new Holiday
+                    var previousMatches = HolidayKioskDesign.PreviousDateMatches(existing, date).ToList();
+                    var previousName = previousMatches.Select(h => Clean(h.Name)).FirstOrDefault(name => name != null);
+                    var newHoliday = new Holiday
                     {
                         Date = date,
-                        Name = NewHolidayName,
+                        Name = previousName ?? NewHolidayName,
                         IsActive = true,
                         CreatedAt = DateTime.UtcNow
-                    });
+                    };
+                    var design = previousMatches.FirstOrDefault(HolidayKioskDesign.HasContent);
+                    if (design != null)
+                        HolidayKioskDesign.Copy(design, newHoliday);
+
+                    _repo.AddHoliday(newHoliday);
                     created++;
                 }
                 else if (!holiday.IsActive)
@@ -966,7 +1044,7 @@ namespace PunchServerMVC.Services
                 var json = Serialize(payload);
                 var hash = Hash(json);
                 states.TryGetValue(punch.Id, out var state);
-                if (state != null && state.Hash == hash)
+                if (state != null && state.Hash == hash && !state.ScheduleResendPending)
                     continue;
 
                 if (loadPhotos && !(state?.PhotoSent == true && state.AcceptedPayload != null))
@@ -1042,6 +1120,7 @@ namespace PunchServerMVC.Services
                         Reason = isAccepted ? null : answer.Reason ?? "rejected",
                         Message = isAccepted ? null : answer.Message,
                         PhotoSent = isAccepted && item.Payload.Photo != null || previous?.PhotoSent == true,
+                        ScheduleResendPending = !item.IsDeletion && !isAccepted && previous?.ScheduleResendPending == true,
                         SentAt = DateTime.Now,
                         SentPayload = item.Json,
                         AcceptedPayload = isAccepted ? item.Json : previous?.AcceptedPayload
@@ -1316,6 +1395,22 @@ namespace PunchServerMVC.Services
         private static string Hash(string json)
         {
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
+        }
+
+        private static string? NormalizePhone(string? value)
+        {
+            var phone = Clean(value);
+            if (phone == null)
+                return null;
+
+            var compact = string.Concat(phone.Where(c => !char.IsWhiteSpace(c)));
+            if (compact == "+995")
+                return null;
+            if (compact.Length == 13 && compact.StartsWith("+995", StringComparison.Ordinal) &&
+                compact.Skip(4).All(char.IsAsciiDigit))
+                return compact[4..];
+
+            return compact;
         }
 
         private static string? Clean(string? value)

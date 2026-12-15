@@ -1,0 +1,150 @@
+@model PunchServerMVC.Services.OneCPreviewResult
+@{
+    ViewData["Title"] = L["OneCPreview.Title"].Value;
+    string PreviewLabel(string key)
+    {
+        var label = L[$"OneCPreview.{key}"];
+        if (!label.ResourceNotFound)
+            return label.Value;
+        label = L[key];
+        return label.ResourceNotFound ? key : label.Value;
+    }
+
+    string FieldValue(string name, string value)
+    {
+        if ((name == "IsActive" && value is ("Active" or "Inactive")) ||
+            (name == "PersonalId" && value == "Hidden"))
+            return PreviewLabel(value);
+        if (name == "Vacation period" && value.EndsWith(" day(s)", StringComparison.Ordinal))
+            return value[..^7] + L["OneCPreview.DayUnit"].Value;
+        return value;
+    }
+
+    var headers = new[] { PreviewLabel("Category"), PreviewLabel("Record"), L["Action"].Value,
+        PreviewLabel("Field"), PreviewLabel("Before"), PreviewLabel("After") };
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h3 mb-0">@ViewData["Title"]</h1>
+    <a asp-action="Index" asp-route-activeTab="onec" class="btn btn-outline-secondary">@L["OneCExchange"]</a>
+</div>
+
+@if (!Model.Run.Succeeded)
+{
+    <div class="alert alert-danger">@L["OneCPreview.Failed", Model.Run.Error ?? ""]</div>
+}
+else
+{
+    <p>@(Model.Status.StartDate.HasValue ? L["OneCPreview.Summary", Model.Changes.Count] : L["OneCPreview.RemoteDisabled"])</p>
+    <p>@L["OneCPreview.Backup"]
+        <a asp-action="Index" asp-route-activeTab="systemHealth">@L["SystemHealth"]</a>
+    </p>
+}
+
+@if (Model.Status.PunchIssues.Count > 0 || Model.Status.EmployeeProblems.Count > 0)
+{
+    <details class="mb-3">
+        <summary>@L["OneCPreview.Issues"] (@(Model.Status.PunchIssues.Count + Model.Status.EmployeeProblems.Count))</summary>
+        <ul>
+            @foreach (var issue in Model.Status.PunchIssues)
+            {
+                <li>@issue</li>
+            }
+            @foreach (var problem in Model.Status.EmployeeProblems)
+            {
+                <li>@problem.FullName (@problem.Code): @PreviewLabel(problem.Reason)</li>
+            }
+        </ul>
+    </details>
+}
+
+@if (Model.Run.Succeeded && Model.Changes.Count == 0)
+{
+    <p>@L["OneCPreview.Empty"]</p>
+}
+
+@if (Model.Changes.Count > 0)
+{
+    <style>
+        #oneCChangedOnly:checked ~ #oneCPreviewChanges [data-unchanged="true"] {
+            display: none;
+        }
+    </style>
+    <input type="checkbox" class="btn-check" id="oneCChangedOnly" autocomplete="off" />
+    <label class="btn btn-outline-primary mb-3" for="oneCChangedOnly">@L["OneCPreview.ChangedOnly"]</label>
+    <button type="button" id="oneCExportExcel" class="btn btn-outline-success mb-3">@L["ExportToExcel"]</button>
+    <span id="oneCExportError" class="text-danger" role="alert" hidden>@L["OneCPreview.ExportError"]</span>
+}
+
+<div id="oneCPreviewChanges">
+@foreach (var category in Model.Changes.GroupBy(change => change.Category))
+{
+    var nameOnlyCount = category.Key == "Employee"
+        ? category.Count(c => c.Action == "Updated" &&
+            c.Fields.Where(f => f.Changed).Select(f => f.Name).SequenceEqual(new[] { "FullName" }))
+        : 0;
+    <details class="mb-3">
+        <summary>
+            @PreviewLabel(category.Key) (@category.Count()) · @string.Join(", ", category.GroupBy(c => c.Action).Select(g => $"{PreviewLabel(g.Key)}: {g.Count()}"))
+            @if (nameOnlyCount > 0)
+            {
+                <span class="text-muted">(@L["OneCPreview.NameOnly", nameOnlyCount])</span>
+            }
+        </summary>
+        <div class="table-responsive mt-2">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>@headers[3]</th><th>@headers[4]</th><th>@headers[5]</th></tr></thead>
+                    @foreach (var change in category)
+                    {
+                        <tbody data-category="@PreviewLabel(change.Category)" data-record="@change.Record" data-action="@PreviewLabel(change.Action)">
+                            <tr class="table-active">
+                                <th colspan="3" scope="rowgroup">@change.Record <span class="fw-normal">(@PreviewLabel(change.Action))</span></th>
+                            </tr>
+                            @foreach (var field in change.Fields)
+                            {
+                                <tr data-unchanged="@(field.Changed ? "false" : "true")">
+                                    <th scope="row" class="fw-normal">@PreviewLabel(field.Name)</th>
+                                    <td class="@(field.Changed && change.Action != "Added" ? "table-danger" : null)">@FieldValue(field.Name, field.Before)</td>
+                                    <td class="@(field.Changed && change.Action != "Deleted" ? "table-success" : null)">@FieldValue(field.Name, field.After)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+            </table>
+        </div>
+    </details>
+}
+</div>
+
+@section Scripts {
+    @if (Model.Changes.Count > 0)
+    {
+        <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+        <script>
+            document.getElementById('oneCExportExcel').addEventListener('click', () => {
+                const error = document.getElementById('oneCExportError');
+                error.hidden = typeof XLSX !== 'undefined';
+                if (!error.hidden) return;
+
+                const rows = [@Html.Raw(System.Text.Json.JsonSerializer.Serialize(headers))];
+                for (const group of document.querySelectorAll('#oneCPreviewChanges tbody[data-category]')) {
+                    for (const row of group.querySelectorAll('tr[data-unchanged="false"]')) {
+                        rows.push([
+                            group.dataset.category,
+                            group.dataset.record,
+                            group.dataset.action,
+                            ...Array.from(row.cells, cell => cell.textContent.trim())
+                        ]);
+                    }
+                }
+
+                const sheet = XLSX.utils.aoa_to_sheet(rows);
+                sheet['!autofilter'] = { ref: sheet['!ref'] };
+                sheet['!cols'] = [22, 36, 17, 25, 34, 34].map(wch => ({ wch }));
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, sheet, @Html.Raw(System.Text.Json.JsonSerializer.Serialize(PreviewLabel("Sheet"))));
+                XLSX.writeFile(workbook, '1C_Sync_Preview.xlsx');
+            });
+        </script>
+    }
+}

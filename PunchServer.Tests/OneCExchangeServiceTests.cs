@@ -84,7 +84,7 @@ public sealed class OneCExchangeServiceTests : IDisposable
             {
                 new
                 {
-                    code = "000000123", personalId = "01001000001", fullName = "Beridze Giorgi", birthDate = "1990-05-26",
+                    code = "000000123", personalId = "01001000001", fullName = "Giorgi Beridze", birthDate = "1990-05-26",
                     gender = "male", phone = "+995 599 111111", email = "g@example.com", organizationCode = "000000001",
                     position = "Storekeeper", hireDate = "2021-03-01", dismissalDate = (string?)null, vacationLeft = 12
                 },
@@ -369,6 +369,43 @@ public sealed class OneCExchangeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task NewHoliday_CopiesPreviousDesignAndKeepsEditsOnLaterSyncs()
+    {
+        var previous = new Holiday
+        {
+            Date = new DateTime(2026, 1, 7), Name = "Previous holiday",
+            KioskNoteActive = true, KioskIdleNote = "Main", KioskIdleSubText = "Footer",
+            KioskIdleNoteFontFamily = "Arial", KioskIdleNoteFontSize = 50, KioskIdleNoteTextStyle = "Italic",
+            KioskIdleSubTextFontFamily = "Tahoma", KioskIdleSubTextFontSize = 22, KioskIdleSubTextTextStyle = "Bold",
+            KioskIdleNoteImageUrl = "/kiosk_images/design.png", KioskBackgroundColor = "#123456"
+        };
+        _repo.AddHoliday(previous);
+        _oneC.Holidays = new { from = "2027-01-01", to = "2028-12-31", holidays = new[] { "2027-01-07" } };
+
+        Assert.True((await RunAsync()).Succeeded);
+        var current = Assert.Single(_repo.GetHolidays(), h => h.Date.Year == 2027);
+        Assert.NotEqual(previous.Id, current.Id);
+        Assert.Equal(previous.Name, current.Name);
+        Assert.Equal(previous.KioskNoteActive, current.KioskNoteActive);
+        Assert.Equal(previous.KioskIdleNote, current.KioskIdleNote);
+        Assert.Equal(previous.KioskIdleSubText, current.KioskIdleSubText);
+        Assert.Equal(previous.KioskIdleNoteFontFamily, current.KioskIdleNoteFontFamily);
+        Assert.Equal(previous.KioskIdleNoteFontSize, current.KioskIdleNoteFontSize);
+        Assert.Equal(previous.KioskIdleNoteTextStyle, current.KioskIdleNoteTextStyle);
+        Assert.Equal(previous.KioskIdleSubTextFontFamily, current.KioskIdleSubTextFontFamily);
+        Assert.Equal(previous.KioskIdleSubTextFontSize, current.KioskIdleSubTextFontSize);
+        Assert.Equal(previous.KioskIdleSubTextTextStyle, current.KioskIdleSubTextTextStyle);
+        Assert.Equal(previous.KioskIdleNoteImageUrl, current.KioskIdleNoteImageUrl);
+        Assert.Equal(previous.KioskBackgroundColor, current.KioskBackgroundColor);
+
+        current.KioskIdleNote = "Edited";
+        _repo.UpdateHoliday(current);
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal("Edited", _repo.GetHolidayById(current.Id)!.KioskIdleNote);
+        Assert.Equal("Main", _repo.GetHolidayById(previous.Id)!.KioskIdleNote);
+    }
+
+    [Fact]
     public async Task Punches_AreSentOnceUntilChanged_AndDeletionsAreReplayed()
     {
         var employee = AddSyncedEmployee("000000123", "01001000001");
@@ -434,6 +471,126 @@ public sealed class OneCExchangeServiceTests : IDisposable
         _oneC.ClearPosts();
         result = await RunAsync();
         Assert.True(result.Succeeded, result.Error);
+        Assert.Empty(_oneC.SentPunches());
+    }
+
+    [Fact]
+    public async Task FirstSyncPreview_ShowsChangesWithoutWritingOrPosting()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var date = new DateTime(2027, 1, 4);
+        var schedule = NewSchedule(employee.Id, date, date, 9, 18);
+        _repo.AddSchedule(schedule);
+        _repo.AddPunch(new Punch { EmployeeId = employee.Id, Timestamp = date.AddHours(9), PunchType = "In" });
+        _repo.AddEmployee(new Employee { FullName = "Missing in 1C", PersonalId = "01001000002", TimesheetNumber = "OLD" });
+        _oneC.Employees = new
+        {
+            employees = new[] { NewEmployee("000000123", "01001000001", "Giorgi Beridze") }
+        };
+        var settings = _repo.GetAdministrationSettings();
+        settings.OneCExchangeEnabled = false;
+        _repo.SaveAdministrationSettings(settings);
+
+        using var client = new HttpClient(_oneC);
+        var preview = await OneCExchangePreview.RunAsync(_repo, client, NullLogger.Instance, CancellationToken.None);
+
+        Assert.True(preview.Run.Succeeded, preview.Run.Error);
+        Assert.Contains(preview.Changes, c => c.Category == "Schedule" && c.Action == "Deleted");
+        Assert.Contains(preview.Changes, c => c.Category == "Employee" && c.Action == "Deactivated");
+        var updated = Assert.Single(preview.Changes, c => c.Category == "Employee" && c.Action == "Updated");
+        Assert.Contains(updated.Fields, f => f.Name == "FullName" && f.Changed &&
+            f.Before == employee.FullName && f.After == "Beridze Giorgi");
+        Assert.Contains(updated.Fields, f => f.Name == "TimesheetNumber" && !f.Changed);
+        Assert.Contains(updated.Fields, f => f.Name == "PersonalId" && f.Before == "Hidden" && f.After == "Hidden");
+        Assert.Equal(schedule.Id, Assert.Single(_repo.GetSchedules()).Id);
+        Assert.All(_repo.GetEmployees(), e => Assert.True(e.IsActive));
+        Assert.Equal(employee.FullName, _repo.GetEmployees().Single(e => e.Id == employee.Id).FullName);
+        Assert.Empty(_oneC.SentPunches());
+        Assert.Empty(_oneC.SentAdjustments());
+        Assert.Null(_repo.GetOneCSyncStatus().LastRunStartedAt);
+        Assert.False(_repo.GetAdministrationSettings().OneCExchangeEnabled);
+    }
+
+    [Fact]
+    public async Task Preview_ComparesVacationCoverageAcrossRangeAndDailyRecords()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var type = new VacationType { Name = "Annual", Abbreviation = "A", OneCCode = "-1" };
+        _repo.AddVacationType(type);
+        _repo.AddVacation(new Vacation
+        {
+            EmployeeId = employee.Id, VacationTypeId = type.Id,
+            StartDate = new DateTime(2027, 1, 8), EndDate = new DateTime(2027, 1, 13),
+            VacationDays = 3, IsActive = true
+        });
+        _repo.AddHoliday(new Holiday { Date = new DateTime(2027, 1, 11), Name = "Holiday", IsActive = true });
+        _oneC.Holidays = new { from = "2027-01-01", to = "2028-12-31", holidays = new[] { "2027-01-11" } };
+        _oneC.AbsenceTypes = new { types = new[] { new { code = "-1", name = "Annual", abbreviation = "A" } } };
+
+        object Absences(params string[] dates) => new
+        {
+            from = "2027-01-01", to = "2027-02-28",
+            absences = dates.Select(date => new
+            {
+                employeeCode = "000000123", typeCode = "-1", startDate = date, endDate = date, days = 1
+            })
+        };
+
+        using var client = new HttpClient(_oneC);
+        _oneC.Absences = Absences("2027-01-08", "2027-01-12", "2027-01-13");
+        var preview = await OneCExchangePreview.RunAsync(_repo, client, NullLogger.Instance, CancellationToken.None);
+        Assert.True(preview.Run.Succeeded, preview.Run.Error);
+        Assert.DoesNotContain(preview.Changes, change => change.Category == "Absence");
+
+        _oneC.Absences = Absences("2027-01-08", "2027-01-12");
+        preview = await OneCExchangePreview.RunAsync(_repo, client, NullLogger.Instance, CancellationToken.None);
+        Assert.True(preview.Run.Succeeded, preview.Run.Error);
+        var difference = Assert.Single(preview.Changes, change => change.Category == "Absence");
+        Assert.Equal("Deleted", difference.Action);
+        Assert.Equal("2027-01-13 | Annual | 1 day(s)", Assert.Single(difference.Fields).Before);
+    }
+
+    [Fact]
+    public async Task ScheduleAddedOrChanged_ResendsSamePunchIdsUntilAccepted()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var arrival = new Punch { EmployeeId = employee.Id, Timestamp = new DateTime(2027, 1, 4, 18, 0, 0), PunchType = "In" };
+        var departure = new Punch { EmployeeId = employee.Id, Timestamp = new DateTime(2027, 1, 5, 9, 0, 0), PunchType = "Out" };
+        var laterDeparture = new Punch { EmployeeId = employee.Id, Timestamp = new DateTime(2027, 1, 5, 19, 0, 0), PunchType = "Out" };
+        foreach (var punch in new[] { arrival, departure, laterDeparture })
+            _repo.AddPunch(punch);
+
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal(3, _oneC.SentPunches().Count);
+
+        object NightSchedule(int breakMinutes) => new
+        {
+            from = "2027-01-01", to = "2027-02-28",
+            schedules = new[]
+            {
+                new { employeeCode = "000000123", date = "2027-01-04", type = "night", start = "2027-01-04T18:00:00", end = "2027-01-05T09:00:00", breakMinutes }
+            }
+        };
+        var expectedIds = new[] { arrival.Id.ToString(), departure.Id.ToString() }.OrderBy(id => id);
+
+        _oneC.Schedules = NightSchedule(60);
+        _oneC.ClearPosts();
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal(expectedIds, _oneC.SentPunches().Select(p => p.Id).OrderBy(id => id));
+
+        _oneC.Schedules = NightSchedule(90);
+        _oneC.RejectPunch = p => p.Id == departure.Id.ToString() ? "write_failed" : null;
+        _oneC.ClearPosts();
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal(expectedIds, _oneC.SentPunches().Select(p => p.Id).OrderBy(id => id));
+
+        _oneC.RejectPunch = _ => null;
+        _oneC.ClearPosts();
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal(departure.Id.ToString(), Assert.Single(_oneC.SentPunches()).Id);
+
+        _oneC.ClearPosts();
+        Assert.True((await RunAsync()).Succeeded);
         Assert.Empty(_oneC.SentPunches());
     }
 
@@ -577,11 +734,34 @@ public sealed class OneCExchangeServiceTests : IDisposable
         Assert.Equal("9999", _repo.GetEmployees().Single(e => e.Id == first.Id).UniqueId);
     }
 
-    private static object NewEmployee(string code, string personalId, string fullName)
+    [Theory]
+    [InlineData(null, "+995", null)]
+    [InlineData("+995", "", "+995")]
+    [InlineData("+995 555 010101", "+995", null)]
+    [InlineData("+995", "+995 555 010101", "+995 555 010101")]
+    [InlineData("+995 577 52 51 39", "577525139", "+995 577 52 51 39")]
+    [InlineData("577525139", "+995 577 52 51 39", "577525139")]
+    [InlineData("577525139", "+995 577 52 51 40", "+995 577 52 51 40")]
+    public async Task EmployeePhone_PreservesStoredValueWhenNumbersMatch(
+        string? storedPhone, string incomingPhone, string? expectedPhone)
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        employee.TelephoneNumber = storedPhone;
+        _repo.UpdateEmployee(employee);
+        _oneC.Employees = new
+        {
+            employees = new[] { NewEmployee("000000123", "01001000001", "Giorgi Beridze", incomingPhone) }
+        };
+
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Equal(expectedPhone, _repo.GetEmployees().Single(e => e.Id == employee.Id).TelephoneNumber);
+    }
+
+    private static object NewEmployee(string code, string personalId, string fullName, string phone = "")
     {
         return new
         {
-            code, personalId, fullName, birthDate = (string?)null, gender = (string?)null, phone = "", email = "",
+            code, personalId, fullName, birthDate = (string?)null, gender = (string?)null, phone, email = "",
             organizationCode = "", position = "", hireDate = "2020-01-01", dismissalDate = (string?)null, vacationLeft = (decimal?)null
         };
     }

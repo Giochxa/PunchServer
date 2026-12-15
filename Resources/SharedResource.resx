@@ -816,10 +816,71 @@
   <data name="OneCSyncAlreadyRunning" xml:space="preserve"><value>A sync is already running.</value></data>
   <data name="OneCSyncStarted" xml:space="preserve"><value>Sync started. Refresh the page in a moment to see the result.</value></data>
   <data name="OneCExchangeReadOnly" xml:space="preserve"><value>This data comes from 1C and cannot be changed in Punch while the 1C exchange is on.</value></data>
+  <data name="OneCPayrollLockedTitle" xml:space="preserve"><value>Payroll period closed</value></data>
+  <data name="OneCPayrollLockedMessage" xml:space="preserve"><value>This adjustment date is in a payroll period closed by 1C.</value></data>
   <data name="OneCHolidaysReadOnly" xml:space="preserve"><value>Holiday dates come from 1C while the 1C exchange is on. The name, description and kiosk design can still be edited.</value></data>
   <data name="OneCEmployeesFrom1C" xml:space="preserve"><value>Employees come from 1C while the 1C exchange is on. Department, sub-department, kiosk code, photo, pay type and kiosk note can still be edited.</value></data>
   <data name="OneCEmployeeFieldsReadOnly" xml:space="preserve"><value>Name, personal ID, timesheet number, birth date, phone, e-mail, organisation, position, employment dates and the active flag come from 1C while the 1C exchange is on.</value></data>
   <data name="OneCVacationLeft" xml:space="preserve"><value>Leave left this year (1C)</value></data>
   <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>Leave is approved in 1C and arrives with the next sync.</value></data>
   <data name="OneCServerTimeZoneWarning" xml:space="preserve"><value>The server's time zone is {0}, not Tbilisi. Punch and 1C exchange times as local wall-clock time, so set the server to the Tbilisi time zone before switching the exchange on.</value></data>
+  <data name="CopyHolidayKioskDesignFrom" xml:space="preserve"><value>Copy kiosk design from</value></data>
+  <data name="SelectHolidayKioskDesign" xml:space="preserve"><value>Select a holiday from a previous year</value></data>
+  <data name="InvalidHolidayKioskDesignSource" xml:space="preserve"><value>Select a saved kiosk design from an earlier year.</value></data>
+  <data name="OneCPreview.Title" xml:space="preserve"><value>1C Sync Preview</value></data>
+  <data name="OneCPreview.Launch" xml:space="preserve"><value>Preview First Sync</value></data>
+  <data name="OneCPreview.Failed" xml:space="preserve"><value>Preview could not complete: {0}</value></data>
+  <data name="OneCPreview.Backup" xml:space="preserve"><value>No changes were applied. Review the results and create a fresh backup before enabling the exchange.</value></data>
+  <data name="OneCPreview.Issues" xml:space="preserve"><value>Sync issues</value></data>
+  <data name="OneCPreview.Empty" xml:space="preserve"><value>No changes to display.</value></data>
+  <data name="OneCPreview.ChangedOnly" xml:space="preserve"><value>Show only changed data</value></data>
+  <data name="OneCPreview.ExportError" xml:space="preserve"><value>Excel export could not be loaded. Try again after refreshing the page.</value></data>
+  <data name="OneCPreview.NameOnly" xml:space="preserve"><value>{0} name-only</value></data>
+  <data name="OneCPreview.Category" xml:space="preserve"><value>Category</value></data>
+  <data name="OneCPreview.Record" xml:space="preserve"><value>Record</value></data>
+  <data name="OneCPreview.Field" xml:space="preserve"><value>Field</value></data>
+  <data name="OneCPreview.Before" xml:space="preserve"><value>Before</value></data>
+  <data name="OneCPreview.After" xml:space="preserve"><value>After</value></data>
+  <data name="OneCPreview.Sheet" xml:space="preserve"><value>1C Differences</value></data>
+  <data name="OneCPreview.Added" xml:space="preserve"><value>Added</value></data>
+  <data name="OneCPreview.Deleted" xml:space="preserve"><value>Deleted</value></data>
+  <data name="OneCPreview.Updated" xml:space="preserve"><value>Updated</value></data>
+  <data name="OneCPreview.Deactivated" xml:space="preserve"><value>Deactivated</value></data>
+  <data name="OneCPreview.Absence" xml:space="preserve"><value>Absence</value></data>
+  <data name="OneCPreview.Absence type" xml:space="preserve"><value>Absence type</value></data>
+  <data name="OneCPreview.Schedule template" xml:space="preserve"><value>Schedule template</value></data>
+  <data name="OneCPreview.Vacation period" xml:space="preserve"><value>Vacation period</value></data>
+  <data name="OneCPreview.FullName" xml:space="preserve"><value>Full name</value></data>
+  <data name="OneCPreview.TimesheetNumber" xml:space="preserve"><value>Timesheet number</value></data>
+  <data name="OneCPreview.PersonalId" xml:space="preserve"><value>Personal ID</value></data>
+  <data name="OneCPreview.BirthDate" xml:space="preserve"><value>Birth date</value></data>
+  <data name="OneCPreview.TelephoneNumber" xml:space="preserve"><value>Telephone number</value></data>
+  <data name="OneCPreview.Email" xml:space="preserve"><value>Email</value></data>
+  <data name="OneCPreview.OrganisationId" xml:space="preserve"><value>Organisation</value></data>
+  <data name="OneCPreview.Position" xml:space="preserve"><value>Position</value></data>
+  <data name="OneCPreview.EmploymentStartDate" xml:space="preserve"><value>Employment start date</value></data>
+  <data name="OneCPreview.EmploymentEndDate" xml:space="preserve"><value>Employment end date</value></data>
+  <data name="OneCPreview.IsActive" xml:space="preserve"><value>Status</value></data>
+  <data name="OneCPreview.OneCVacationLeft" xml:space="preserve"><value>Leave balance</value></data>
+  <data name="OneCPreview.EmployeeId" xml:space="preserve"><value>Employee ID</value></data>
+  <data name="OneCPreview.StartDate" xml:space="preserve"><value>Start date</value></data>
+  <data name="OneCPreview.EndDate" xml:space="preserve"><value>End date</value></data>
+  <data name="OneCPreview.ShiftStart" xml:space="preserve"><value>Shift start</value></data>
+  <data name="OneCPreview.ShiftEnd" xml:space="preserve"><value>Shift end</value></data>
+  <data name="OneCPreview.BreakMinutes" xml:space="preserve"><value>Break minutes</value></data>
+  <data name="OneCPreview.ScheduleTemplateId" xml:space="preserve"><value>Schedule template ID</value></data>
+  <data name="OneCPreview.Template" xml:space="preserve"><value>Template</value></data>
+  <data name="OneCPreview.ScheduleType" xml:space="preserve"><value>Schedule type</value></data>
+  <data name="OneCPreview.Days" xml:space="preserve"><value>Days</value></data>
+  <data name="OneCPreview.Date" xml:space="preserve"><value>Date</value></data>
+  <data name="OneCPreview.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="OneCPreview.Type" xml:space="preserve"><value>Type</value></data>
+  <data name="OneCPreview.OneCCode" xml:space="preserve"><value>1C code</value></data>
+  <data name="OneCPreview.Abbreviation" xml:space="preserve"><value>Abbreviation</value></data>
+  <data name="OneCPreview.IntegrationValue" xml:space="preserve"><value>Integration value</value></data>
+  <data name="OneCPreview.OrganisationNumber" xml:space="preserve"><value>Organisation number</value></data>
+  <data name="OneCPreview.Hidden" xml:space="preserve"><value>Hidden</value></data>
+  <data name="OneCPreview.Summary" xml:space="preserve"><value>{0} records with differences</value></data>
+  <data name="OneCPreview.DayUnit" xml:space="preserve"><value> day(s)</value></data>
+  <data name="OneCPreview.RemoteDisabled" xml:space="preserve"><value>1C has not enabled the exchange. Check the start date in 1C.</value></data>
 </root>

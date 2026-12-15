@@ -45,6 +45,7 @@ namespace PunchServerMVC.Models
         public string? Reason { get; set; }
         public string? Message { get; set; }
         public bool PhotoSent { get; set; }
+        public bool ScheduleResendPending { get; set; }
         public DateTime SentAt { get; set; }
 
         // Last payload JSON sent (without the photo), shown next to a rejection.

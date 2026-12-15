@@ -1,5 +1,6 @@
 ﻿@using PunchServerMVC.Models.ViewModels
 @model CalendarViewModel
+@using PunchServerMVC.Services
 @inject Microsoft.AspNetCore.Mvc.IUrlHelper Url
 @using System.Collections
 @using System.Collections.Generic
@@ -47,20 +48,6 @@
     var calendarHolidayDates = (ViewBag.VacationHolidayDates as IEnumerable<string>)?.ToArray()
         ?? Model.Holidays.Select(h => h.Date.ToString("yyyy-MM-dd")).ToArray();
 
-    static string BuildCalendarSuggestedAdjustmentType(string punchType, int differenceMinutes)
-    {
-        if (string.Equals(punchType, "In", StringComparison.OrdinalIgnoreCase))
-            return differenceMinutes > 0 ? "LateComing" : "Overtime";
-
-        return differenceMinutes >= 0 ? "Overtime" : "LateComing";
-    }
-
-    static int BuildCalendarSuggestedAdjustmentHours(int differenceMinutes, string adjustmentType)
-    {
-        var max = string.Equals(adjustmentType, "LateComing", StringComparison.OrdinalIgnoreCase) ? 15 : 9;
-        return Math.Clamp((int)Math.Floor(Math.Abs(differenceMinutes) / 60.0), 1, max);
-    }
-
     static (string Type, int Hours)? BuildCalendarHourAdjustmentSuggestion(
         CalendarEmployeeGroup? group,
         DateTime date,
@@ -76,7 +63,7 @@
         if (!schedules.Any())
             return null;
 
-        var candidates = new List<(string PunchType, int DifferenceMinutes)>();
+        var candidates = new List<(string PunchType, double DifferenceMinutes)>();
         foreach (var schedule in schedules)
         {
             if (!schedule.IsScheduleContinuation)
@@ -87,7 +74,7 @@
                     .OrderBy(p => Math.Abs((p.PunchTime - expectedIn).Ticks))
                     .FirstOrDefault();
                 if (punchIn != null)
-                    candidates.Add(("In", (int)Math.Round((punchIn.PunchTime - expectedIn).TotalMinutes)));
+                    candidates.Add(("In", (punchIn.PunchTime - expectedIn).TotalMinutes));
             }
 
             var expectedOut = date.Date + schedule.ScheduleEnd;
@@ -113,20 +100,13 @@
                 .OrderBy(p => Math.Abs((p.PunchTime - expectedOut).Ticks))
                 .FirstOrDefault();
             if (punchOut != null)
-                candidates.Add(("Out", (int)Math.Round((punchOut.PunchTime - expectedOut).TotalMinutes)));
+                candidates.Add(("Out", (punchOut.PunchTime - expectedOut).TotalMinutes));
         }
 
-        var strongestDifference = candidates
-            .Where(c => Math.Abs(c.DifferenceMinutes) >= 60)
-            .OrderByDescending(c => Math.Abs(c.DifferenceMinutes))
-            .FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(strongestDifference.PunchType))
-            return null;
-
-        var adjustmentType = BuildCalendarSuggestedAdjustmentType(strongestDifference.PunchType, strongestDifference.DifferenceMinutes);
-        return (
-            adjustmentType,
-            BuildCalendarSuggestedAdjustmentHours(strongestDifference.DifferenceMinutes, adjustmentType));
+        var hours = candidates.Select(c => VarianceCalculator.SuggestLateComingHours(c.PunchType, c.DifferenceMinutes))
+            .DefaultIfEmpty()
+            .Max();
+        return hours.HasValue ? ("LateComing", hours.Value) : null;
     }
 }
 

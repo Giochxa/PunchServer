@@ -157,17 +157,13 @@ namespace PunchServerMVC.Services
             return result;
         }
 
-        public static string BuildSuggestedAdjustmentType(string punchType, int differenceMinutes)
+        public static int? SuggestLateComingHours(string punchType, double differenceMinutes)
         {
-            if (string.Equals(punchType, "In", StringComparison.OrdinalIgnoreCase))
-                return differenceMinutes > 0 ? "LateComing" : "Overtime";
-
-            return differenceMinutes >= 0 ? "Overtime" : "LateComing";
-        }
-
-        public static int BuildSuggestedAdjustmentHours(int differenceMinutes, string adjustmentType)
-        {
-            return Math.Clamp((int)Math.Floor(Math.Abs(differenceMinutes) / 60.0), 1, GetMaxAdjustmentHours(adjustmentType));
+            var shortfall = punchType.Equals("In", StringComparison.OrdinalIgnoreCase) ? differenceMinutes
+                : punchType.Equals("Out", StringComparison.OrdinalIgnoreCase) ? -differenceMinutes : 0;
+            return shortfall >= 30
+                ? (int)Math.Min(Math.Round(shortfall / 60.0, MidpointRounding.AwayFromZero), GetMaxAdjustmentHours("LateComing"))
+                : null;
         }
 
         public static int GetMaxAdjustmentHours(string adjustmentType)
@@ -276,14 +272,14 @@ namespace PunchServerMVC.Services
                     EmployeeId = employeeId,
                     Date = date.Date,
                     PunchType = punchType,
-                    SuggestedAdjustmentType = BuildSuggestedAdjustmentType(punchType, 0),
                     ResolutionStatus = resolution?.Status ?? string.Empty,
                     ResolutionNote = resolution?.Note ?? string.Empty
                 };
 
-            var rawDifferenceMinutes = (int)Math.Round((punch.Timestamp - originalExpectedTime).TotalMinutes);
+            var actualDifference = (punch.Timestamp - originalExpectedTime).TotalMinutes;
+            var rawDifferenceMinutes = (int)Math.Round(actualDifference);
             var differenceMinutes = (int)Math.Round((punch.Timestamp - adjustedExpectedTime).TotalMinutes);
-            var suggestedAdjustmentType = BuildSuggestedAdjustmentType(punchType, rawDifferenceMinutes);
+            var suggestedHours = SuggestLateComingHours(punchType, actualDifference);
             return new VarianceReportCell
             {
                 EmployeeId = employeeId,
@@ -296,8 +292,8 @@ namespace PunchServerMVC.Services
                 AppliedAdjustmentDate = appliedAdjustmentDate,
                 AppliedAdjustmentType = appliedAdjustmentType,
                 AppliedAdjustmentNote = appliedAdjustmentNote,
-                SuggestedAdjustmentType = suggestedAdjustmentType,
-                SuggestedAdjustmentHours = BuildSuggestedAdjustmentHours(rawDifferenceMinutes, suggestedAdjustmentType),
+                SuggestedAdjustmentType = suggestedHours.HasValue ? "LateComing" : "Overtime",
+                SuggestedAdjustmentHours = suggestedHours,
                 ExceedsThreshold = Math.Abs(differenceMinutes) > thresholdMinutes,
                 ResolutionStatus = resolution?.Status ?? string.Empty,
                 ResolutionNote = resolution?.Note ?? string.Empty

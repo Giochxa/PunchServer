@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using PunchServerMVC.Data;
 using PunchServerMVC.Models;
@@ -40,7 +43,7 @@ namespace PunchServerMVC.Controllers
         {
             var monthStart = ParseMonth(monthValue) ?? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
             var monthEnd = new DateTime(monthStart.Year, monthStart.Month, DateTime.DaysInMonth(monthStart.Year, monthStart.Month));
-            var threshold = Math.Max(1, thresholdMinutes ?? 60);
+            var threshold = GetRememberedThreshold(thresholdMinutes);
             var normalizedDisplayMode = string.Equals(displayMode, "threshold", StringComparison.OrdinalIgnoreCase)
                 ? "threshold"
                 : "all";
@@ -189,7 +192,8 @@ namespace PunchServerMVC.Controllers
             {
                 var deleteAdjustmentDate = adjustmentDate?.Date ?? date.Date;
                 if (OneCExchangeState.IsAdjustmentDateLocked(_repo, deleteAdjustmentDate))
-                    return Conflict(OneCExchangeState.PayrollLockedMessage);
+                    return OneCExchangeState.ShowPayrollLockedPopup(this,
+                        RedirectToAction(nameof(Index), new { monthValue, thresholdMinutes, displayMode, resolutionFilter, payType, organisationId, departmentId, employeeId = employeeIdFilter }));
 
                 var adjustment = _repo.GetHourAdjustment(employeeId, deleteAdjustmentDate);
                 if (adjustment != null)
@@ -290,7 +294,11 @@ namespace PunchServerMVC.Controllers
             if (normalizedAction == "HourAdjustment")
             {
                 if (OneCExchangeState.IsAdjustmentDateLocked(_repo, effectiveAdjustmentDate))
-                    return Conflict(OneCExchangeState.PayrollLockedMessage);
+                    return OneCExchangeState.ShowPayrollLockedPopup(this,
+                        RedirectToAction(nameof(Index), new { monthValue, thresholdMinutes, displayMode, resolutionFilter, payType, organisationId, departmentId, employeeId = employeeIdFilter }));
+
+                if (hours < 1)
+                    return BadRequest("Enter the adjustment hours.");
 
                 hours = HourAdjustmentWorkflowService.ClampHours(hours, normalizedAdjustmentType);
                 var adjustment = _repo.GetHourAdjustment(employeeId, effectiveAdjustmentDate);
@@ -513,14 +521,14 @@ namespace PunchServerMVC.Controllers
                     EmployeeId = employeeId,
                     Date = date.Date,
                     PunchType = punchType,
-                    SuggestedAdjustmentType = BuildSuggestedAdjustmentType(punchType, 0),
                     ResolutionStatus = resolution?.Status ?? string.Empty,
                     ResolutionNote = resolution?.Note ?? string.Empty
                 };
 
             var rawDifferenceMinutes = (int)Math.Round((punch.Timestamp - originalExpectedTime).TotalMinutes);
             var differenceMinutes = (int)Math.Round((punch.Timestamp - adjustedExpectedTime).TotalMinutes);
-            var suggestedAdjustmentType = BuildSuggestedAdjustmentType(punchType, rawDifferenceMinutes);
+            var suggestedHours = VarianceCalculator.SuggestLateComingHours(
+                punchType, (punch.Timestamp - originalExpectedTime).TotalMinutes);
             return new VarianceReportCell
             {
                 EmployeeId = employeeId,
@@ -533,25 +541,38 @@ namespace PunchServerMVC.Controllers
                 AppliedAdjustmentDate = appliedAdjustmentDate,
                 AppliedAdjustmentType = appliedAdjustmentType,
                 AppliedAdjustmentNote = appliedAdjustmentNote,
-                SuggestedAdjustmentType = suggestedAdjustmentType,
-                SuggestedAdjustmentHours = BuildSuggestedAdjustmentHours(rawDifferenceMinutes, suggestedAdjustmentType),
+                SuggestedAdjustmentType = suggestedHours.HasValue ? "LateComing" : "Overtime",
+                SuggestedAdjustmentHours = suggestedHours,
                 ExceedsThreshold = Math.Abs(differenceMinutes) > thresholdMinutes,
                 ResolutionStatus = resolution?.Status ?? string.Empty,
                 ResolutionNote = resolution?.Note ?? string.Empty
             };
         }
 
-        private static string BuildSuggestedAdjustmentType(string punchType, int differenceMinutes)
+        private int GetRememberedThreshold(int? requested)
         {
-            if (string.Equals(punchType, "In", StringComparison.OrdinalIgnoreCase))
-                return differenceMinutes > 0 ? "LateComing" : "Overtime";
+            const int defaultThreshold = 30;
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return requested is > 0 ? requested.Value : defaultThreshold;
 
-            return differenceMinutes >= 0 ? "Overtime" : "LateComing";
-        }
+            var key = $"PunchServer.VarianceThreshold.{userId}";
+            if (requested is > 0)
+            {
+                Response.Cookies.Append(key, requested.Value.ToString(CultureInfo.InvariantCulture),
+                    new CookieOptions
+                    {
+                        HttpOnly = true,
+                        Secure = Request.IsHttps,
+                        SameSite = SameSiteMode.Lax,
+                        MaxAge = TimeSpan.FromDays(365)
+                    });
+                return requested.Value;
+            }
 
-        private static int BuildSuggestedAdjustmentHours(int differenceMinutes, string adjustmentType)
-        {
-            return Math.Clamp((int)Math.Floor(Math.Abs(differenceMinutes) / 60.0), 1, GetMaxAdjustmentHours(adjustmentType));
+            return int.TryParse(Request.Cookies[key], NumberStyles.None, CultureInfo.InvariantCulture, out var saved) && saved > 0
+                ? saved
+                : defaultThreshold;
         }
 
         private static int GetMaxAdjustmentHours(string adjustmentType)

@@ -202,6 +202,28 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction(nameof(Index), new { activeTab = "onec" });
         }
 
+        [HttpGet]
+        [Authorize(Roles = AuthRoles.Admin)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async System.Threading.Tasks.Task<IActionResult> PreviewOneCExchange(
+            [FromServices] System.Net.Http.IHttpClientFactory clientFactory,
+            [FromServices] Microsoft.Extensions.Logging.ILogger<SettingsController> logger)
+        {
+            var settings = _repo.GetAdministrationSettings();
+            if (settings.OneCExchangeEnabled || _oneCExchangeCoordinator.IsRunning)
+                return Conflict("Turn off 1C Exchange and wait for the current sync to finish before previewing.");
+
+            if (!IsHttpUrl(settings.OneCBaseUrl))
+            {
+                TempData["Error"] = _localizer["OneCBaseUrlRequired"].Value;
+                return RedirectToAction(nameof(Index), new { activeTab = "onec" });
+            }
+
+            using var client = clientFactory.CreateClient(OneCExchangeWorker.HttpClientName);
+            var preview = await OneCExchangePreview.RunAsync(_repo, client, logger, HttpContext.RequestAborted);
+            return View(preview);
+        }
+
         private void FillOneCExchange(SettingsIndexViewModel vm)
         {
             vm.OneCSyncStatus = _repo.GetOneCSyncStatus();

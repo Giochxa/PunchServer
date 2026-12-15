@@ -814,10 +814,71 @@
   <data name="OneCSyncAlreadyRunning" xml:space="preserve"><value>სინქრონიზაცია უკვე მიმდინარეობს.</value></data>
   <data name="OneCSyncStarted" xml:space="preserve"><value>სინქრონიზაცია დაიწყო. შედეგის სანახავად ცოტა ხანში განაახლეთ გვერდი.</value></data>
   <data name="OneCExchangeReadOnly" xml:space="preserve"><value>ეს მონაცემები 1C-დან მოდის და 1C გაცვლის ჩართვისას Punch-ში ვერ შეიცვლება.</value></data>
+  <data name="OneCPayrollLockedTitle" xml:space="preserve"><value>სახელფასო პერიოდი დახურულია</value></data>
+  <data name="OneCPayrollLockedMessage" xml:space="preserve"><value>ამ კორექტირების თარიღი 1C-ში დახურულ სახელფასო პერიოდს ეკუთვნის.</value></data>
   <data name="OneCHolidaysReadOnly" xml:space="preserve"><value>1C გაცვლის ჩართვისას უქმე დღეების თარიღები 1C-დან მოდის. სახელი, აღწერა და კიოსკის დიზაინი კვლავ რედაქტირებადია.</value></data>
   <data name="OneCEmployeesFrom1C" xml:space="preserve"><value>1C გაცვლის ჩართვისას თანამშრომლები 1C-დან მოდის. განყოფილება, ქვეგანყოფილება, კიოსკის კოდი, ფოტო, ანაზღაურების ტიპი და კიოსკის შენიშვნა კვლავ რედაქტირებადია.</value></data>
   <data name="OneCEmployeeFieldsReadOnly" xml:space="preserve"><value>1C გაცვლის ჩართვისას სახელი, პირადი ნომერი, ტაბელის ნომერი, დაბადების თარიღი, ტელეფონი, ელფოსტა, ორგანიზაცია, თანამდებობა, დასაქმების თარიღები და აქტიურობა 1C-დან მოდის.</value></data>
   <data name="OneCVacationLeft" xml:space="preserve"><value>წლის დარჩენილი შვებულება (1C)</value></data>
   <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>შვებულება მტკიცდება 1C-ში და შემდეგი სინქრონიზაციით გადმოვა.</value></data>
   <data name="OneCServerTimeZoneWarning" xml:space="preserve"><value>სერვერის დროის სარტყელია {0} და არა თბილისი. Punch და 1C დროს ადგილობრივი დროით ცვლიან, ამიტომ გაცვლის ჩართვამდე სერვერზე დააყენეთ თბილისის დროის სარტყელი.</value></data>
+  <data name="CopyHolidayKioskDesignFrom" xml:space="preserve"><value>კიოსკის დიზაინის კოპირება</value></data>
+  <data name="SelectHolidayKioskDesign" xml:space="preserve"><value>აირჩიეთ წინა წლების უქმე დღე</value></data>
+  <data name="InvalidHolidayKioskDesignSource" xml:space="preserve"><value>აირჩიეთ წინა წლებში შენახული კიოსკის დიზაინი.</value></data>
+  <data name="OneCPreview.Title" xml:space="preserve"><value>1C სინქრონიზაციის წინასწარი ნახვა</value></data>
+  <data name="OneCPreview.Launch" xml:space="preserve"><value>პირველი სინქრონიზაციის წინასწარი ნახვა</value></data>
+  <data name="OneCPreview.Failed" xml:space="preserve"><value>წინასწარი ნახვა ვერ დასრულდა: {0}</value></data>
+  <data name="OneCPreview.Backup" xml:space="preserve"><value>ცვლილებები არ გამოყენებულა. შეამოწმეთ შედეგები და გაცვლის ჩართვამდე შექმენით ახალი სარეზერვო ასლი.</value></data>
+  <data name="OneCPreview.Issues" xml:space="preserve"><value>სინქრონიზაციის პრობლემები</value></data>
+  <data name="OneCPreview.Empty" xml:space="preserve"><value>ცვლილებები არ არის.</value></data>
+  <data name="OneCPreview.ChangedOnly" xml:space="preserve"><value>მხოლოდ შეცვლილი მონაცემების ჩვენება</value></data>
+  <data name="OneCPreview.ExportError" xml:space="preserve"><value>Excel-ში ექსპორტი ვერ ჩაიტვირთა. განაახლეთ გვერდი და სცადეთ ხელახლა.</value></data>
+  <data name="OneCPreview.NameOnly" xml:space="preserve"><value>{0} მხოლოდ სახელის ცვლილება</value></data>
+  <data name="OneCPreview.Category" xml:space="preserve"><value>კატეგორია</value></data>
+  <data name="OneCPreview.Record" xml:space="preserve"><value>ჩანაწერი</value></data>
+  <data name="OneCPreview.Field" xml:space="preserve"><value>ველი</value></data>
+  <data name="OneCPreview.Before" xml:space="preserve"><value>ცვლილებამდე</value></data>
+  <data name="OneCPreview.After" xml:space="preserve"><value>ცვლილების შემდეგ</value></data>
+  <data name="OneCPreview.Sheet" xml:space="preserve"><value>1C ცვლილებები</value></data>
+  <data name="OneCPreview.Added" xml:space="preserve"><value>დამატებული</value></data>
+  <data name="OneCPreview.Deleted" xml:space="preserve"><value>წაშლილი</value></data>
+  <data name="OneCPreview.Updated" xml:space="preserve"><value>განახლებული</value></data>
+  <data name="OneCPreview.Deactivated" xml:space="preserve"><value>დეაქტივირებული</value></data>
+  <data name="OneCPreview.Absence" xml:space="preserve"><value>გაცდენა / შვებულება</value></data>
+  <data name="OneCPreview.Absence type" xml:space="preserve"><value>გაცდენის ტიპი</value></data>
+  <data name="OneCPreview.Schedule template" xml:space="preserve"><value>გრაფიკის შაბლონი</value></data>
+  <data name="OneCPreview.Vacation period" xml:space="preserve"><value>შვებულების პერიოდი</value></data>
+  <data name="OneCPreview.FullName" xml:space="preserve"><value>გვარი და სახელი</value></data>
+  <data name="OneCPreview.TimesheetNumber" xml:space="preserve"><value>ტაბელის ნომერი</value></data>
+  <data name="OneCPreview.PersonalId" xml:space="preserve"><value>პირადი ნომერი</value></data>
+  <data name="OneCPreview.BirthDate" xml:space="preserve"><value>დაბადების თარიღი</value></data>
+  <data name="OneCPreview.TelephoneNumber" xml:space="preserve"><value>ტელეფონის ნომერი</value></data>
+  <data name="OneCPreview.Email" xml:space="preserve"><value>ელფოსტა</value></data>
+  <data name="OneCPreview.OrganisationId" xml:space="preserve"><value>ორგანიზაცია</value></data>
+  <data name="OneCPreview.Position" xml:space="preserve"><value>თანამდებობა</value></data>
+  <data name="OneCPreview.EmploymentStartDate" xml:space="preserve"><value>დასაქმების დაწყების თარიღი</value></data>
+  <data name="OneCPreview.EmploymentEndDate" xml:space="preserve"><value>დასაქმების დასრულების თარიღი</value></data>
+  <data name="OneCPreview.IsActive" xml:space="preserve"><value>სტატუსი</value></data>
+  <data name="OneCPreview.OneCVacationLeft" xml:space="preserve"><value>შვებულების ნაშთი</value></data>
+  <data name="OneCPreview.EmployeeId" xml:space="preserve"><value>თანამშრომლის ID</value></data>
+  <data name="OneCPreview.StartDate" xml:space="preserve"><value>დაწყების თარიღი</value></data>
+  <data name="OneCPreview.EndDate" xml:space="preserve"><value>დასრულების თარიღი</value></data>
+  <data name="OneCPreview.ShiftStart" xml:space="preserve"><value>ცვლის დასაწყისი</value></data>
+  <data name="OneCPreview.ShiftEnd" xml:space="preserve"><value>ცვლის დასასრული</value></data>
+  <data name="OneCPreview.BreakMinutes" xml:space="preserve"><value>შესვენება (წუთი)</value></data>
+  <data name="OneCPreview.ScheduleTemplateId" xml:space="preserve"><value>გრაფიკის შაბლონის ID</value></data>
+  <data name="OneCPreview.Template" xml:space="preserve"><value>შაბლონი</value></data>
+  <data name="OneCPreview.ScheduleType" xml:space="preserve"><value>გრაფიკის ტიპი</value></data>
+  <data name="OneCPreview.Days" xml:space="preserve"><value>დღეები</value></data>
+  <data name="OneCPreview.Date" xml:space="preserve"><value>თარიღი</value></data>
+  <data name="OneCPreview.Name" xml:space="preserve"><value>დასახელება</value></data>
+  <data name="OneCPreview.Type" xml:space="preserve"><value>ტიპი</value></data>
+  <data name="OneCPreview.OneCCode" xml:space="preserve"><value>1C კოდი</value></data>
+  <data name="OneCPreview.Abbreviation" xml:space="preserve"><value>აბრევიატურა</value></data>
+  <data name="OneCPreview.IntegrationValue" xml:space="preserve"><value>ინტეგრაციის მნიშვნელობა</value></data>
+  <data name="OneCPreview.OrganisationNumber" xml:space="preserve"><value>ორგანიზაციის ნომერი</value></data>
+  <data name="OneCPreview.Hidden" xml:space="preserve"><value>დამალულია</value></data>
+  <data name="OneCPreview.Summary" xml:space="preserve"><value>განსხვავებული ჩანაწერები: {0}</value></data>
+  <data name="OneCPreview.DayUnit" xml:space="preserve"><value> დღე</value></data>
+  <data name="OneCPreview.RemoteDisabled" xml:space="preserve"><value>1C-ში გაცვლა ჩართული არ არის. შეამოწმეთ დაწყების თარიღი 1C-ში.</value></data>
 </root>

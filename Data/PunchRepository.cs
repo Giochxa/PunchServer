@@ -30,8 +30,18 @@ namespace PunchServerMVC.Data
 
         // Opens a specific LiteDB file; used by tests that need an isolated database.
         public PunchRepository(string databasePath)
+            : this(new LiteDatabase(databasePath))
         {
-            _db = new LiteDatabase(databasePath);
+        }
+
+        internal PunchRepository(Stream stream)
+            : this(new LiteDatabase(stream))
+        {
+        }
+
+        private PunchRepository(LiteDatabase database)
+        {
+            _db = database;
 
             // âœ… Ensure unique indexes for Employee identifiers
             var employees = _db.GetCollection<Employee>();

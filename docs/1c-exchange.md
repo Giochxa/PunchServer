@@ -46,7 +46,7 @@ These are the organisations of the transferred employees.
 ### GET /employees
 
 ```json
-{"employees": [{"code": "000000123", "personalId": "01001012345", "fullName": "Beridze Giorgi",
+{"employees": [{"code": "000000123", "personalId": "01001012345", "fullName": "Giorgi Beridze",
   "birthDate": "1990-05-26", "gender": "male", "phone": "+995…", "email": "…",
   "organizationCode": "000000001", "position": "Storekeeper",
   "hireDate": "2021-03-01", "dismissalDate": null, "vacationLeft": 12}],
@@ -58,6 +58,7 @@ These are the organisations of the transferred employees.
   history hangs on them.
 - `code` is the 1C employee code. Store it in `Employee.TimesheetNumber`: every existing employee
   already has the correct code there. It is the link between the systems.
+- 1C sends two-part names as Name Surname. Punch stores them as Surname Name.
 - These fields overwrite Punch's values: name, personal ID, birth date, phone, e-mail, organisation,
   position, hire and dismissal dates. Gender is passed for information.
 - These stay Punch's own fields: photo, kiosk code (`UniqueId`), pay type, kiosk note, department,
@@ -121,7 +122,9 @@ Punch vacations of the matching type.
 ```
 
 - 1C has dates only.
-- **New date:** create a holiday named «უქმე დღე».
+- **New date:** reuse the previous name for the same month and day or use «უქმე დღე» when no
+  match exists. Copy the most recent kiosk design for that date, if available. For moving holidays, select the earlier
+  occurrence using **Copy kiosk design from** in Edit Holiday.
 - **Existing date:** keep its name and kiosk design (HR edits them in Punch).
 - **Date missing from the returned range:** delete the holiday.
 - Without parameters the range runs from the start of this year to the end of next year.
@@ -196,6 +199,12 @@ Answer: `{"results": [{"employeeCode": "…", "date": "…", "accepted": true}]}
 
 ### Settings
 
+For the first rollout, save the 1C base URL with the exchange switched off. Once 1C has set its
+start date, open **Settings > 1C exchange > Preview First Sync**. An administrator can review
+the proposed changes and sync issues. The preview pulls from 1C into an in-memory copy and does
+not send punches or adjustments. Create a fresh backup in **System Health** before enabling the
+exchange. The live sync reads fresh data from 1C, so run the preview again if the source data changes.
+
 Settings page, tab «1C exchange» (Admin only). Stored in `AdministrationSettings`:
 
 | Field | Meaning |
@@ -249,7 +258,7 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
   are identical to what 1C sends are kept, other records inside are deleted, records crossing the edge keep only
   their part outside the window, and the rest of what 1C sends is added. Vacation days of a cut record are
   recalculated with Punch's working days.
-- **Holidays:** a new date is created as «უქმე დღე»; an existing one keeps its name and kiosk design and is made
+- **Holidays:** a new date reuses a matching earlier year's name when available; an existing one keeps its name and kiosk design and is made
   active; a holiday inside the range that 1C no longer lists is deleted.
 
 ### Push rules
@@ -263,7 +272,10 @@ Switching the exchange on, or «Sync now», wakes the worker at once.
 - **Deletion:** a stored state with an accepted payload whose punch (or adjustment) is gone, or no longer
   qualifies, is sent again from that payload with `deleted: true` (adjustments with 0 hours). An accepted deletion
   removes the state. Adjustment days that are closed or before the start date are left alone.
-- **Rejections:** unchanged punches and permanently rejected adjustments stay suppressed. Adjustments rejected
+- **Schedule changes:** when 1C adds or changes a schedule, Punch resends punches for that employee and day
+  using their original IDs. For overnight shifts, this includes next-day Out punches before the shift cutoff.
+  Schedule-triggered resends stay pending until 1C accepts them.
+- **Rejections:** unchanged punches without a pending schedule resend and permanently rejected adjustments stay suppressed. Adjustments rejected
   as `no_schedule`, `period_locked`, `write_failed` or `unknown_employee` are retried on the next run while
   their day is open, including deletions. Items 1C did not answer are also sent on the next run.
 

@@ -7,29 +7,25 @@ namespace PunchServer.Tests;
 public class VarianceCalculatorTests
 {
     [Theory]
-    [InlineData("In", 61, "LateComing")]
-    [InlineData("In", -61, "Overtime")]
-    [InlineData("Out", 61, "Overtime")]
-    [InlineData("Out", -61, "LateComing")]
-    public void BuildSuggestedAdjustmentType_ReturnsExpectedType(string punchType, int differenceMinutes, string expected)
+    [InlineData("In", -61, null)]
+    [InlineData("Out", 61, null)]
+    [InlineData("In", 29.9, null)]
+    [InlineData("Out", -29, null)]
+    [InlineData("In", 30, 1)]
+    [InlineData("In", 31, 1)]
+    [InlineData("Out", -31, 1)]
+    [InlineData("In", 60, 1)]
+    [InlineData("In", 61, 1)]
+    [InlineData("In", 89, 1)]
+    [InlineData("In", 90, 2)]
+    [InlineData("In", 93, 2)]
+    [InlineData("In", 144, 2)]
+    [InlineData("In", 150, 3)]
+    [InlineData("Out", -119, 2)]
+    [InlineData("Out", -999, 15)]
+    public void SuggestLateComingHours_RoundsAtHalfHourBoundaries(string punchType, double differenceMinutes, int? expected)
     {
-        var actual = VarianceCalculator.BuildSuggestedAdjustmentType(punchType, differenceMinutes);
-
-        Assert.Equal(expected, actual);
-    }
-
-    [Theory]
-    [InlineData(59, "Overtime", 1)]
-    [InlineData(60, "Overtime", 1)]
-    [InlineData(119, "Overtime", 1)]
-    [InlineData(120, "Overtime", 2)]
-    [InlineData(999, "Overtime", 9)]
-    [InlineData(999, "LateComing", 15)]
-    public void BuildSuggestedAdjustmentHours_RoundsDownAndClamps(int differenceMinutes, string adjustmentType, int expected)
-    {
-        var actual = VarianceCalculator.BuildSuggestedAdjustmentHours(differenceMinutes, adjustmentType);
-
-        Assert.Equal(expected, actual);
+        Assert.Equal(expected, VarianceCalculator.SuggestLateComingHours(punchType, differenceMinutes));
     }
 
     [Fact]

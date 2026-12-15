@@ -3586,7 +3586,8 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
                 (OneCExchangeState.IsAdjustmentDateLocked(_repo, date) ||
                  (adjustmentId.HasValue && _repo.GetHourAdjustmentById(adjustmentId.Value) is HourAdjustment existingAdjustment &&
                   OneCExchangeState.IsAdjustmentDateLocked(_repo, existingAdjustment.Date))))
-                return Conflict(OneCExchangeState.PayrollLockedMessage);
+                return OneCExchangeState.ShowPayrollLockedPopup(this,
+                    RedirectToAction("Calendar", new { employeeId, month = date.Month, year = date.Year }));
 
             foreach (var selectedEmployeeId in selectedEmployeeIds)
             {
@@ -3698,7 +3699,8 @@ private List<MissingPunchSuggestion> BuildMissingPunchSuggestions(
 
             var employee = _repo.GetEmployees().FirstOrDefault(e => e.Id == adjustment.EmployeeId);
             if (OneCExchangeState.IsAdjustmentDateLocked(_repo, adjustment.Date))
-                return Conflict(OneCExchangeState.PayrollLockedMessage);
+                return OneCExchangeState.ShowPayrollLockedPopup(this,
+                    RedirectToAction("Calendar", new { employeeId, month = date.Month, year = date.Year }));
 
             _repo.DeleteHourAdjustment(adjustmentId);
 

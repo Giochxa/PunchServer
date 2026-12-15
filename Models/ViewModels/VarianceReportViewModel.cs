@@ -6,7 +6,7 @@ namespace PunchServerMVC.Models.ViewModels
     public class VarianceReportViewModel
     {
         public string MonthValue { get; set; } = string.Empty;
-        public int ThresholdMinutes { get; set; } = 60;
+        public int ThresholdMinutes { get; set; } = 30;
         public string DisplayMode { get; set; } = "all";
         public string ResolutionFilter { get; set; } = "all";
         public string? PayType { get; set; }
@@ -49,7 +49,7 @@ namespace PunchServerMVC.Models.ViewModels
         public string? AppliedAdjustmentType { get; set; }
         public string? AppliedAdjustmentNote { get; set; }
         public string SuggestedAdjustmentType { get; set; } = "Overtime";
-        public int SuggestedAdjustmentHours { get; set; } = 1;
+        public int? SuggestedAdjustmentHours { get; set; }
         public bool ExceedsThreshold { get; set; }
         public string ResolutionStatus { get; set; } = string.Empty;
         public string ResolutionNote { get; set; } = string.Empty;
