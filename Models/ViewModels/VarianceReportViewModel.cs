@@ -7,14 +7,16 @@ namespace PunchServerMVC.Models.ViewModels
     {
         public string MonthValue { get; set; } = string.Empty;
         public int ThresholdMinutes { get; set; } = 30;
-        public string DisplayMode { get; set; } = "all";
+        public string DisplayMode { get; set; } = "threshold";
         public string ResolutionFilter { get; set; } = "all";
         public string? PayType { get; set; }
         public int? OrganisationId { get; set; }
-        public int? DepartmentId { get; set; }
+        public int[] DepartmentIds { get; set; } = Array.Empty<int>();
+        public int[] SubDepartmentIds { get; set; } = Array.Empty<int>();
         public int? EmployeeId { get; set; }
         public List<Organisation> Organisations { get; set; } = new();
         public List<Department> Departments { get; set; } = new();
+        public List<SubDepartment> SubDepartments { get; set; } = new();
         public List<Employee> Employees { get; set; } = new();
         public List<DateTime> Days { get; set; } = new();
         public List<VarianceReportRow> Rows { get; set; } = new();

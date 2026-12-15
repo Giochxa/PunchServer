@@ -161,6 +161,35 @@ public class VarianceCalculatorTests
         Assert.Equal("HourAdjustment", result.PunchIn.ResolutionStatus);
     }
 
+    [Theory]
+    [InlineData("In", 31, "latecoming")]
+    [InlineData("Out", -31, "latecoming")]
+    [InlineData("In", -31, "overtime")]
+    [InlineData("Out", 31, "overtime")]
+    public void DirectionalThreshold_FiltersByPunchDirectionAndStatus(string type, int minutes, string mode)
+    {
+        var cell = new VarianceReportCell
+        {
+            PunchTime = new DateTime(2026, 6, 1, 9, 0, 0),
+            PunchType = type,
+            DifferenceMinutes = minutes,
+            RawDifferenceMinutes = minutes,
+            ExceedsThreshold = true
+        };
+        var other = mode == "latecoming" ? "overtime" : "latecoming";
+        Assert.True(VarianceCalculator.ShouldIncludeCell(cell, "unresolved", mode));
+        Assert.False(VarianceCalculator.ShouldIncludeCell(cell, "all", other));
+        Assert.False(VarianceCalculator.ShouldIncludeCell(cell, "adjusted", mode));
+
+        cell.ExceedsThreshold = false;
+        Assert.False(VarianceCalculator.ShouldIncludeCell(cell, "all", mode));
+        Assert.True(VarianceCalculator.ShouldIncludeCell(cell, "all", "all"));
+        cell.AppliedAdjustmentHours = 1;
+        cell.DifferenceMinutes = 0;
+        Assert.True(VarianceCalculator.ShouldIncludeCell(cell, "adjusted", mode));
+        Assert.False(VarianceCalculator.ShouldIncludeCell(cell, "adjusted", other));
+    }
+
     [Fact]
     public void ShouldIncludeCell_UnresolvedFilterIncludesThresholdCellWithoutResolution()
     {

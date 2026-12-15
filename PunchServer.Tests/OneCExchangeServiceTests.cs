@@ -386,6 +386,7 @@ public sealed class OneCExchangeServiceTests : IDisposable
         var current = Assert.Single(_repo.GetHolidays(), h => h.Date.Year == 2027);
         Assert.NotEqual(previous.Id, current.Id);
         Assert.Equal(previous.Name, current.Name);
+        Assert.Equal(previous.Id, current.KioskDesignSourceId);
         Assert.Equal(previous.KioskNoteActive, current.KioskNoteActive);
         Assert.Equal(previous.KioskIdleNote, current.KioskIdleNote);
         Assert.Equal(previous.KioskIdleSubText, current.KioskIdleSubText);

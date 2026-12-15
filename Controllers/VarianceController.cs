@@ -38,15 +38,14 @@ namespace PunchServerMVC.Controllers
             string? resolutionFilter,
             string? payType,
             int? organisationId,
-            int? departmentId,
+            int[] departmentId,
+            int[] subDepartmentId,
             int? employeeId)
         {
             var monthStart = ParseMonth(monthValue) ?? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
             var monthEnd = new DateTime(monthStart.Year, monthStart.Month, DateTime.DaysInMonth(monthStart.Year, monthStart.Month));
             var threshold = GetRememberedThreshold(thresholdMinutes);
-            var normalizedDisplayMode = string.Equals(displayMode, "threshold", StringComparison.OrdinalIgnoreCase)
-                ? "threshold"
-                : "all";
+            var normalizedDisplayMode = GetRememberedDisplayMode(displayMode);
             var normalizedResolutionFilter = resolutionFilter switch
             {
                 "ok" => "ok",
@@ -54,7 +53,7 @@ namespace PunchServerMVC.Controllers
                 "unresolved" => "unresolved",
                 _ => "all"
             };
-            var normalizedPayType = NormalizePayTypeFilter(payType);
+            var normalizedPayType = GetRememberedPayType(payType);
 
             var accessibleEmployees = await _userAccessService.GetAccessibleEmployeesAsync(User);
             var employeeQuery = accessibleEmployees
@@ -64,8 +63,10 @@ namespace PunchServerMVC.Controllers
 
             if (organisationId.HasValue)
                 employeeQuery = employeeQuery.Where(e => e.OrganisationId == organisationId.Value);
-            if (departmentId.HasValue)
-                employeeQuery = employeeQuery.Where(e => e.DepartmentId == departmentId.Value);
+            if (departmentId.Length > 0)
+                employeeQuery = employeeQuery.Where(e => e.DepartmentId.HasValue && departmentId.Contains(e.DepartmentId.Value));
+            if (subDepartmentId.Length > 0)
+                employeeQuery = employeeQuery.Where(e => e.SubDepartmentId.HasValue && subDepartmentId.Contains(e.SubDepartmentId.Value));
             if (!string.IsNullOrWhiteSpace(normalizedPayType))
                 employeeQuery = employeeQuery.Where(e => string.Equals(NormalizeEmployeePayType(e), normalizedPayType, StringComparison.OrdinalIgnoreCase));
             var employees = employeeQuery
@@ -116,12 +117,12 @@ namespace PunchServerMVC.Controllers
                     .ToList()
             }).ToList();
 
-            if (normalizedDisplayMode == "threshold")
+            if (normalizedDisplayMode != "all")
             {
                 rows = rows
                     .Where(row => row.Days.Any(day =>
-                        ShouldIncludeCell(day.PunchIn, normalizedResolutionFilter) ||
-                        ShouldIncludeCell(day.PunchOut, normalizedResolutionFilter)))
+                        VarianceCalculator.ShouldIncludeCell(day.PunchIn, normalizedResolutionFilter, normalizedDisplayMode) ||
+                        VarianceCalculator.ShouldIncludeCell(day.PunchOut, normalizedResolutionFilter, normalizedDisplayMode)))
                     .ToList();
 
                 for (var index = 0; index < rows.Count; index++)
@@ -129,7 +130,7 @@ namespace PunchServerMVC.Controllers
             }
 
             var visibleEmployeeIds = rows.Select(row => row.EmployeeId).ToHashSet();
-            var employeeOptions = normalizedDisplayMode == "threshold"
+            var employeeOptions = normalizedDisplayMode != "all"
                 ? accessibleEmployees.Where(e => visibleEmployeeIds.Contains(e.Id)).OrderBy(e => e.FullName).ToList()
                 : accessibleEmployees.OrderBy(e => e.FullName).ToList();
 
@@ -147,10 +148,15 @@ namespace PunchServerMVC.Controllers
                 ResolutionFilter = normalizedResolutionFilter,
                 PayType = normalizedPayType,
                 OrganisationId = organisationId,
-                DepartmentId = departmentId,
+                DepartmentIds = departmentId,
+                SubDepartmentIds = subDepartmentId,
                 EmployeeId = employeeId,
                 Organisations = _repo.GetOrganisations().OrderBy(o => o.Name).ToList(),
                 Departments = departments.OrderBy(d => d.Name).ToList(),
+                SubDepartments = _repo.GetSubDepartments()
+                    .Where(s => s.DepartmentId.HasValue ? departmentById.ContainsKey(s.DepartmentId.Value)
+                        : accessibleEmployees.Any(e => e.SubDepartmentId == s.Id))
+                    .OrderBy(s => s.Name).ToList(),
                 Employees = employeeOptions,
                 Days = days,
                 Rows = rows
@@ -159,9 +165,21 @@ namespace PunchServerMVC.Controllers
             return View(vm);
         }
 
-        private static bool ShouldIncludeCell(VarianceReportCell cell, string resolutionFilter)
+        private string GetRememberedDisplayMode(string? requested)
         {
-            return VarianceCalculator.ShouldIncludeCell(cell, resolutionFilter);
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var key = $"PunchServer.VarianceDisplayMode.{userId}";
+            var saved = string.IsNullOrEmpty(userId) ? null : Request.Cookies[key];
+            var mode = (requested ?? saved)?.ToLowerInvariant() switch
+            {
+                "all" => "all",
+                "latecoming" => "latecoming",
+                "overtime" => "overtime",
+                _ => "threshold"
+            };
+            if (!string.IsNullOrEmpty(userId) && requested != null && mode != saved)
+                Response.Cookies.Append(key, mode, VarianceCookieOptions());
+            return mode;
         }
 
         [HttpPost]
@@ -181,7 +199,8 @@ namespace PunchServerMVC.Controllers
             string? resolutionFilter,
             string? payType,
             int? organisationId,
-            int? departmentId,
+            int[] departmentId,
+            int[] subDepartmentId,
             int? employeeIdFilter)
         {
             if (!await _userAccessService.CanAccessEmployeeAsync(User, employeeId))
@@ -193,7 +212,7 @@ namespace PunchServerMVC.Controllers
                 var deleteAdjustmentDate = adjustmentDate?.Date ?? date.Date;
                 if (OneCExchangeState.IsAdjustmentDateLocked(_repo, deleteAdjustmentDate))
                     return OneCExchangeState.ShowPayrollLockedPopup(this,
-                        RedirectToAction(nameof(Index), new { monthValue, thresholdMinutes, displayMode, resolutionFilter, payType, organisationId, departmentId, employeeId = employeeIdFilter }));
+                        RedirectToAction(nameof(Index), new { monthValue, thresholdMinutes, displayMode, resolutionFilter, payType, organisationId, departmentId, subDepartmentId, employeeId = employeeIdFilter }));
 
                 var adjustment = _repo.GetHourAdjustment(employeeId, deleteAdjustmentDate);
                 if (adjustment != null)
@@ -225,6 +244,7 @@ namespace PunchServerMVC.Controllers
                     payType,
                     organisationId,
                     departmentId,
+                    subDepartmentId,
                     employeeId = employeeIdFilter
                 });
             }
@@ -244,6 +264,7 @@ namespace PunchServerMVC.Controllers
                     payType,
                     organisationId,
                     departmentId,
+                    subDepartmentId,
                     employeeId = employeeIdFilter
                 });
             }
@@ -270,6 +291,7 @@ namespace PunchServerMVC.Controllers
                         payType,
                         organisationId,
                         departmentId,
+                        subDepartmentId,
                         employeeId = employeeIdFilter
                     });
                 }
@@ -287,6 +309,7 @@ namespace PunchServerMVC.Controllers
                     payType,
                     organisationId,
                     departmentId,
+                    subDepartmentId,
                     employeeId = employeeIdFilter
                 });
             }
@@ -295,7 +318,7 @@ namespace PunchServerMVC.Controllers
             {
                 if (OneCExchangeState.IsAdjustmentDateLocked(_repo, effectiveAdjustmentDate))
                     return OneCExchangeState.ShowPayrollLockedPopup(this,
-                        RedirectToAction(nameof(Index), new { monthValue, thresholdMinutes, displayMode, resolutionFilter, payType, organisationId, departmentId, employeeId = employeeIdFilter }));
+                        RedirectToAction(nameof(Index), new { monthValue, thresholdMinutes, displayMode, resolutionFilter, payType, organisationId, departmentId, subDepartmentId, employeeId = employeeIdFilter }));
 
                 if (hours < 1)
                     return BadRequest("Enter the adjustment hours.");
@@ -354,6 +377,7 @@ namespace PunchServerMVC.Controllers
                 payType,
                 organisationId,
                 departmentId,
+                subDepartmentId,
                 employeeId = employeeIdFilter
             });
         }
@@ -549,6 +573,34 @@ namespace PunchServerMVC.Controllers
             };
         }
 
+        private string? GetRememberedPayType(string? payType)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return NormalizePayTypeFilter(payType);
+
+            var key = $"PunchServer.VariancePayType.{userId}";
+            // An empty query value explicitly selects all pay types.
+            if (!Request.Query.ContainsKey(nameof(payType)))
+                return NormalizePayTypeFilter(payType ?? Request.Cookies[key]);
+
+            var selected = NormalizePayTypeFilter(payType);
+            if (selected == null)
+                Response.Cookies.Delete(key);
+            else
+                Response.Cookies.Append(key, selected, VarianceCookieOptions());
+
+            return selected;
+        }
+
+        private CookieOptions VarianceCookieOptions() => new()
+        {
+            HttpOnly = true,
+            Secure = Request.IsHttps,
+            SameSite = SameSiteMode.Lax,
+            MaxAge = TimeSpan.FromDays(365)
+        };
+
         private int GetRememberedThreshold(int? requested)
         {
             const int defaultThreshold = 30;
@@ -560,13 +612,7 @@ namespace PunchServerMVC.Controllers
             if (requested is > 0)
             {
                 Response.Cookies.Append(key, requested.Value.ToString(CultureInfo.InvariantCulture),
-                    new CookieOptions
-                    {
-                        HttpOnly = true,
-                        Secure = Request.IsHttps,
-                        SameSite = SameSiteMode.Lax,
-                        MaxAge = TimeSpan.FromDays(365)
-                    });
+                    VarianceCookieOptions());
                 return requested.Value;
             }
 

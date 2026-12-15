@@ -446,10 +446,13 @@
   <data name="LateComing" xml:space="preserve"><value>დაგვიანება</value></data>
   <data name="DeleteHourAdjustmentConfirm" xml:space="preserve"><value>წავშალო საათების კორექტირება?</value></data>
   <data name="Variance" xml:space="preserve"><value>გადახრები</value></data>
+  <data name="VisibleFilters" xml:space="preserve"><value>ფილტრები</value></data>
   <data name="ThresholdMinutes" xml:space="preserve"><value>ზღვარი წუთებში</value></data>
   <data name="PunchIn" xml:space="preserve"><value>შემოსვლა</value></data>
   <data name="PunchOut" xml:space="preserve"><value>გასვლა</value></data>
   <data name="Show" xml:space="preserve"><value>ჩვენება</value></data>
+  <data name="LateComingThreshold" xml:space="preserve"><value>დაგვიანების ზღვარი</value></data>
+  <data name="OvertimeThreshold" xml:space="preserve"><value>ზეგანაკვეთურის ზღვარი</value></data>
   <data name="OnlyThreshold" xml:space="preserve"><value>მხოლოდ ზღვარი</value></data>
   <data name="ResolutionStatus" xml:space="preserve"><value>სტატუსი</value></data>
   <data name="Unresolved" xml:space="preserve"><value>მოუგვარებელი</value></data>
@@ -823,8 +826,8 @@
   <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>შვებულება მტკიცდება 1C-ში და შემდეგი სინქრონიზაციით გადმოვა.</value></data>
   <data name="OneCServerTimeZoneWarning" xml:space="preserve"><value>სერვერის დროის სარტყელია {0} და არა თბილისი. Punch და 1C დროს ადგილობრივი დროით ცვლიან, ამიტომ გაცვლის ჩართვამდე სერვერზე დააყენეთ თბილისის დროის სარტყელი.</value></data>
   <data name="CopyHolidayKioskDesignFrom" xml:space="preserve"><value>კიოსკის დიზაინის კოპირება</value></data>
-  <data name="SelectHolidayKioskDesign" xml:space="preserve"><value>აირჩიეთ წინა წლების უქმე დღე</value></data>
-  <data name="InvalidHolidayKioskDesignSource" xml:space="preserve"><value>აირჩიეთ წინა წლებში შენახული კიოსკის დიზაინი.</value></data>
+  <data name="SelectHolidayKioskDesign" xml:space="preserve"><value>აირჩიეთ წინა წლის უქმე დღე</value></data>
+  <data name="InvalidHolidayKioskDesignSource" xml:space="preserve"><value>აირჩიეთ წინა წელს შენახული კიოსკის დიზაინი.</value></data>
   <data name="OneCPreview.Title" xml:space="preserve"><value>1C სინქრონიზაციის წინასწარი ნახვა</value></data>
   <data name="OneCPreview.Launch" xml:space="preserve"><value>პირველი სინქრონიზაციის წინასწარი ნახვა</value></data>
   <data name="OneCPreview.Failed" xml:space="preserve"><value>წინასწარი ნახვა ვერ დასრულდა: {0}</value></data>

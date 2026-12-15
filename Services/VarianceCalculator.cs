@@ -8,14 +8,24 @@ namespace PunchServerMVC.Services
 {
     public static class VarianceCalculator
     {
-        public static bool ShouldIncludeCell(VarianceReportCell cell, string resolutionFilter)
+        public static bool ShouldIncludeCell(VarianceReportCell cell, string resolutionFilter, string displayMode = "threshold")
         {
             if (!cell.PunchTime.HasValue)
                 return false;
 
             var isAdjusted = string.Equals(cell.ResolutionStatus, "HourAdjustment", StringComparison.OrdinalIgnoreCase) ||
                              cell.AppliedAdjustmentHours.HasValue;
-            var matchesThreshold = cell.ExceedsThreshold || cell.HasResolution || cell.AppliedAdjustmentHours.HasValue;
+            // Keep resolved punches in their original category after an adjustment cancels the difference.
+            var difference = cell.RawDifferenceMinutes ?? cell.DifferenceMinutes;
+            var shortfall = cell.PunchType == "Out" ? -difference : difference;
+            var matchesThreshold = cell.ExceedsThreshold || cell.HasResolution || isAdjusted;
+            var matchesDisplay = displayMode switch
+            {
+                "all" => true,
+                "latecoming" => matchesThreshold && shortfall > 0,
+                "overtime" => matchesThreshold && shortfall < 0,
+                _ => matchesThreshold
+            };
             var matchesResolution = resolutionFilter switch
             {
                 "ok" => cell.IsOk,
@@ -24,7 +34,7 @@ namespace PunchServerMVC.Services
                 _ => true
             };
 
-            return matchesThreshold && matchesResolution;
+            return matchesDisplay && matchesResolution;
         }
 
         public static bool CanMarkOk(HourAdjustment? existingAdjustment, VarianceResolution? currentResolution)

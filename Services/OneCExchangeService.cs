@@ -987,9 +987,13 @@ namespace PunchServerMVC.Services
                         IsActive = true,
                         CreatedAt = DateTime.UtcNow
                     };
-                    var design = previousMatches.FirstOrDefault(HolidayKioskDesign.HasContent);
+                    var design = previousMatches.FirstOrDefault(h =>
+                        h.Date.Year == date.Year - 1 && HolidayKioskDesign.HasContent(h));
                     if (design != null)
+                    {
                         HolidayKioskDesign.Copy(design, newHoliday);
+                        newHoliday.KioskDesignSourceId = design.Id;
+                    }
 
                     _repo.AddHoliday(newHoliday);
                     created++;

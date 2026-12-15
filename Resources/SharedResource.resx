@@ -448,8 +448,11 @@
   <data name="Overtime" xml:space="preserve"><value>Overtime</value></data>
   <data name="LateComing" xml:space="preserve"><value>Late coming</value></data>
   <data name="DeleteHourAdjustmentConfirm" xml:space="preserve"><value>Delete hour adjustment?</value></data>
+  <data name="VisibleFilters" xml:space="preserve"><value>Filters</value></data>
   <data name="ThresholdMinutes" xml:space="preserve"><value>Threshold minutes</value></data>
   <data name="Show" xml:space="preserve"><value>Show</value></data>
+  <data name="LateComingThreshold" xml:space="preserve"><value>Late coming threshold</value></data>
+  <data name="OvertimeThreshold" xml:space="preserve"><value>Overtime threshold</value></data>
   <data name="OnlyThreshold" xml:space="preserve"><value>Only threshold</value></data>
   <data name="PunchIn" xml:space="preserve"><value>Punch In</value></data>
   <data name="PunchOut" xml:space="preserve"><value>Punch Out</value></data>
@@ -825,8 +828,8 @@
   <data name="OneCApproveLeaveIn1C" xml:space="preserve"><value>Leave is approved in 1C and arrives with the next sync.</value></data>
   <data name="OneCServerTimeZoneWarning" xml:space="preserve"><value>The server's time zone is {0}, not Tbilisi. Punch and 1C exchange times as local wall-clock time, so set the server to the Tbilisi time zone before switching the exchange on.</value></data>
   <data name="CopyHolidayKioskDesignFrom" xml:space="preserve"><value>Copy kiosk design from</value></data>
-  <data name="SelectHolidayKioskDesign" xml:space="preserve"><value>Select a holiday from a previous year</value></data>
-  <data name="InvalidHolidayKioskDesignSource" xml:space="preserve"><value>Select a saved kiosk design from an earlier year.</value></data>
+  <data name="SelectHolidayKioskDesign" xml:space="preserve"><value>Select a holiday from the previous year</value></data>
+  <data name="InvalidHolidayKioskDesignSource" xml:space="preserve"><value>Select a saved kiosk design from the previous year.</value></data>
   <data name="OneCPreview.Title" xml:space="preserve"><value>1C Sync Preview</value></data>
   <data name="OneCPreview.Launch" xml:space="preserve"><value>Preview First Sync</value></data>
   <data name="OneCPreview.Failed" xml:space="preserve"><value>Preview could not complete: {0}</value></data>

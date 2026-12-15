@@ -71,7 +71,8 @@
 </style>
 
 <div class="card mt-4">
-    <input type="hidden" name="kioskDesignSourceId" id="appliedKioskDesignSource" value="@ViewBag.KioskDesignSourceId" />
+    <input type="hidden" name="KioskDesignSourceId" id="appliedKioskDesignSource" value="@Model.KioskDesignSourceId" />
+    <input type="hidden" name="recopyKioskDesign" id="recopyHolidayKioskDesign" value="@((ViewBag.RecopyKioskDesign == true) ? "true" : "false")" />
     <input type="hidden" name="removeKioskImage" id="removeHolidayKioskImage" value="@((ViewBag.RemoveKioskImage == true) ? "true" : "false")" />
 
     <div class="card-header">
@@ -333,6 +334,7 @@
         const picker = document.getElementById('holidayKioskDesignSource');
         const copyButton = document.getElementById('applyHolidayKioskDesign');
         const appliedSource = document.getElementById('appliedKioskDesignSource');
+        const recopyDesign = document.getElementById('recopyHolidayKioskDesign');
         const removeImage = document.getElementById('removeHolidayKioskImage');
         const dateInput = getField('Date');
         const nameInput = getField('Name');
@@ -350,6 +352,7 @@
                     document.getElementById(field.dataset.colorCodeTarget).value = field.value;
             }
             appliedSource.value = source?.Id ?? '';
+            recopyDesign.value = source ? 'true' : 'false';
             removeImage.value = 'false';
             currentImageUrl = source?.Design.KioskIdleNoteImageUrl || '';
             imageInput.value = '';
@@ -359,15 +362,17 @@
         function refreshSources() {
             const year = dateInput.value.slice(0, 4);
             const earlier = sources.filter(source => year && source.Date.slice(0, 4) < year);
-            const eligible = earlier.filter(source => source.Design);
+            const eligible = earlier.filter(source => source.Design && Number(source.Date.slice(0, 4)) === Number(year) - 1);
             if (allowNameCopy)
                 nameInput.value = earlier.find(source => source.Date.slice(5) === dateInput.value.slice(5) &&
                     source.Name?.trim())?.Name.trim() || '';
             if (allowAutomaticCopy) {
                 const match = eligible.find(source => source.Date.slice(5) === dateInput.value.slice(5));
                 if (match || appliedSource.value) applyDesign(match);
-            } else if (appliedSource.value && !eligible.some(source => String(source.Id) === appliedSource.value)) {
+            } else if (appliedSource.value && recopyDesign.value === 'true' &&
+                       !eligible.some(source => String(source.Id) === appliedSource.value)) {
                 appliedSource.value = '';
+                recopyDesign.value = 'false';
                 currentImageUrl = removeImage.value === 'true' ? '' : initialImageUrl;
                 updateImage();
             }
@@ -382,15 +387,20 @@
 
         dateInput.addEventListener('change', refreshSources);
         nameInput.addEventListener('input', () => { allowNameCopy = false; });
-        picker.addEventListener('change', () => { copyButton.disabled = !picker.value; });
-        copyButton.addEventListener('click', () => {
+        function copySelectedDesign() {
             const source = sources.find(item => String(item.Id) === picker.value);
             if (!source) return;
             allowAutomaticCopy = false;
             applyDesign(source);
             if (allowNameCopy && source.Name?.trim())
                 nameInput.value = source.Name.trim();
+        }
+
+        picker.addEventListener('change', () => {
+            copyButton.disabled = !picker.value;
+            copySelectedDesign();
         });
+        copyButton.addEventListener('click', copySelectedDesign);
         imageInput.addEventListener('change', () => {
             allowAutomaticCopy = false;
             updateImage();

@@ -47,6 +47,7 @@ namespace PunchServerMVC.Models
         public string KioskSubTextColor { get; set; } = "#c1c1c1";
 
         public string? KioskIdleNoteImageUrl { get; set; }
+        public int? KioskDesignSourceId { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

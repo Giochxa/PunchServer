@@ -69,11 +69,11 @@ namespace PunchServerMVC.Controllers
         [ValidateAntiForgeryToken]
         [BlockedWhileOneCExchangeOn(FallbackController = "Settings", FallbackAction = "Index", FallbackActiveTab = "holidays")]
         public IActionResult Create(Holiday model, IFormFile? kioskIdleNoteImage,
-            int? kioskDesignSourceId = null, bool removeKioskImage = false)
+            bool removeKioskImage = false)
         {
             model.Date = model.Date.Date;
             NormalizeHolidayKioskFields(model);
-            SetKioskImageFromSource(model, null, kioskDesignSourceId, removeKioskImage);
+            SetKioskImageFromSource(model, null, removeKioskImage);
 
             if (_repo.GetHolidays().Any(h => h.Date.Date == model.Date.Date))
                 ModelState.AddModelError(nameof(Holiday.Date), _localizer["HolidayAlreadyExistsForThisDate"].Value);
@@ -99,7 +99,7 @@ namespace PunchServerMVC.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Edit(Holiday model, IFormFile? kioskIdleNoteImage, bool removeKioskImage = false,
-            int? kioskDesignSourceId = null)
+            bool recopyKioskDesign = false)
         {
             var holiday = _repo.GetHolidayById(model.Id);
             if (holiday == null)
@@ -117,7 +117,7 @@ namespace PunchServerMVC.Controllers
 
             model.Date = model.Date.Date;
             NormalizeHolidayKioskFields(model);
-            SetKioskImageFromSource(model, holiday.KioskIdleNoteImageUrl, kioskDesignSourceId, removeKioskImage);
+            SetKioskImageFromSource(model, holiday, removeKioskImage, recopyKioskDesign);
 
             if (_repo.GetHolidays().Any(h => h.Id != model.Id && h.Date.Date == model.Date.Date))
                 ModelState.AddModelError(nameof(Holiday.Date), _localizer["HolidayAlreadyExistsForThisDate"].Value);
@@ -131,6 +131,7 @@ namespace PunchServerMVC.Controllers
             holiday.Description = model.Description;
             holiday.IsActive = model.IsActive;
             HolidayKioskDesign.Copy(model, holiday);
+            holiday.KioskDesignSourceId = model.KioskDesignSourceId;
 
             if (kioskIdleNoteImage != null && kioskIdleNoteImage.Length > 0)
                 holiday.KioskIdleNoteImageUrl = SaveKioskImage(kioskIdleNoteImage);
@@ -287,18 +288,20 @@ namespace PunchServerMVC.Controllers
             return RedirectToAction("Index", "Settings", new { activeTab = "holidays", year = redirectYear });
         }
 
-        private void SetKioskImageFromSource(Holiday model, string? currentImage, int? sourceId, bool removeImage)
+        private void SetKioskImageFromSource(Holiday model, Holiday? current, bool removeImage, bool recopy = false)
         {
-            ViewBag.KioskDesignSourceId = sourceId;
+            ViewBag.RecopyKioskDesign = recopy;
             ViewBag.RemoveKioskImage = removeImage;
-            model.KioskIdleNoteImageUrl = currentImage;
-            if (sourceId.HasValue)
+            model.KioskIdleNoteImageUrl = current?.KioskIdleNoteImageUrl;
+            if (model.KioskDesignSourceId is int sourceId && (recopy || sourceId != current?.KioskDesignSourceId))
             {
-                var source = _repo.GetHolidayById(sourceId.Value);
-                if (source == null || source.Date.Year >= model.Date.Year || !HolidayKioskDesign.HasContent(source))
+                var source = _repo.GetHolidayById(sourceId);
+                if (source == null || source.Id == model.Id || source.Date.Year != model.Date.Year - 1 ||
+                    !HolidayKioskDesign.HasContent(source))
                 {
                     ModelState.AddModelError(string.Empty, _localizer["InvalidHolidayKioskDesignSource"].Value);
-                    ViewBag.KioskDesignSourceId = null;
+                    model.KioskDesignSourceId = current?.KioskDesignSourceId;
+                    ViewBag.RecopyKioskDesign = false;
                 }
                 else
                 {

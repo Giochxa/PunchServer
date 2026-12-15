@@ -123,7 +123,7 @@ Punch vacations of the matching type.
 
 - 1C has dates only.
 - **New date:** reuse the previous name for the same month and day or use «უქმე დღე» when no
-  match exists. Copy the most recent kiosk design for that date, if available. For moving holidays, select the earlier
+  match exists. Copy the previous year's kiosk design for that date, if available. For moving holidays, select the previous year's
   occurrence using **Copy kiosk design from** in Edit Holiday.
 - **Existing date:** keep its name and kiosk design (HR edits them in Punch).
 - **Date missing from the returned range:** delete the holiday.
