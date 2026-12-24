@@ -1,0 +1,9 @@
+@model PunchServerMVC.Services.PayrollReview
+<a class="dashboard-status @(!Model.Percent.HasValue ? "" : Model.Findings.Count > 0 ? "is-pending" : "is-ready")"
+   title="@L["ReadyEmployees"]: @Model.Ready / @Model.Employees"
+   asp-controller="Payroll" asp-action="Readiness" asp-route-month="@Model.From.ToString("yyyy-MM")">
+    <span class="dashboard-status-dot" aria-hidden="true"></span>
+    <span>@L["PayrollReadiness"]</span>
+    <strong>@(Model.Percent.HasValue ? $"{Model.Percent}%" : "-")</strong>
+    <span class="text-muted">(@Model.Ready/@Model.Employees)</span>
+</a>

@@ -156,6 +156,26 @@ Answer:
 - **Retry:** a rejected punch is retried only after it changes. Show rejections on the sync page.
 - **Closed month:** a punch there is accepted and stored, but 1C does not change its timesheet.
 
+### Monthly ReSync
+
+Admins can use Settings > 1C exchange > ReSync to 1C after a schedule was deleted and
+recreated between pulls. Select a month, optional organisation, department or employee,
+and punches and/or adjustments. Preview reads only GET /settings and local data.
+Confirmation queues an in-memory job; keep the service running. Refresh the page to
+check the latest 30 runs (including up to 20 rejection examples per run).
+
+The worker rereads settings and rebuilds the selection before posting. A changed
+fingerprint cancels a manual run. No schedule import, deletion messages or clearing
+of previous sync state occurs. Replays reuse punch IDs and employee/day adjustment
+keys, skip closed and pre-start dates, and include the following morning's Out for
+month-end overnight schedules. Adjustments use their recorded date. Missing timesheet
+numbers are skipped. Unconfirmed includes unanswered and unsent items on partial failure.
+Acceptance acknowledges storage; verify that 1C also reapplies the values to its timesheet.
+
+Optional nightly replay is off by default. With exchange enabled, the worker attempts
+both types once during 02:00-02:59 Tbilisi time for the current calendar month's open
+dates. There is no catch-up outside that hour. Use manual ReSync after a missed or failed run.
+
 ### POST /adjustments
 
 ```json

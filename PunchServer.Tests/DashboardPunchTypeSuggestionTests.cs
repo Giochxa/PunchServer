@@ -1,5 +1,4 @@
-using System.Reflection;
-using PunchServer.Controllers;
+using static PunchServerMVC.Services.PunchTypeReview;
 using PunchServerMVC.Models;
 
 namespace PunchServer.Tests;
@@ -22,6 +21,27 @@ public class DashboardPunchTypeSuggestionTests
 
         Assert.Equal("In", proposed[1].proposedType);
         Assert.Equal("Out", proposed[2].proposedType);
+    }
+
+    [Theory]
+    [InlineData(5, "Out")]
+    [InlineData(0, "In")]
+    public void DayShift_PairedEarlyExitUsesAdjustedMidpoint(int deduction, string expected)
+    {
+        var day = new DateTime(2026, 11, 12);
+        var schedule = new Schedule { EmployeeId = 82, ShiftStart = TimeSpan.FromHours(9), ShiftEnd = TimeSpan.FromHours(18) };
+        var punches = new List<Punch>
+        {
+            Punch(1, day.AddHours(8).AddMinutes(47), "In"),
+            Punch(2, day.AddHours(13).AddMinutes(23), "Out")
+        };
+        var adjustments = new Dictionary<(int, DateTime), HourAdjustment>
+        {
+            [(82, day)] = new HourAdjustment { EmployeeId = 82, Date = day, LateComingHours = deduction }
+        };
+        var proposed = BuildProposedTypeMap(schedule, punches, adjustments);
+        Assert.Equal("In", proposed[1].proposedType);
+        Assert.Equal(expected, proposed[2].proposedType);
     }
 
     [Fact]
@@ -111,14 +131,4 @@ public class DashboardPunchTypeSuggestionTests
         };
     }
 
-    private static Dictionary<int, (string proposedType, string reason)> BuildProposedTypeMap(
-        Schedule schedule,
-        List<Punch> punches,
-        Dictionary<(int EmployeeId, DateTime Date), HourAdjustment>? adjustments = null)
-    {
-        var method = typeof(HomeController).GetMethod("BuildProposedTypeMap", BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(method);
-
-        return (Dictionary<int, (string proposedType, string reason)>)method!.Invoke(null, new object?[] { schedule, punches, adjustments })!;
-    }
 }

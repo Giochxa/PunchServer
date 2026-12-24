@@ -382,6 +382,31 @@ namespace PunchServerMVC.Controllers
             });
         }
 
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<IActionResult> Bulk([FromBody] BulkVarianceRequest request,
+            [FromServices] Microsoft.Extensions.Localization.IStringLocalizer<PunchServer.SharedResource> localizer)
+        {
+            if (request == null || !ModelState.IsValid) return BadRequest(localizer["BulkInvalid"].Value);
+            var people = (await _userAccessService.GetAccessibleEmployeesAsync(User)).ToDictionary(e => e.Id, e => e.FullName);
+            BulkPlan plan = null!;
+            try
+            {
+                _repo.InTransaction(() => plan = new BulkVariance(_repo).Process(request, people));
+            }
+            catch (BulkConflict ex) { return Conflict(localizer[ex.Message].Value); }
+            if (request.Confirmation != null)
+            {
+                foreach (var row in plan.Changes)
+                    await _auditLogService.LogAsync(User, "BulkVariance", row.Cell.EmployeeId.ToString(), row.Employee,
+                        $"{row.Cell.Date:yyyy-MM-dd} {row.Cell.PunchType}: {request.Operation}, {request.Hours}h. Previous: {row.Resolution?.Status}");
+            }
+            return Json(new { plan.Fingerprint, rows = plan.Changes.Select(r => new {
+                r.Employee, date = r.Cell.Date.ToString("dd.MM.yyyy"), type = r.Cell.PunchType,
+                time = r.PunchTime.ToString("dd.MM HH:mm"), status = r.Resolution?.Status,
+                hours = r.Existing?.OvertimeHours ?? r.Existing?.LateComingHours
+            }) });
+        }
+
         private static DateTime? ParseMonth(string? monthValue)
         {
             if (string.IsNullOrWhiteSpace(monthValue) || monthValue.Length < 7)

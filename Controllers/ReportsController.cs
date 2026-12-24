@@ -367,58 +367,16 @@ namespace PunchServerMVC.Controllers
         private List<VacationReportRow> BuildVacationRows(List<Employee> employees, MonthlyPunchReportViewModel vm)
         {
             var departments = vm.Departments.ToDictionary(d => d.Id, d => d.Name);
-            var departmentsById = vm.Departments.ToDictionary(d => d.Id);
+            var calculator = new VacationReportCalculator(_repo, vm.Departments, vm.VacationFrom, vm.VacationTo);
             var reportYear = vm.VacationFrom.Year;
-            var vacationTypesById = _repo.GetVacationTypes().ToDictionary(v => v.Id);
-            var holidays = _repo.GetHolidaysInRange(vm.VacationFrom, vm.VacationTo).ToList();
             var oneCExchangeEnabled = _repo.GetAdministrationSettings().OneCExchangeEnabled;
 
             return employees.Select(employee =>
                 {
-                    var usedDays = _repo.GetVacations()
-                        .Where(v => v.EmployeeId == employee.Id && v.IsActive)
-                        .Where(v => !vacationTypesById.TryGetValue(v.VacationTypeId, out var type) || !type.DoesNotCountAsUsedVacations)
-                        .Select(v =>
-                        {
-                            var overlapStart = v.StartDate.Date < vm.VacationFrom.Date ? vm.VacationFrom.Date : v.StartDate.Date;
-                            var overlapEnd = v.EndDate.Date > vm.VacationTo.Date ? vm.VacationTo.Date : v.EndDate.Date;
-                            if (overlapEnd < overlapStart)
-                                return 0;
-
-                            if (v.VacationDays.HasValue && overlapStart == v.StartDate.Date && overlapEnd == v.EndDate.Date)
-                                return v.VacationDays.Value;
-
-                            return VacationDayCalculator.CalculateVacationDays(
-                                employee,
-                                vm.Departments,
-                                holidays,
-                                overlapStart,
-                                overlapEnd);
-                        })
-                        .Sum();
-
-                    var employmentStartYear = employee.EmploymentStartDate?.Year;
-                    var remainingVacationsFromYear = employee.RemainingVacationsFrom?.Year;
-                    var baseAnnualLimit =
-                        employee.VacationsPerYear ??
-                        (employee.DepartmentId.HasValue && departmentsById.TryGetValue(employee.DepartmentId.Value, out var department)
-                            ? department.VacationsPerYear
-                            : null) ??
-                        24;
-
-                    var annualLimit =
-                        remainingVacationsFromYear.HasValue &&
-                        remainingVacationsFromYear.Value == reportYear &&
-                        employee.RemainingVacations.HasValue
-                            ? employee.RemainingVacations.Value
-                            : employmentStartYear.HasValue &&
-                              employmentStartYear.Value == reportYear &&
-                              employee.RemainingVacations.HasValue
-                                ? employee.RemainingVacations.Value
-                            : baseAnnualLimit;
+                    var (usedDays, annualLimit, localRemaining) = calculator.Calculate(employee);
 
                     var remaining = OneCLeaveBalance.RemainingDays(employee, reportYear, oneCExchangeEnabled)
-                        ?? Math.Max(annualLimit - usedDays, 0);
+                        ?? localRemaining;
 
                     return new VacationReportRow
                     {

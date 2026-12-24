@@ -191,6 +191,29 @@ public class VarianceCalculatorTests
     }
 
     [Fact]
+    public void SelectAll_RespectsDirectionAndStatusAndSkipsManualAdjustments()
+    {
+        var cell = new VarianceReportCell { PunchTime = DateTime.Today.AddHours(10),
+            PunchType = "In", DifferenceMinutes = 60, ExceedsThreshold = true };
+        Assert.True(VarianceCalculator.CanSelectAll(cell, "all", "latecoming", false));
+        Assert.False(VarianceCalculator.CanSelectAll(cell, "all", "overtime", false));
+        Assert.False(VarianceCalculator.CanSelectAll(cell, "unresolved", "threshold", true));
+        cell.ResolutionStatus = "Ok";
+        Assert.True(VarianceCalculator.CanSelectAll(cell, "all", "threshold", false));
+        Assert.False(VarianceCalculator.CanSelectAll(cell, "unresolved", "threshold", false));
+        Assert.True(VarianceCalculator.CanSelectAll(cell, "ok", "threshold", false));
+        cell.ResolutionStatus = "";
+        cell.AppliedAdjustmentHours = 1;
+        cell.AppliedAdjustmentDate = DateTime.Today;
+        Assert.False(VarianceCalculator.CanSelectAll(cell, "all", "all", false));
+        Assert.False(VarianceCalculator.CanSelectAll(cell, "adjusted", "threshold", true));
+        cell.ResolutionStatus = "HourAdjustment";
+        Assert.True(VarianceCalculator.CanSelectAll(cell, "all", "threshold", true));
+        Assert.False(VarianceCalculator.CanSelectAll(cell, "ok", "threshold", true));
+        Assert.True(VarianceCalculator.CanSelectAll(cell, "adjusted", "threshold", true));
+    }
+
+    [Fact]
     public void ShouldIncludeCell_UnresolvedFilterIncludesThresholdCellWithoutResolution()
     {
         var cell = new VarianceReportCell

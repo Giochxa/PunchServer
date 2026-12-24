@@ -886,4 +886,56 @@
   <data name="OneCPreview.Summary" xml:space="preserve"><value>{0} records with differences</value></data>
   <data name="OneCPreview.DayUnit" xml:space="preserve"><value> day(s)</value></data>
   <data name="OneCPreview.RemoteDisabled" xml:space="preserve"><value>1C has not enabled the exchange. Check the start date in 1C.</value></data>
+  <data name="OneCResync" xml:space="preserve"><value>ReSync to 1C</value></data>
+  <data name="OneCResyncNightly" xml:space="preserve"><value>Nightly ReSync at 02:00 Tbilisi time (open dates in the current month)</value></data>
+  <data name="OneCResyncPunches" xml:space="preserve"><value>Punches</value></data>
+  <data name="OneCResyncConfirm" xml:space="preserve"><value>Confirm ReSync</value></data>
+  <data name="OneCResyncLocked" xml:space="preserve"><value>Payroll locked</value></data>
+  <data name="OneCResyncSkipped" xml:space="preserve"><value>Before start or missing timesheet number</value></data>
+  <data name="OneCResyncHistory" xml:space="preserve"><value>ReSync history</value></data>
+  <data name="OneCResyncActor" xml:space="preserve"><value>Initiated by</value></data>
+  <data name="OneCResyncAccepted" xml:space="preserve"><value>Accepted</value></data>
+  <data name="OneCResyncUnconfirmed" xml:space="preserve"><value>Unconfirmed</value></data>
+  <data name="OneCResyncAuto" xml:space="preserve"><value>Nightly</value></data>
+  <data name="OneCResyncIncomplete" xml:space="preserve"><value>Not finished</value></data>
+  <data name="OneCResyncFailed" xml:space="preserve"><value>ReSync failed. Check 1C connectivity and payroll settings.</value></data>
+  <data name="OneCResyncSelect" xml:space="preserve"><value>Choose a month and at least one record type.</value></data>
+  <data name="OneCResyncChanged" xml:space="preserve"><value>Data or settings changed. Preview again before sending.</value></data>
+  <data name="OneCResyncQueued" xml:space="preserve"><value>ReSync queued. Refresh to see the results in ReSync history.</value></data>
+  <data name="ClosedReview" xml:space="preserve"><value>Closed payroll attendance</value></data>
+  <data name="ClosedReviewFailed" xml:space="preserve"><value>Attendance check failed. The next sync will retry.</value></data>
+  <data name="AttendanceFindings" xml:space="preserve"><value>Attendance issues to review</value></data>
+  <data name="BuiltAt" xml:space="preserve"><value>Built at</value></data>
+  <data name="FirstRun" xml:space="preserve"><value>First run</value></data>
+  <data name="ReleaseHistory" xml:space="preserve"><value>Release history</value></data>
+  <data name="ReadyEmployees" xml:space="preserve"><value>Employees without issues</value></data>
+  <data name="PayrollReadiness" xml:space="preserve"><value>Payroll readiness</value></data>
+  <data name="MissingTimesheet" xml:space="preserve"><value>Missing timesheet number</value></data>
+  <data name="Rejected1C" xml:space="preserve"><value>Rejected by 1C</value></data>
+  <data name="EmployeeTimeline" xml:space="preserve"><value>Employee timeline</value></data>
+  <data name="TimelineEmpty" xml:space="preserve"><value>No activity for this month.</value></data>
+  <data name="SmartNotifications" xml:space="preserve"><value>Smart notifications</value></data>
+  <data name="SmartHour" xml:space="preserve"><value>Daily summary and reminder hour (Tbilisi, 0–23)</value></data>
+  <data name="SmartDay" xml:space="preserve"><value>Payroll reminder day of month (1–31)</value></data>
+  <data name="SmartMissing" xml:space="preserve"><value>Select recipients and configure the channel first.</value></data>
+  <data name="SyncAlert" xml:space="preserve"><value>1C sync failure and recovery</value></data>
+  <data name="NightlyAlert" xml:space="preserve"><value>Nightly ReSync failure and recovery</value></data>
+  <data name="PayrollAlert" xml:space="preserve"><value>Unresolved attendance before payroll</value></data>
+  <data name="AttendanceDigest" xml:space="preserve"><value>Previous day attendance summary</value></data>
+  <data name="BackupAlert" xml:space="preserve"><value>Backup failure and recovery</value></data>
+  <data name="Rollback" xml:space="preserve"><value>Rollback</value></data>
+  <data name="Upgrade" xml:space="preserve"><value>Upgrade</value></data>
+  <data name="DeploymentBackup" xml:space="preserve"><value>Pre-upgrade backup</value></data>
+  <data name="BackupVerified" xml:space="preserve"><value>Verified</value></data>
+  <data name="SelectAllUnresolved" xml:space="preserve"><value>Select all unresolved</value></data>
+  <data name="SelectAllResolved" xml:space="preserve"><value>Select all resolved</value></data>
+  <data name="BulkSelect" xml:space="preserve"><value>Select cells</value></data>
+  <data name="BulkOk" xml:space="preserve"><value>Mark as OK</value></data>
+  <data name="BulkUndo" xml:space="preserve"><value>Undo resolutions</value></data>
+  <data name="BulkInvalid" xml:space="preserve"><value>Select 1–100 eligible cells in one month and preview again.</value></data>
+  <data name="BulkLocked" xml:space="preserve"><value>Selection includes a closed payroll date.</value></data>
+  <data name="BulkUndoOnly" xml:space="preserve"><value>Only existing variance resolutions can be undone.</value></data>
+  <data name="BulkConflict" xml:space="preserve"><value>Existing resolution or adjustment detected. Only one adjustment per employee per day is allowed.</value></data>
+  <data name="PunchDecision" xml:space="preserve"><value>Punch request decision</value></data>
+  <data name="VacationDecision" xml:space="preserve"><value>Vacation request decision</value></data>
 </root>

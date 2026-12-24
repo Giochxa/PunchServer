@@ -50,7 +50,7 @@ namespace PunchServerMVC.Services
     }
 
     // One run of the 1C exchange (docs/1c-exchange.md): pull reference data from 1C, push punches and adjustments.
-    public class OneCExchangeService
+    public partial class OneCExchangeService
     {
         public const string NewHolidayName = "უქმე დღე"; // "უქმე დღე"
         private const string DeletedMarker = "deleted";
@@ -141,6 +141,14 @@ namespace PunchServerMVC.Services
                 {
                     await PushPunchesAsync(baseUrl, settings, status.StartDate.Value, status.LoadPhotos, summary, cancellationToken);
                     await PushAdjustmentsAsync(baseUrl, status.StartDate.Value, status.LockDate, summary, cancellationToken);
+                    try
+                    {
+                        new ClosedAttendanceReview(_repo).Refresh(status, TbilisiNow, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogError(ex, "Local closed payroll review failed after 1C sync.");
+                    }
                 }
 
                 result.Succeeded = true;
@@ -521,6 +529,8 @@ namespace PunchServerMVC.Services
             return byCode;
         }
 
+        internal (DateTime From, DateTime To)? ScheduleWindow { get; private set; }
+
         private void ReplaceSchedules(
             OneCSchedulesResponse response,
             Dictionary<string, int> syncedEmployees,
@@ -605,6 +615,7 @@ namespace PunchServerMVC.Services
                             s.EndDate.Date >= from.Value)
                 .ToList();
 
+            ScheduleWindow = (from.Value, to.Value);
             QueuePunchResendsForScheduleChanges(existing, wanted);
 
             var counts = ReplaceInWindow(
@@ -664,7 +675,7 @@ namespace PunchServerMVC.Services
                     foreach (var shift in day.Concat(previous).Where(s => s.ShiftEnd < s.ShiftStart))
                     {
                         var nextDay = (employeeId, day.Key.AddDays(1));
-                        var cutoff = shift.ShiftEnd + TimeSpan.FromTicks((shift.ShiftStart - shift.ShiftEnd).Ticks / 2);
+                        var cutoff = OvernightCutoff(shift);
                         if (!overnightCutoffs.TryGetValue(nextDay, out var current) || cutoff > current)
                             overnightCutoffs[nextDay] = cutoff;
                     }
@@ -1051,10 +1062,7 @@ namespace PunchServerMVC.Services
                 if (state != null && state.Hash == hash && !state.ScheduleResendPending)
                     continue;
 
-                if (loadPhotos && !(state?.PhotoSent == true && state.AcceptedPayload != null))
-                    payload.Photo = ReadPhoto(punch.ImageUrl);
-
-                outgoing.Add(new OutgoingPunch(punch.Id, payload, json, hash, false));
+                outgoing.Add(new OutgoingPunch(punch.Id, payload, json, hash, false, punch.ImageUrl));
             }
 
             foreach (var state in states.Values.Where(s => !currentIds.Contains(s.Id)))
@@ -1075,10 +1083,23 @@ namespace PunchServerMVC.Services
                 outgoing.Add(new OutgoingPunch(state.Id, payload, json, DeletedMarker, true));
             }
 
+            await SendPunchesAsync(baseUrl, loadPhotos, outgoing, states, summary, cancellationToken);
+        }
+
+        private async Task SendPunchesAsync(string baseUrl, bool loadPhotos, List<OutgoingPunch> outgoing,
+            Dictionary<int, OneCPunchSyncState> states, List<string> summary, CancellationToken cancellationToken,
+            OneCResyncRun? run = null)
+        {
             int accepted = 0, rejected = 0, deletedSent = 0, unanswered = 0;
             var batchSize = loadPhotos ? Math.Min(_options.BatchSize, _options.PhotoBatchSize) : _options.BatchSize;
             foreach (var batch in outgoing.Chunk(Math.Max(1, batchSize)))
             {
+                if (loadPhotos)
+                {
+                    foreach (var item in batch)
+                        if (!item.IsDeletion && (!states.TryGetValue(item.Id, out var state) || !state.PhotoSent || state.AcceptedPayload == null))
+                            item.Payload.Photo = ReadPhoto(item.ImageUrl);
+                }
                 var response = await PostAsync<OneCPunchesRequest, OneCPunchesResponse>(
                     baseUrl,
                     "punches",
@@ -1100,6 +1121,7 @@ namespace PunchServerMVC.Services
 
                     states.TryGetValue(item.Id, out var previous);
                     var isAccepted = answer.Accepted == true;
+                    run?.Record(isAccepted, $"#{item.Id}", answer.Reason);
 
                     if (item.IsDeletion)
                     {
@@ -1130,6 +1152,7 @@ namespace PunchServerMVC.Services
                         AcceptedPayload = isAccepted ? item.Json : previous?.AcceptedPayload
                     });
                 }
+                foreach (var item in batch) item.Payload.Photo = null;
             }
 
             summary.Add($"punches: {outgoing.Count - outgoing.Count(o => o.IsDeletion)} sent, {deletedSent} deletions sent, {accepted} accepted, {rejected} rejected{(unanswered > 0 ? $", {unanswered} unanswered" : string.Empty)}");
@@ -1211,20 +1234,11 @@ namespace PunchServerMVC.Services
 
                 var key = AdjustmentKey(adjustment.EmployeeId, date);
                 currentKeys.Add(key);
-                var payload = new OneCAdjustmentPayload
-                {
-                    EmployeeCode = employeeCode,
-                    Date = OneCTime.FormatDate(date),
-                    OvertimeHours = adjustment.OvertimeHours ?? 0,
-                    LateHours = adjustment.LateComingHours ?? 0,
-                    Deleted = false
-                };
-                var json = Serialize(payload);
-                var hash = Hash(json);
-                if (states.TryGetValue(key, out var state) && state.Hash == hash && !ShouldRetryAdjustment(state))
+                var item = BuildAdjustment(adjustment, employeeCode);
+                if (states.TryGetValue(key, out var state) && state.Hash == item.Hash && !ShouldRetryAdjustment(state))
                     continue;
 
-                outgoing.Add(new OutgoingAdjustment(key, adjustment.EmployeeId, date, payload, json, hash, false));
+                outgoing.Add(item);
             }
 
             foreach (var state in states.Values.Where(s => !currentKeys.Contains(s.Id)))
@@ -1246,6 +1260,29 @@ namespace PunchServerMVC.Services
                 outgoing.Add(new OutgoingAdjustment(state.Id, state.EmployeeId, state.Date.Date, payload, Serialize(payload), DeletedMarker, true));
             }
 
+            await SendAdjustmentsAsync(baseUrl, outgoing, states, summary, cancellationToken);
+        }
+
+        private static OutgoingAdjustment BuildAdjustment(HourAdjustment adjustment, string employeeCode)
+        {
+            var date = adjustment.Date.Date;
+            var payload = new OneCAdjustmentPayload
+            {
+                EmployeeCode = employeeCode,
+                Date = OneCTime.FormatDate(date),
+                OvertimeHours = adjustment.OvertimeHours ?? 0,
+                LateHours = adjustment.LateComingHours ?? 0,
+                Deleted = false
+            };
+            var json = Serialize(payload);
+            return new OutgoingAdjustment(AdjustmentKey(adjustment.EmployeeId, date), adjustment.EmployeeId,
+                date, payload, json, Hash(json), false);
+        }
+
+        private async Task SendAdjustmentsAsync(string baseUrl, List<OutgoingAdjustment> outgoing,
+            Dictionary<string, OneCAdjustmentSyncState> states, List<string> summary, CancellationToken cancellationToken,
+            OneCResyncRun? run = null)
+        {
             int accepted = 0, rejected = 0, deletedSent = 0, unanswered = 0;
             foreach (var batch in outgoing.Chunk(Math.Max(1, _options.BatchSize)))
             {
@@ -1270,6 +1307,7 @@ namespace PunchServerMVC.Services
 
                     states.TryGetValue(item.Key, out var previous);
                     var isAccepted = answer.Accepted == true;
+                    run?.Record(isAccepted, item.Key, answer.Reason);
 
                     if (item.IsDeletion)
                     {
@@ -1310,7 +1348,7 @@ namespace PunchServerMVC.Services
             return $"{employeeId}|{OneCTime.FormatDate(date)}";
         }
 
-        private sealed record OutgoingPunch(int Id, OneCPunchPayload Payload, string Json, string Hash, bool IsDeletion);
+        private sealed record OutgoingPunch(int Id, OneCPunchPayload Payload, string Json, string Hash, bool IsDeletion, string? ImageUrl = null);
 
         private static bool ShouldRetryAdjustment(OneCAdjustmentSyncState state) =>
             !state.Accepted && state.Reason is "no_schedule" or "period_locked" or "write_failed" or "unknown_employee";

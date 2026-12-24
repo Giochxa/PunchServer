@@ -88,6 +88,7 @@ namespace PunchServerMVC.Controllers
             var vm = new SettingsIndexViewModel
             {
                 ActiveTab = string.IsNullOrWhiteSpace(activeTab) ? "holidays" : activeTab,
+                Smart = activeTab == "communications" ? _repo.GetSmartSettings() : new(),
                 SelectedYear = selectedYear,
                 AvailableHolidayYears = _repo.GetHolidays()
                     .Select(h => h.Date.Year)
@@ -168,6 +169,7 @@ namespace PunchServerMVC.Controllers
 
             var switchedOn = input.OneCExchangeEnabled && !settings.OneCExchangeEnabled;
             settings.OneCExchangeEnabled = input.OneCExchangeEnabled;
+            settings.OneCNightlyResync = input.OneCNightlyResync;
             settings.OneCBaseUrl = string.IsNullOrEmpty(baseUrl) ? null : baseUrl;
             settings.OneCSyncIntervalMinutes = input.OneCSyncIntervalMinutes >= 1 ? input.OneCSyncIntervalMinutes : 15;
             settings.OneCPhotoBaseUrl = string.IsNullOrEmpty(photoBaseUrl) ? null : photoBaseUrl;
@@ -222,6 +224,88 @@ namespace PunchServerMVC.Controllers
             using var client = clientFactory.CreateClient(OneCExchangeWorker.HttpClientName);
             var preview = await OneCExchangePreview.RunAsync(_repo, client, logger, HttpContext.RequestAborted);
             return View(preview);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = AuthRoles.Admin)]
+        public async System.Threading.Tasks.Task<IActionResult> PreviewOneCResync(
+            OneCResyncFilter filter,
+            [FromServices] System.Net.Http.IHttpClientFactory clients,
+            [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration,
+            [FromServices] Microsoft.Extensions.Logging.ILogger<SettingsController> logger)
+        {
+            if (!ModelState.IsValid || (!filter.Punches && !filter.Adjustments))
+                return BadRequest(_localizer["OneCResyncSelect"].Value);
+            if (_oneCExchangeCoordinator.IsRunning)
+                return Conflict(_localizer["OneCSyncAlreadyRunning"].Value);
+            using var client = clients.CreateClient(OneCExchangeWorker.HttpClientName);
+            var service = new OneCExchangeService(_repo, client, OneCExchangeWorker.BuildOptions(_env, configuration), logger);
+            try
+            {
+                var (counts, fingerprint) = await service.PreviewResyncAsync(filter, HttpContext.RequestAborted);
+                return Json(new { counts.Employees, counts.Punches, counts.Adjustments, counts.Locked, counts.Skipped, fingerprint });
+            }
+            catch (Exception ex) when (!HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                Microsoft.Extensions.Logging.LoggerExtensions.LogError(logger, ex, "1C ReSync preview failed");
+                return BadRequest(_localizer["OneCResyncFailed"].Value);
+            }
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = AuthRoles.Admin)]
+        public IActionResult ConfirmOneCResync(OneCResyncFilter filter, string confirmation)
+        {
+            if (!_repo.GetAdministrationSettings().OneCExchangeEnabled)
+                TempData["Error"] = _localizer["OneCExchangeDisabledCannotSync"].Value;
+            else if (!ModelState.IsValid || string.IsNullOrWhiteSpace(confirmation) || (!filter.Punches && !filter.Adjustments))
+                TempData["Error"] = _localizer["OneCResyncSelect"].Value;
+            else if (!_oneCExchangeCoordinator.QueueResync(filter, User.Identity?.Name ?? "Admin", confirmation))
+                TempData["Error"] = _localizer["OneCSyncAlreadyRunning"].Value;
+            else
+                TempData["Success"] = _localizer["OneCResyncQueued"].Value;
+            return RedirectToAction(nameof(Index), new { activeTab = "onec" });
+        }
+
+        [HttpGet, Authorize(Roles = AuthRoles.Admin)]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public IActionResult ClosedAttendance(string month)
+        {
+            var status = _repo.GetOneCSyncStatus();
+            var check = status.AttendanceCheck;
+            if (check == null || check.Failed || check.From != status.StartDate?.Date ||
+                check.Through > status.LockDate?.Date || !status.LockDate.HasValue ||
+                !DateTime.TryParseExact(month, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var first) || !check.MonthlyCounts.ContainsKey(month))
+                return NotFound();
+            return View(new ClosedAttendanceReview(_repo).ReadMonth(check, first, OneCExchangeService.TbilisiNow));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = AuthRoles.Admin)]
+        public IActionResult SaveSmartNotifications(SmartSettings input)
+        {
+            var target = RedirectToAction(nameof(Index), new { activeTab = "communications" });
+            var settings = _repo.GetAdministrationSettings();
+            var allowedChats = KioskTelegramSender.GetChatIds(settings).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var allowedPeople = _repo.GetEmployees().Where(e => e.IsActive && !string.IsNullOrWhiteSpace(e.Email))
+                .Select(e => e.Id).ToHashSet();
+            if (!ModelState.IsValid || input.SendHour is < 0 or > 23 || input.ReminderDay is < 1 or > 31 ||
+                !input.Rules.Select(r => r.Kind).SequenceEqual(SmartSettings.Kinds))
+                return BadRequest();
+            foreach (var rule in input.Rules)
+            {
+                rule.EmployeeIds = rule.EmployeeIds.Where(allowedPeople.Contains).Distinct().ToList();
+                rule.ChatIds = rule.ChatIds.Where(allowedChats.Contains).Distinct().ToList();
+                if (rule.Enabled && ((rule.EmployeeIds.Count == 0 && rule.ChatIds.Count == 0) ||
+                    (rule.EmployeeIds.Count > 0 && !KioskMailSender.MailSettingsAreUsable(settings)) ||
+                    (rule.ChatIds.Count > 0 && !KioskTelegramSender.TelegramSettingsAreUsable(settings))))
+                {
+                    TempData["Error"] = _localizer["SmartMissing"].Value + " " + _localizer[rule.Kind].Value;
+                    return target;
+                }
+            }
+            input.Id = 1;
+            _repo.SaveSmartSettings(input);
+            TempData["Success"] = _localizer["CommunicationsSettingsSavedSuccessfully"].Value;
+            return target;
         }
 
         private void FillOneCExchange(SettingsIndexViewModel vm)
@@ -882,7 +966,8 @@ namespace PunchServerMVC.Controllers
             var drive = new DriveInfo(Path.GetPathRoot(_env.ContentRootPath) ?? _env.ContentRootPath);
             var recipients = KioskMailSender.GetRecipientEmails(_repo, settings);
             var serverUptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
-            var startupLogs = _repo.GetAppStartupLogs(10).ToList();
+            var allStarts = _repo.GetAppStartupLogs(int.MaxValue).ToList();
+            var startupLogs = allStarts.Take(10).ToList();
             var hasCurrentStartupLog = startupLogs.Any(log =>
                 Math.Abs((log.StartedAt - _runtimeInfo.AppStartedAt).TotalSeconds) < 2 &&
                 string.Equals(log.MachineName, Environment.MachineName, StringComparison.OrdinalIgnoreCase));
@@ -911,6 +996,7 @@ namespace PunchServerMVC.Controllers
                 PreviousAppStartedAt = startupLogsForDisplay.Skip(1).FirstOrDefault()?.StartedAt,
                 AppRestartCount = Math.Max(0, startupLogCount - 1),
                 RecentAppStartups = startupLogsForDisplay,
+                Releases = AppRelease.History(allStarts),
                 ServerStartedAt = _runtimeInfo.ServerStartedAt,
                 ServerUptime = serverUptime,
                 EnvironmentName = _env.EnvironmentName,

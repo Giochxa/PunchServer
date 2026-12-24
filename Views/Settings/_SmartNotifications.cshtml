@@ -1,0 +1,66 @@
+@model PunchServerMVC.Models.ViewModels.SettingsIndexViewModel
+@using PunchServerMVC.Models
+@{
+    var people = Model.NoteAllEmployees.Where(e => e.IsActive && !string.IsNullOrWhiteSpace(e.Email)).ToList();
+    var chats = PunchServerMVC.Services.KioskTelegramSender.GetChatIds(Model.AdministrationSettings);
+}
+<details class="mb-3" id="smartSettings">
+    <summary class="fw-bold">@L["SmartNotifications"] (@Model.Smart.Rules.Count(r => r.Enabled)/5)</summary>
+    <form asp-action="SaveSmartNotifications" method="post">
+        <div class="d-flex flex-wrap gap-3 my-3">
+            <label>@L["SmartHour"] <input class="form-control" type="number" required name="SendHour" min="0" max="23" value="@Model.Smart.SendHour" /></label>
+            <label>@L["SmartDay"] <input class="form-control" type="number" required name="ReminderDay" min="1" max="31" value="@Model.Smart.ReminderDay" /></label>
+        </div>
+        @for (int i = 0; i < SmartSettings.Kinds.Length; i++)
+        {
+            var kind = SmartSettings.Kinds[i];
+            var rule = Model.Smart.Rules.FirstOrDefault(r => r.Kind == kind) ?? new SmartRule();
+            <div class="row g-2 py-2 border-top">
+                <div class="col-md-5">
+                    <input type="hidden" name="Rules[@i].Kind" value="@kind" />
+                    <label class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" name="Rules[@i].Enabled" value="true" checked="@rule.Enabled" />
+                        @L[kind]
+                    </label>
+                </div>
+                <details class="col-md-4">
+                    <summary>Email (<span data-total></span>)</summary>
+                    <input type="search" class="form-control form-control-sm my-1" placeholder="@L["Employee"]" />
+                    <div style="max-height:13rem;overflow:auto">
+                    @foreach (var e in people)
+                    {
+                        <label class="d-block py-1 text-break">
+                            <input type="checkbox" class="form-check-input" name="Rules[@i].EmployeeIds" value="@e.Id" checked="@rule.EmployeeIds.Contains(e.Id)" />
+                            @e.FullName <small class="text-muted">@e.Email</small>
+                        </label>
+                    }
+                    </div>
+                </details>
+                <details class="col-md-3">
+                    <summary>Telegram (<span data-total></span>)</summary>
+                    @foreach (var id in chats)
+                    {
+                        var chat = Model.TelegramChatRequests.FirstOrDefault(r => r.ChatId == id);
+                        <label class="d-block py-1 text-break">
+                            <input type="checkbox" class="form-check-input" name="Rules[@i].ChatIds" value="@id" checked="@rule.ChatIds.Contains(id)" />
+                            @(chat?.Title ?? chat?.Username ?? chat?.FirstName) @id
+                        </label>
+                    }
+                </details>
+            </div>
+        }
+        <div class="text-end"><button class="btn btn-primary" type="submit">@L["Save"]</button></div>
+    </form>
+</details>
+<script>
+    document.querySelectorAll('#smartSettings details').forEach(list => {
+        const update = () => list.querySelector('[data-total]').textContent = list.querySelectorAll('input:checked').length;
+        list.addEventListener('change', update);
+        update();
+        list.querySelector('input[type=search]')?.addEventListener('input', e => {
+            list.querySelectorAll('label').forEach(label => {
+                label.classList.toggle('d-none', !label.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase()));
+            });
+        });
+    });
+</script>

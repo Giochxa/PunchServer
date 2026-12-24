@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using PunchServerMVC.Data;
+using PunchServerMVC.Models;
 
 namespace PunchServerMVC.Services
 {
@@ -16,9 +17,34 @@ namespace PunchServerMVC.Services
     public class OneCExchangeCoordinator
     {
         private readonly SemaphoreSlim _wake = new(0, 1);
-        private int _running;
+        private readonly object _gate = new();
+        private bool _running;
+        internal record Request(OneCResyncFilter Filter, string Actor, string Confirmation);
+        private Request? _pending;
 
-        public bool IsRunning => Volatile.Read(ref _running) == 1;
+        public bool IsRunning { get { lock (_gate) return _running || _pending != null; } }
+
+        public bool QueueResync(OneCResyncFilter filter, string actor, string confirmation)
+        {
+            lock (_gate)
+            {
+                if (_running || _pending != null) return false;
+                _pending = new Request(filter, actor, confirmation);
+            }
+            RequestRun();
+            return true;
+        }
+
+        internal Request? BeginRun()
+        {
+            lock (_gate)
+            {
+                _running = true;
+                var request = _pending;
+                _pending = null;
+                return request;
+            }
+        }
 
         public void RequestRun()
         {
@@ -37,9 +63,9 @@ namespace PunchServerMVC.Services
             return _wake.WaitAsync(timeout, cancellationToken);
         }
 
-        internal void SetRunning(bool running)
+        internal void EndRun()
         {
-            Volatile.Write(ref _running, running ? 1 : 0);
+            lock (_gate) _running = false;
         }
     }
 
@@ -70,8 +96,13 @@ namespace PunchServerMVC.Services
             _httpClientFactory = httpClientFactory;
             _scopeFactory = scopeFactory;
             _coordinator = coordinator;
+            _options = BuildOptions(env, configuration);
+        }
+
+        internal static OneCExchangeOptions BuildOptions(IWebHostEnvironment env, IConfiguration configuration)
+        {
             var httpPort = configuration.GetValue<int?>("Server:HttpPort") ?? 5067;
-            _options = new OneCExchangeOptions
+            return new OneCExchangeOptions
             {
                 PunchImagesFolder = System.IO.Path.Combine(env.WebRootPath ?? System.IO.Path.Combine(env.ContentRootPath, "wwwroot"), "punch_images"),
                 DefaultPhotoBaseUrl = $"http://{Environment.MachineName}:{httpPort}"
@@ -95,13 +126,12 @@ namespace PunchServerMVC.Services
                 try
                 {
                     var settings = _repo.GetAdministrationSettings();
-                    if (!settings.OneCExchangeEnabled)
-                        continue;
-
-                    var lastStarted = _repo.GetOneCSyncStatus().LastRunStartedAt;
+                    var status = _repo.GetOneCSyncStatus();
+                    var lastStarted = status.LastRunStartedAt;
                     var interval = TimeSpan.FromMinutes(Math.Max(1, settings.OneCSyncIntervalMinutes));
                     var due = requested || !lastStarted.HasValue || DateTime.Now - lastStarted.Value >= interval;
-                    if (!due)
+                    if (!requested && (!settings.OneCExchangeEnabled ||
+                        (!due && !OneCExchangeService.NightlyDue(settings, status, OneCExchangeService.TbilisiNow))))
                         continue;
 
                     await RunOnceAsync(stoppingToken);
@@ -119,17 +149,37 @@ namespace PunchServerMVC.Services
 
         private async Task RunOnceAsync(CancellationToken stoppingToken)
         {
-            _coordinator.SetRunning(true);
+            var request = _coordinator.BeginRun();
             try
             {
-                var service = new OneCExchangeService(_repo, _httpClientFactory.CreateClient(HttpClientName), _options, _logger);
-                var result = await service.RunAsync(stoppingToken);
-                if (result.ChangedEmployeeIds.Count > 0)
-                    await SyncEmployeeLoginsAsync(result);
+                using var client = _httpClientFactory.CreateClient(HttpClientName);
+                var service = new OneCExchangeService(_repo, client, _options, _logger);
+                if (request != null)
+                {
+                    await service.ResyncAsync(request.Filter, request.Actor, request.Confirmation, false, stoppingToken);
+                    return;
+                }
+                var settings = _repo.GetAdministrationSettings();
+                if (!settings.OneCExchangeEnabled) return;
+                var now = OneCExchangeService.TbilisiNow;
+                if (OneCExchangeService.NightlyDue(settings, _repo.GetOneCSyncStatus(), now))
+                {
+                    var filter = new OneCResyncFilter {
+                        Month = now.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture),
+                        Punches = true, Adjustments = true
+                    };
+                    await service.ResyncAsync(filter, "System", null, true, stoppingToken);
+                }
+                else
+                {
+                    var result = await service.RunAsync(stoppingToken);
+                    if (result.ChangedEmployeeIds.Count > 0)
+                        await SyncEmployeeLoginsAsync(result);
+                }
             }
             finally
             {
-                _coordinator.SetRunning(false);
+                _coordinator.EndRun();
             }
         }
 

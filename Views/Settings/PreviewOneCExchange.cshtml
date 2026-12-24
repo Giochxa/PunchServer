@@ -66,6 +66,16 @@ else
 @if (Model.Changes.Count > 0)
 {
     <style>
+        html[data-theme="dark"] #oneCPreviewChanges .table-danger {
+            --bs-table-bg: #482330;
+            color: #ffe1e5;
+        }
+
+        html[data-theme="dark"] #oneCPreviewChanges .table-success {
+            --bs-table-bg: #123c34;
+            color: #d3ffec;
+        }
+
         #oneCChangedOnly:checked ~ #oneCPreviewChanges [data-unchanged="true"] {
             display: none;
         }

@@ -1,0 +1,142 @@
+@model PunchServerMVC.Models.ViewModels.SettingsIndexViewModel
+@{
+    var month = PunchServerMVC.Services.OneCExchangeService.TbilisiNow.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="modal fade" id="oneCResyncModal" tabindex="-1" aria-labelledby="oneCResyncTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <form class="modal-content" method="post" asp-action="ConfirmOneCResync" id="oneCResyncForm"
+              data-preview="@Url.Action("PreviewOneCResync")" data-error="@L["OneCResyncFailed"]">
+            <div class="modal-header">
+                <h5 class="modal-title" id="oneCResyncTitle">@L["OneCResync"]</h5>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="@L["Cancel"]"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="confirmation" />
+                <label class="d-block mb-2">@L["Month"]
+                    <input type="month" name="Month" class="form-control" required value="@month" />
+                </label>
+                <label class="d-block mb-2">@L["Organisation"]
+                    <select name="OrganisationId" class="form-select">
+                        <option value="">@L["AllOrganisations"]</option>
+                        @foreach (var item in Model.Organisations) { <option value="@item.Id">@item.Name</option> }
+                    </select>
+                </label>
+                <label class="d-block mb-2">@L["Department"]
+                    <select name="DepartmentId" class="form-select">
+                        <option value="">@L["AllDepartments"]</option>
+                        @foreach (var item in Model.Departments) { <option value="@item.Id">@item.Name</option> }
+                    </select>
+                </label>
+                <label class="d-block mb-3">@L["Employee"]
+                    <select name="EmployeeId" class="form-select">
+                        <option value="">@L["AllEmployees"]</option>
+                        @foreach (var item in Model.NoteAllEmployees)
+                        {
+                            <option value="@item.Id" data-org="@item.OrganisationId" data-dept="@item.DepartmentId">@item.FullName (@item.TimesheetNumber)</option>
+                        }
+                    </select>
+                </label>
+                <label class="me-3"><input class="form-check-input" type="checkbox" name="Punches" value="true" checked /> @L["OneCResyncPunches"]</label>
+                <label><input class="form-check-input" type="checkbox" name="Adjustments" value="true" checked /> @L["HourAdjustments"]</label>
+                <div class="text-danger mt-2" role="alert" id="resyncError"></div>
+                <div class="border-top mt-3 pt-2" id="resyncCounts" aria-live="polite" hidden>
+                    @foreach (var pair in new[] { ("employees","Employees"), ("punches","OneCResyncPunches"), ("adjustments","HourAdjustments"), ("locked","OneCResyncLocked"), ("skipped","OneCResyncSkipped") })
+                    {
+                        <div class="d-flex justify-content-between"><span>@L[pair.Item2]</span><strong data-count="@pair.Item1"></strong></div>
+                    }
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                <button type="button" class="btn btn-outline-primary" id="resyncPreview">@L["Preview"]</button>
+                <button type="submit" class="btn btn-primary" id="resyncSend" disabled>@L["OneCResyncConfirm"]</button>
+            </div>
+        </form>
+    </div>
+</div>
+@if (Model.OneCSyncStatus.ResyncHistory.Count > 0)
+{
+    <details class="mb-3">
+        <summary>@L["OneCResyncHistory"] (@Model.OneCSyncStatus.ResyncHistory.Count)</summary>
+        <div class="table-responsive">
+            <table class="table table-sm small">
+                <thead><tr>
+                    <th>@L["Date"]</th><th>@L["OneCResyncActor"]</th><th>@L["Month"]</th>
+                    <th>@L["OneCResyncPunches"]</th><th>@L["HourAdjustments"]</th>
+                    <th>@L["OneCResyncAccepted"]</th><th>@L["Rejected"]</th><th>@L["OneCResyncUnconfirmed"]</th>
+                    <th>@L["OneCResyncLocked"]</th><th>@L["OneCResyncSkipped"]</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var run in Model.OneCSyncStatus.ResyncHistory)
+                {
+                    <tr>
+                        <td class="text-nowrap">@run.Started.ToString("dd.MM.yyyy HH:mm:ss")
+                            @if (run.Finished.HasValue) { <small>(@((run.Finished.Value - run.Started).TotalSeconds.ToString("0.0")) s)</small> }
+                            else { <span>@L["OneCResyncIncomplete"]</span> }
+                        </td>
+                        <td>@(run.Nightly ? L["OneCResyncAuto"].Value : run.Actor)</td><td>@run.Filter.Month</td>
+                        <td>@run.Punches</td><td>@run.Adjustments</td><td>@run.Accepted</td>
+                        <td class="@(run.Rejected > 0 ? "text-danger" : "")">@run.Rejected</td>
+                        <td>@run.Unconfirmed</td><td>@run.Locked</td><td>@run.Skipped</td>
+                    </tr>
+                    @if (run.Error != null || run.Issues.Count > 0)
+                    {
+                        <tr><td colspan="10" class="text-danger">
+                            @if (run.Error != null) { <div>@L[run.Error]</div> }
+                            @string.Join("; ", run.Issues)
+                        </td></tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </details>
+}
+<script>
+(() => {
+    const form = document.getElementById('oneCResyncForm');
+    const fields = form.elements;
+    const preview = document.getElementById('resyncPreview');
+    const send = document.getElementById('resyncSend');
+    const counts = document.getElementById('resyncCounts');
+    const error = document.getElementById('resyncError');
+    let revision = 0;
+    function invalidate() {
+        revision++;
+        fields.confirmation.value = '';
+        send.disabled = true;
+        counts.hidden = true;
+        error.textContent = '';
+        for (const option of fields.EmployeeId.options) {
+            if (!option.value) continue;
+            option.hidden = !!((fields.OrganisationId.value && fields.OrganisationId.value !== option.dataset.org)
+                || (fields.DepartmentId.value && fields.DepartmentId.value !== option.dataset.dept));
+        }
+        if (fields.EmployeeId.selectedOptions[0]?.hidden) fields.EmployeeId.value = '';
+    }
+    form.addEventListener('input', invalidate);
+    form.closest('.modal').addEventListener('hidden.bs.modal', invalidate);
+    preview.addEventListener('click', async () => {
+        if (!form.reportValidity()) return;
+        invalidate();
+        const current = revision;
+        preview.disabled = true;
+        try {
+            const response = await fetch(form.dataset.preview, { method: 'POST', body: new FormData(form) });
+            if (!response.ok) throw new Error(response.status === 400 || response.status === 409 ? await response.text() : form.dataset.error);
+            const result = await response.json();
+            if (current !== revision) return;
+            counts.querySelectorAll('[data-count]').forEach(el => el.textContent = result[el.dataset.count]);
+            counts.hidden = false;
+            fields.confirmation.value = result.fingerprint;
+            send.disabled = !(result.punches + result.adjustments);
+        } catch (e) {
+            if (current === revision) error.textContent = e.message || form.dataset.error;
+        } finally { preview.disabled = false; }
+    });
+    form.addEventListener('submit', e => {
+        if (send.disabled || !fields.confirmation.value) e.preventDefault();
+        send.disabled = true;
+    });
+})();
+</script>

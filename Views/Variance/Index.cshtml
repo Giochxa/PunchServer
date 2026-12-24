@@ -108,6 +108,10 @@
       data-user="@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value">
     <div class="col-12 d-flex flex-wrap align-items-center gap-2">
         <h2 class="mb-0 me-auto">@L["Variance"]</h2>
+        <button type="button" class="btn btn-outline-secondary" id="bulkSelect" aria-pressed="false">@L["BulkSelect"]</button>
+        <button type="button" class="btn btn-outline-primary d-none" data-bulk-group="unresolved" aria-pressed="false">@L["SelectAllUnresolved"]</button>
+        <button type="button" class="btn btn-outline-primary d-none" data-bulk-group="resolved" aria-pressed="false">@L["SelectAllResolved"]</button>
+        <button type="button" class="btn btn-primary d-none" id="bulkOpen" disabled>@L["ResolveVariance"] (<span>0</span>)</button>
         <div class="d-flex flex-wrap justify-content-end ms-auto gap-2">
             <div class="dropdown">
                 <button type="button" class="btn btn-outline-secondary dropdown-toggle"
@@ -224,6 +228,7 @@
     })();
 </script>
 
+<partial name="_Bulk" model="Model" />
 <div class="variance-table-wrap" style="--variance-punch-columns: @(visibleDays.Count * 2)">
     <table id="varianceExportTable" class="table table-bordered table-sm variance-table">
         <colgroup>
@@ -278,13 +283,13 @@
                         <td class="variance-in @BuildCellClass(day.PunchIn)">
                             @if (showPunchIn)
                             {
-                                @RenderCellButton(day.PunchIn, row.EmployeeName)
+                                @RenderCellButton(day.PunchIn, row.EmployeeName, day.HasDayAdjustment)
                             }
                         </td>
                         <td class="variance-out @BuildCellClass(day.PunchOut)">
                             @if (showPunchOut)
                             {
-                                @RenderCellButton(day.PunchOut, row.EmployeeName)
+                                @RenderCellButton(day.PunchOut, row.EmployeeName, day.HasDayAdjustment)
                             }
                         </td>
                     }
@@ -384,12 +389,13 @@
         return $"{cell.PunchTime.Value:HH:mm} ({sign}{cell.DifferenceMinutes.Value}m)";
     }
 
-    private Microsoft.AspNetCore.Html.IHtmlContent RenderCellButton(PunchServerMVC.Models.ViewModels.VarianceReportCell cell, string employeeName)
+    private Microsoft.AspNetCore.Html.IHtmlContent RenderCellButton(PunchServerMVC.Models.ViewModels.VarianceReportCell cell, string employeeName, bool hasDayAdjustment)
     {
         var text = FormatCell(cell);
         if (!cell.ExceedsThreshold && !cell.HasResolution && !cell.AppliedAdjustmentHours.HasValue)
             return Html.Raw(System.Net.WebUtility.HtmlEncode(text));
 
+        var selectable = PunchServerMVC.Services.VarianceCalculator.CanSelectAll(cell, Model.ResolutionFilter, Model.DisplayMode, hasDayAdjustment);
         var note = cell.AppliedAdjustmentHours.HasValue
             ? cell.AppliedAdjustmentNote ?? cell.ResolutionNote ?? string.Empty
             : cell.ResolutionNote ?? string.Empty;
@@ -401,6 +407,7 @@
         var adjustmentHours = cell.AppliedAdjustmentHours ?? cell.SuggestedAdjustmentHours;
         return Html.Raw($@"<button type=""button""
                 class=""variance-cell-button""
+                data-select-all=""{(selectable ? (cell.HasResolution ? "resolved" : "unresolved") : "")}""
                 data-employee-id=""{cell.EmployeeId}""
                 data-employee-name=""{System.Net.WebUtility.HtmlEncode(employeeName)}""
                 data-date=""{cell.Date:yyyy-MM-dd}""

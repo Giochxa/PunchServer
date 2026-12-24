@@ -8,6 +8,7 @@ using PunchServerMVC.Services;
 
 namespace PunchServer.Tests;
 
+[Collection(LiteDbRepositoryTestCollection.Name)]
 public sealed class OneCExchangeServiceTests : IDisposable
 {
     private const string BaseUrl = "http://onec.test/base/hs/punch";
@@ -44,14 +45,206 @@ public sealed class OneCExchangeServiceTests : IDisposable
         }
     }
 
-    private Task<OneCSyncRunResult> RunAsync()
-    {
-        var service = new OneCExchangeService(
-            _repo,
-            new HttpClient(_oneC),
-            new OneCExchangeOptions { PunchImagesFolder = _imagesFolder, BatchSize = 2 },
+    private OneCExchangeService CreateService() =>
+        new(_repo, new HttpClient(_oneC), new OneCExchangeOptions { PunchImagesFolder = _imagesFolder, BatchSize = 2 },
             NullLogger.Instance);
-        return service.RunAsync(CancellationToken.None);
+
+    private Task<OneCSyncRunResult> RunAsync() => CreateService().RunAsync(CancellationToken.None);
+
+    [Fact]
+    public async Task Resync_ReplaysAcceptedRecordsOnlyInScope_AndKeepsNormalSyncIncremental()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var other = AddSyncedEmployee("000000456", "01001000002");
+        var last = new DateTime(2027, 1, 31);
+        var punches = new[] {
+            new Punch { EmployeeId = employee.Id, Timestamp = last.AddHours(18), PunchType = "In" },
+            new Punch { EmployeeId = employee.Id, Timestamp = last.AddHours(33), PunchType = "Out" },
+            new Punch { EmployeeId = employee.Id, Timestamp = last.AddHours(42), PunchType = "In" },
+            new Punch { EmployeeId = employee.Id, Timestamp = last.AddHours(44), PunchType = "Out" },
+            new Punch { EmployeeId = other.Id, Timestamp = last.AddHours(18), PunchType = "In" }
+        };
+        foreach (var p in punches) _repo.AddPunch(p);
+        foreach (var id in new[] { employee.Id, other.Id })
+            _repo.AddHourAdjustment(new HourAdjustment { EmployeeId = id, Date = last, OvertimeHours = 2 });
+        Assert.True((await RunAsync()).Succeeded);
+        _repo.AddSchedule(NewSchedule(employee.Id, last, last, 18, 9));
+        _oneC.ClearPosts();
+        var service = CreateService();
+        var filter = new OneCResyncFilter { Month = "2027-01", EmployeeId = employee.Id, Punches = true, Adjustments = true };
+        var preview = await service.PreviewResyncAsync(filter, default);
+        Assert.Equal(2, preview.Counts.Punches);
+        Assert.Equal(1, preview.Counts.Adjustments);
+        Assert.Empty(_oneC.SentPunches());
+        Assert.Empty(_oneC.SentAdjustments());
+        var run = await service.ResyncAsync(filter, "tester", preview.Fingerprint, false, default);
+        Assert.Null(run.Error);
+        Assert.Equal(3, run.Accepted);
+        Assert.Equal(punches.Take(2).Select(p => p.Id.ToString()).Order(), _oneC.SentPunches().Select(p => p.Id).Order());
+        Assert.All(_oneC.SentPunches(), p => Assert.False(p.Deleted));
+        var adjustment = Assert.Single(_oneC.SentAdjustments());
+        Assert.False(adjustment.Deleted);
+        Assert.Equal(2, adjustment.OvertimeHours);
+        Assert.Equal("tester", Assert.Single(_repo.GetOneCSyncStatus().ResyncHistory).Actor);
+        Assert.Equal(5, _repo.GetOneCPunchSyncStates().Count());
+        Assert.Equal(2, _repo.GetOneCAdjustmentSyncStates().Count());
+        _oneC.ClearPosts();
+        Assert.True((await RunAsync()).Succeeded);
+        Assert.Empty(_oneC.SentPunches());
+        Assert.Empty(_oneC.SentAdjustments());
+    }
+
+    [Fact]
+    public async Task Resync_RechecksPayrollLock_AndRecordsRejectionWithoutSendingPunches()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var day = new DateTime(2027, 1, 4);
+        _repo.AddPunch(new Punch { EmployeeId = employee.Id, Timestamp = day, PunchType = "In" });
+        foreach (var date in new[] { day, day.AddDays(1) })
+            _repo.AddHourAdjustment(new HourAdjustment { EmployeeId = employee.Id, Date = date, LateComingHours = 2 });
+        var service = CreateService();
+        var filter = new OneCResyncFilter { Month = "2027-01", Adjustments = true };
+        var preview = await service.PreviewResyncAsync(filter, default);
+        _oneC.LockDate = "2027-01-04";
+        var stale = await service.ResyncAsync(filter, "tester", preview.Fingerprint, false, default);
+        Assert.Equal("OneCResyncChanged", stale.Error);
+        Assert.Empty(_oneC.SentAdjustments());
+        _oneC.RejectAdjustment = _ => "no_schedule";
+        preview = await service.PreviewResyncAsync(filter, default);
+        Assert.Equal(1, preview.Counts.Locked);
+        var run = await service.ResyncAsync(filter, "tester", preview.Fingerprint, false, default);
+        Assert.Equal(1, run.Rejected);
+        Assert.Contains("no_schedule", Assert.Single(run.Issues));
+        Assert.Equal("2027-01-05", Assert.Single(_oneC.SentAdjustments()).Date);
+        Assert.Empty(_oneC.SentPunches());
+    }
+
+    [Fact]
+    public void KioskAttendance_SplitsAtYearBoundaryAndUsesCompletedSchedulesIncludingBreaks()
+    {
+        var e = AddSyncedEmployee("1101", "00000001101");
+        var jan = new DateTime(2027, 1, 1);
+        _repo.AddSchedule(NewSchedule(e.Id, jan.AddDays(-1), jan.AddDays(-1), 18, 9));
+        _repo.AddPunch(new Punch { EmployeeId = e.Id, Timestamp = jan.AddHours(9), PunchType = "Out" });
+        _repo.AddHourAdjustment(new HourAdjustment { EmployeeId = e.Id, Date = jan, LateComingHours = 2 });
+        _repo.AddSchedule(NewSchedule(e.Id, jan.AddDays(1), jan.AddDays(5), 9, 18));
+        _repo.AddHourAdjustment(new HourAdjustment { EmployeeId = e.Id, Date = jan.AddDays(1), OvertimeHours = 1 });
+        foreach (var (name, offset) in new[] { ("Annual", 2), ("გაცდენა", 3) })
+        {
+            var type = new VacationType { Name = name, Abbreviation = name };
+            _repo.AddVacationType(type);
+            _repo.AddVacation(new Vacation { EmployeeId = e.Id, VacationTypeId = type.Id,
+                StartDate = jan.AddDays(offset), EndDate = jan.AddDays(offset) });
+        }
+        var calculator = new KioskAttendanceCalculator(_repo, jan.AddDays(5).AddHours(12));
+        var (previous, current) = calculator.Calculate(e);
+        Assert.Equal(new KioskAttendanceMonth("2026-12", new(0, 13), 0, 0), previous);
+        Assert.Equal(new KioskAttendanceMonth("2027-01", new(19, 0), 1, 3), current);
+    }
+
+    [Fact]
+    public void EmployeesApi_UsesVacationReportBalanceWhenExchangeIsOff()
+    {
+        var settings = _repo.GetAdministrationSettings();
+        settings.OneCExchangeEnabled = false;
+        _repo.SaveAdministrationSettings(settings);
+        var employee = new Employee { FullName = "Test", UniqueId = "1001", PersonalId = "00000001001",
+            VacationsPerYear = 20, OneCVacationLeft = 3.5m };
+        _repo.AddEmployee(employee);
+        var date = new DateTime(DateTime.Today.Year, 12, 20);
+        foreach (var excluded in new[] { false, true })
+        {
+            var type = new VacationType { Name = excluded ? "Sick" : "Annual", Abbreviation = excluded ? "S" : "A",
+                DoesNotCountAsUsedVacations = excluded };
+            _repo.AddVacationType(type);
+            _repo.AddVacation(new Vacation { EmployeeId = employee.Id, VacationTypeId = type.Id,
+                StartDate = date, EndDate = date.AddDays(3), VacationDays = 3 });
+            date = date.AddDays(5);
+        }
+        var controller = new PunchServerMVC.Controllers.EmployeesController(_repo, null!, null!, null!, null!, null!);
+        var result = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(controller.GetEmployees());
+        var json = JsonSerializer.SerializeToElement(result.Value, JsonSerializerOptions.Web);
+        Assert.Equal(17m, json[0].GetProperty("leaveBalance").GetDecimal());
+    }
+
+    [Fact]
+    public void EmployeesApi_ReturnsFractionalZeroAndMissingLeaveBalances()
+    {
+        var controller = new PunchServerMVC.Controllers.EmployeesController(_repo, null!, null!, null!, null!, null!);
+        foreach (var (code, balance) in new (string, decimal?)[] { ("1001", 3.5m), ("1002", 0m), ("1003", null) })
+            _repo.AddEmployee(new Employee { FullName = "Test", UniqueId = code, PersonalId = code.PadLeft(11, '0'), OneCVacationLeft = balance });
+
+        var result = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(controller.GetEmployees());
+        var json = JsonSerializer.SerializeToElement(result.Value, JsonSerializerOptions.Web);
+        var balances = json.EnumerateArray().ToDictionary(e => e.GetProperty("uniqueId").GetString()!,
+            e => e.GetProperty("leaveBalance").Deserialize<decimal?>());
+        foreach (var key in new[] { "previousMonth", "currentMonth" })
+        {
+            var month = json[0].GetProperty(key);
+            Assert.Equal(0, month.GetProperty("workedHours").GetProperty("total").GetDecimal());
+            Assert.Equal(0, month.GetProperty("usedVacationDays").GetInt32());
+            Assert.Equal(0, month.GetProperty("absentDays").GetInt32());
+        }
+        Assert.Equal(3.5m, balances["1001"]);
+        Assert.Equal(0m, balances["1002"]);
+        Assert.Null(balances["1003"]);
+    }
+
+    [Fact]
+    public void ClosedPayroll_UsesInclusiveDates_AndRefreshesAfterResolution()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var day = new DateTime(2026, 11, 30);
+        var now = day.AddDays(4);
+        _repo.AddSchedule(NewSchedule(employee.Id, day.AddDays(-1), day.AddDays(1), 9, 18));
+        _repo.AddPunch(new Punch { EmployeeId = employee.Id, Timestamp = day.AddHours(10), PunchType = "In" });
+        var status = new OneCSyncStatus { StartDate = day, LockDate = day.AddDays(-1) };
+        var review = new ClosedAttendanceReview(_repo);
+        review.Refresh(status, now, default);
+        Assert.Null(status.AttendanceCheck);
+        status.LockDate = day;
+        review.Refresh(status, now, default);
+        _repo.SaveOneCSyncStatus(status);
+        status = _repo.GetOneCSyncStatus();
+        Assert.Equal(2, status.AttendanceCheck!.MonthlyCounts["2026-11"]);
+        var findings = review.ReadMonth(status.AttendanceCheck, day, now).Findings;
+        Assert.Contains(findings, f => f.Category == "Missing Out");
+        Assert.Contains(findings, f => f.Category == "Variance");
+        _repo.AddVarianceResolution(new VarianceResolution { EmployeeId = employee.Id, Date = day, PunchType = "In", Status = "Ok" });
+        review.Refresh(status, now.AddDays(1), default);
+        Assert.Equal(1, status.AttendanceCheck.MonthlyCounts["2026-11"]);
+        status.LockDate = day.AddDays(1);
+        review.Refresh(status, now.AddDays(1), default);
+        Assert.Equal(2, status.AttendanceCheck.MonthlyCounts["2026-12"]);
+    }
+
+    [Fact]
+    public void ReleaseHistory_IgnoresLegacyStartsAndRestarts_ButRetainsRollback()
+    {
+        var starts = new[] { null, "A", "A", "B", "B", "A" }
+            .Select((version, i) => new AppStartupLog { Id = i, AppVersion = version, StartedAt = DateTime.UnixEpoch.AddDays(i) });
+        Assert.Equal(new[] { 5, 3, 1 }, AppRelease.History(starts.Reverse()).Select(s => s.Id));
+        Assert.NotEmpty(AppRelease.Version);
+        Assert.Equal(DateTimeKind.Utc, AppRelease.BuiltUtc.Kind);
+    }
+
+    [Fact]
+    public async Task NightlyResync_IsOptIn_AndPersistsOncePerNight()
+    {
+        var settings = _repo.GetAdministrationSettings();
+        var status = _repo.GetOneCSyncStatus();
+        var now = OneCExchangeService.TbilisiNow.Date.AddHours(2);
+        Assert.False(OneCExchangeService.NightlyDue(settings, status, now));
+        settings.OneCNightlyResync = true;
+        _repo.SaveAdministrationSettings(settings);
+        Assert.True(OneCExchangeService.NightlyDue(settings, status, now));
+        Assert.False(OneCExchangeService.NightlyDue(settings, status, now.AddHours(1)));
+        await CreateService().ResyncAsync(new OneCResyncFilter { Month = "2027-01", Punches = true }, "System", null, true, default);
+        status = _repo.GetOneCSyncStatus();
+        Assert.False(OneCExchangeService.NightlyDue(settings, status, now));
+        Assert.True(OneCExchangeService.NightlyDue(settings, status, now.AddDays(1)));
+        settings.OneCExchangeEnabled = false;
+        Assert.False(OneCExchangeService.NightlyDue(settings, status, now.AddDays(1)));
     }
 
     [Fact]
@@ -510,6 +703,59 @@ public sealed class OneCExchangeServiceTests : IDisposable
         Assert.Empty(_oneC.SentAdjustments());
         Assert.Null(_repo.GetOneCSyncStatus().LastRunStartedAt);
         Assert.False(_repo.GetAdministrationSettings().OneCExchangeEnabled);
+    }
+
+    [Fact]
+    public async Task Preview_ComparesDailyShiftsInsteadOfReportingNovemberCutoff()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var end = new DateTime(2026, 12, 31);
+        _repo.AddSchedule(NewSchedule(employee.Id, new DateTime(2026, 11, 1), end, 9, 18));
+        _oneC.Schedules = new
+        {
+            from = "2026-12-01", to = "2026-12-03",
+            schedules = new[]
+            {
+                new { employeeCode = "000000123", date = "2026-12-01", type = "day", start = "2026-12-01T09:00:00", end = "2026-12-01T18:00:00" },
+                new { employeeCode = "000000123", date = "2026-12-02", type = "day", start = "2026-12-02T09:00:00", end = "2026-12-02T17:00:00" }
+            }
+        };
+        using var client = new HttpClient(_oneC);
+        var preview = await OneCExchangePreview.RunAsync(_repo, client, NullLogger.Instance, default);
+        Assert.True(preview.Run.Succeeded, preview.Run.Error);
+        var changes = preview.Changes.Where(c => c.Category == "Schedule").ToList();
+        Assert.Equal(2, changes.Count);
+        var updated = Assert.Single(changes, c => c.Action == "Updated");
+        Assert.Contains("2026-12-02", updated.Record);
+        Assert.Equal("ShiftEnd", Assert.Single(updated.Fields, f => f.Changed).Name);
+        Assert.Contains("2026-12-03", Assert.Single(changes, c => c.Action == "Deleted").Record);
+        Assert.Equal(end, Assert.Single(_repo.GetSchedules()).EndDate);
+    }
+
+    [Fact]
+    public async Task Preview_SkipsOnlyScheduleDeletionsCoveredByLocalOrIncomingAbsence()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var start = new DateTime(2027, 1, 4);
+        _repo.AddSchedule(NewSchedule(employee.Id, start, start.AddDays(2), 9, 18));
+        var type = new VacationType { Name = "Absence", Abbreviation = "ABS", OneCCode = "-1" };
+        _repo.AddVacationType(type);
+        _repo.AddVacation(new Vacation { EmployeeId = employee.Id, VacationTypeId = type.Id,
+            StartDate = start, EndDate = start, VacationDays = 1 });
+        _oneC.AbsenceTypes = new { types = new[] { new { code = "-1", name = "Absence", abbreviation = "ABS" } } };
+        _oneC.Absences = new
+        {
+            from = "2027-01-01", to = "2027-02-28",
+            absences = new[] { new { employeeCode = "000000123", typeCode = "-1",
+                startDate = "2027-01-05", endDate = "2027-01-05", days = 1 } }
+        };
+        using var client = new HttpClient(_oneC);
+        var preview = await OneCExchangePreview.RunAsync(_repo, client, NullLogger.Instance, default);
+        Assert.True(preview.Run.Succeeded, preview.Run.Error);
+        var deletion = Assert.Single(preview.Changes, c => c.Category == "Schedule");
+        Assert.Equal("Deleted", deletion.Action);
+        Assert.Contains("2027-01-06", deletion.Record);
+        Assert.Contains(preview.Changes, c => c.Category == "Absence");
     }
 
     [Fact]

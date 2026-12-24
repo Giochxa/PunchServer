@@ -1,0 +1,33 @@
+@model PunchServerMVC.Controllers.PayrollController.History
+@{ ViewData["Title"] = L["EmployeeTimeline"]; }
+<div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+    <h3 class="me-auto mb-0">@Model.Employee.FullName · @L["EmployeeTimeline"]</h3>
+    <form class="d-flex gap-2" method="get" asp-action="Timeline">
+        <input type="hidden" name="id" value="@Model.Employee.Id" />
+        <input class="form-control" type="month" name="month" value="@Model.Month.ToString("yyyy-MM")" required aria-label="@L["Month"]" />
+        <button class="btn btn-primary">@L["Filter"]</button>
+    </form>
+    <a asp-controller="Employees" asp-action="Index">@L["Employees"]</a>
+</div>
+@if (Model.Rows.Count == 0)
+{
+    <p>@L["TimelineEmpty"]</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped">
+            <thead><tr><th>@L["Date"]</th><th>@L["Type"]</th><th>@L["Details"]</th><th>@L["Status"]</th><th>@L["Note"]</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Rows)
+            {
+                <tr>
+                    <td class="text-nowrap">@row.Time.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@L[row.Category]</td><td>@row.Detail</td>
+                    <td>@(row.Status == null ? "" : L[row.Status].Value)</td><td>@row.Note</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

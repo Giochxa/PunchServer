@@ -39,6 +39,7 @@ namespace PunchServerMVC.Services
             foreach (var item in source.GetHolidays()) copy.AddHoliday(item);
 
             var before = Capture(copy);
+            var schedulesBefore = new ScheduleSnapshot(copy);
             var absencesBefore = CaptureAbsenceDays(copy);
             var service = new OneCExchangeService(copy, client, new OneCExchangeOptions(), logger);
             var run = await service.RunAsync(preview: true, cancellationToken);
@@ -46,6 +47,37 @@ namespace PunchServerMVC.Services
             if (run.Succeeded && copy.GetOneCSyncStatus().StartDate.HasValue)
             {
                 var after = Capture(copy);
+                var absencesAfter = CaptureAbsenceDays(copy);
+                if (service.ScheduleWindow is { } window)
+                {
+                    var absenceDates = absencesBefore.Concat(absencesAfter)
+                        .SelectMany(entry => entry.Value.Select(date => (entry.Key.EmployeeId, date)))
+                        .ToHashSet();
+                    var oldDays = schedulesBefore.Days(window);
+                    var newDays = new ScheduleSnapshot(copy).Days(window);
+                    // Pair shifts by employee and work date, independent of range splits and database IDs.
+                    int index = 0;
+                    foreach (var day in oldDays.Select(g => g.Key).Union(newDays.Select(g => g.Key))
+                        .OrderBy(k => k.EmployeeId).ThenBy(k => k.Date))
+                    {
+                        var added = newDays[day].ToList();
+                        var removed = new List<Row>();
+                        foreach (var row in oldDays[day])
+                        {
+                            var match = added.FindIndex(r => r.Fingerprint == row.Fingerprint);
+                            if (match >= 0) added.RemoveAt(match);
+                            else removed.Add(row);
+                        }
+                        for (int i = 0; i < Math.Max(removed.Count, added.Count); i++)
+                        {
+                            // Only unmatched old shifts are deletions; keep paired shift edits visible.
+                            if (i >= added.Count && absenceDates.Contains(day)) continue;
+                            var key = ("Schedule", ++index);
+                            if (i < removed.Count) before.Add(key, removed[i]);
+                            if (i < added.Count) after.Add(key, added[i]);
+                        }
+                    }
+                }
                 foreach (var key in before.Keys.Union(after.Keys))
                 {
                     before.TryGetValue(key, out var oldRow);
@@ -69,7 +101,7 @@ namespace PunchServerMVC.Services
                     }
                     changes.Add(new OneCPreviewChange(key.Category, newRow?.Label ?? oldRow!.Label, action, fields));
                 }
-                AddAbsenceChanges(absencesBefore, CaptureAbsenceDays(copy), copy, changes);
+                AddAbsenceChanges(absencesBefore, absencesAfter, copy, changes);
             }
             return new OneCPreviewResult(run, copy.GetOneCSyncStatus(), changes);
         }
@@ -91,6 +123,34 @@ namespace PunchServerMVC.Services
 
         private sealed record Row(string Label, string Fingerprint, bool? Active, string? OrganisationName);
 
+        private sealed class ScheduleSnapshot(IRepository repo)
+        {
+            private readonly List<Schedule> schedules = repo.GetSchedules().ToList();
+            private readonly Dictionary<int, Employee> employees = repo.GetEmployees().ToDictionary(e => e.Id);
+            private readonly Dictionary<int, ScheduleTemplate> templates = repo.GetTemplates().ToDictionary(t => t.Id);
+
+            public ILookup<(int EmployeeId, DateTime Date), Row> Days((DateTime From, DateTime To) window)
+            {
+                var rows = new List<(int EmployeeId, DateTime Date, Row Value)>();
+                foreach (var s in schedules.OrderBy(s => s.ShiftStart).ThenBy(s => s.ShiftEnd))
+                {
+                    var start = s.StartDate.Date < window.From ? window.From : s.StartDate.Date;
+                    var end = s.EndDate.Date > window.To ? window.To : s.EndDate.Date;
+                    var name = employees.GetValueOrDefault(s.EmployeeId)?.FullName ?? $"Employee #{s.EmployeeId}";
+                    var template = s.ScheduleTemplateId is int id ? templates.GetValueOrDefault(id)?.Name : null;
+                    for (var date = start; date <= end; date = date.AddDays(1))
+                    {
+                        if (s.Days is { Count: > 0 } && !s.Days.Contains(date.DayOfWeek)) continue;
+                        var day = date.ToString("yyyy-MM-dd");
+                        var values = new { s.EmployeeId, StartDate = day, EndDate = day,
+                            s.ShiftStart, s.ShiftEnd, s.BreakMinutes, s.ScheduleTemplateId, Template = template, s.ScheduleType };
+                        rows.Add((s.EmployeeId, date, new Row($"{name} · {day}", JsonSerializer.Serialize(values), null, null)));
+                    }
+                }
+                return rows.ToLookup(r => (r.EmployeeId, r.Date), r => r.Value);
+            }
+        }
+
         private static Dictionary<(string Category, int Id), Row> Capture(IRepository repo)
         {
             var rows = new Dictionary<(string Category, int Id), Row>();
@@ -99,7 +159,6 @@ namespace PunchServerMVC.Services
             var templates = repo.GetTemplates().ToDictionary(t => t.Id);
             var organisations = repo.GetOrganisations().ToDictionary(o => o.Id);
 
-            string EmployeeName(int id) => employees.GetValueOrDefault(id)?.FullName ?? $"Employee #{id}";
             void Add(string category, int id, string label, object values, bool? active = null, string? organisationName = null) =>
                 rows.Add((category, id), new Row(label, JsonSerializer.Serialize(values), active, organisationName));
 
@@ -111,14 +170,6 @@ namespace PunchServerMVC.Services
                         e.OrganisationId, e.Position,
                         EmploymentStartDate = e.EmploymentStartDate?.ToString("yyyy-MM-dd"),
                         EmploymentEndDate = e.EmploymentEndDate?.ToString("yyyy-MM-dd"), e.IsActive, e.OneCVacationLeft }, e.IsActive, organisation);
-            }
-            foreach (var s in repo.GetSchedules())
-            {
-                var template = s.ScheduleTemplateId is int id ? templates.GetValueOrDefault(id)?.Name : null;
-                var days = string.Join(", ", s.Days ?? new List<DayOfWeek>());
-                Add("Schedule", s.Id, EmployeeName(s.EmployeeId),
-                    new { s.EmployeeId, StartDate = s.StartDate.ToString("yyyy-MM-dd"), EndDate = s.EndDate.ToString("yyyy-MM-dd"),
-                        s.ShiftStart, s.ShiftEnd, s.BreakMinutes, s.ScheduleTemplateId, Template = template, s.ScheduleType, Days = days });
             }
             foreach (var h in repo.GetHolidays())
                 Add("Holiday", h.Id, $"{h.Date:yyyy-MM-dd}", new { Date = h.Date.ToString("yyyy-MM-dd"), h.Name, h.IsActive });

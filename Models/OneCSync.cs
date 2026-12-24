@@ -6,6 +6,9 @@ namespace PunchServerMVC.Models
     // Outcome of the last 1C exchange run, shown on the Settings page (collection "oneCSyncStatus", single document).
     public class OneCSyncStatus
     {
+        public DateTime? LastNightlyResyncDay { get; set; }
+        public ClosedAttendanceSummary? AttendanceCheck { get; set; }
+        public List<OneCResyncRun> ResyncHistory { get; set; } = new();
         public int Id { get; set; } = 1;
         public DateTime? LastRunStartedAt { get; set; }
         public DateTime? LastRunFinishedAt { get; set; }
@@ -26,6 +29,15 @@ namespace PunchServerMVC.Models
 
         // What Punch could not apply on its side (unknown organisation, personal ID clash...).
         public List<string> PunchIssues { get; set; } = new();
+    }
+
+    public class ClosedAttendanceSummary
+    {
+        public DateTime From { get; set; }
+        public DateTime Through { get; set; }
+        public DateTime CheckedAt { get; set; }
+        public bool Failed { get; set; }
+        public Dictionary<string, int> MonthlyCounts { get; set; } = new();
     }
 
     public class OneCEmployeeProblem

@@ -42,6 +42,7 @@ namespace PunchServerMVC.Data
         private PunchRepository(LiteDatabase database)
         {
             _db = database;
+            _db.GetCollection<Punch>().EnsureIndex(p => p.Timestamp);
 
             // âœ… Ensure unique indexes for Employee identifiers
             var employees = _db.GetCollection<Employee>();
@@ -160,7 +161,40 @@ namespace PunchServerMVC.Data
             File.Copy(sourcePath, targetPath);
         }
 
+        public SmartSettings GetSmartSettings() => _db.GetCollection<SmartSettings>("smartSettings").FindById(1) ?? new();
+        public void SaveSmartSettings(SmartSettings settings) => _db.GetCollection<SmartSettings>("smartSettings").Upsert(settings);
+        public SmartState GetSmartState(string id) => _db.GetCollection<SmartState>("smartState").FindById(id) ?? new() { Id = id };
+        public void SaveSmartState(SmartState state) => _db.GetCollection<SmartState>("smartState").Upsert(state);
+
+        public void InTransaction(Action work)
+        {
+            if (!_db.BeginTrans()) throw new InvalidOperationException("A transaction is already active.");
+            try
+            {
+                work();
+                _db.Commit();
+            }
+            catch
+            {
+                _db.Rollback();
+                throw;
+            }
+        }
+
         public string CreateDatabaseBackupZip(DateTime backupAt)
+        {
+            string path;
+            try { path = WriteBackup(backupAt); }
+            catch
+            {
+                SaveSmartState(new SmartState { Id = "BackupResult", Event = "Failed" });
+                throw;
+            }
+            SaveSmartState(new SmartState { Id = "BackupResult", Event = "Success" });
+            return path;
+        }
+
+        private string WriteBackup(DateTime backupAt)
         {
             Directory.CreateDirectory(BackupFolderPath);
 
@@ -293,6 +327,9 @@ namespace PunchServerMVC.Data
 
             return punches;
         }
+
+        public IEnumerable<Punch> GetPunchesInRange(DateTime fromInclusive, DateTime toExclusive) =>
+            _db.GetCollection<Punch>().Find(p => p.Timestamp >= fromInclusive && p.Timestamp < toExclusive);
 
         public IEnumerable<Punch> GetPunches()
         {

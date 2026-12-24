@@ -29,6 +29,7 @@ namespace PunchServerMVC.Models.ViewModels
         public List<TelegramChatRequest> TelegramChatRequests { get; set; } = new();
         public SystemHealthViewModel SystemHealth { get; set; } = new();
         public OneCSyncStatus OneCSyncStatus { get; set; } = new();
+        public SmartSettings Smart { get; set; } = new();
         public bool OneCSyncRunning { get; set; }
         public List<OneCRejectionRow> OneCRejectedPunches { get; set; } = new();
         public List<OneCRejectionRow> OneCRejectedAdjustments { get; set; } = new();
@@ -59,6 +60,7 @@ namespace PunchServerMVC.Models.ViewModels
         public DateTime? PreviousAppStartedAt { get; set; }
         public int AppRestartCount { get; set; }
         public List<AppStartupLog> RecentAppStartups { get; set; } = new();
+        public List<AppStartupLog> Releases { get; set; } = new();
         public DateTime ServerStartedAt { get; set; }
         public TimeSpan ServerUptime { get; set; }
         public string EnvironmentName { get; set; } = string.Empty;

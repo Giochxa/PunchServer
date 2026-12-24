@@ -11,6 +11,7 @@ namespace PunchServerMVC.Data
         void AddPunch(Punch punch);
         List<Punch> GetAllPunches();
         IEnumerable<Punch> GetPunches();
+        IEnumerable<Punch> GetPunchesInRange(DateTime fromInclusive, DateTime toExclusive);
         Punch? GetPunchById(int id);
         void UpdatePunch(Punch punch);
         void DeletePunch(int id);
@@ -113,6 +114,11 @@ namespace PunchServerMVC.Data
 
         // Administration settings / worker logs
         AdministrationSettings GetAdministrationSettings();
+        SmartSettings GetSmartSettings();
+        void SaveSmartSettings(SmartSettings settings);
+        SmartState GetSmartState(string id);
+        void SaveSmartState(SmartState state);
+        void InTransaction(System.Action work);
         void SaveAdministrationSettings(AdministrationSettings settings);
         string CreateDatabaseBackupZip(DateTime backupAt);
         IEnumerable<AutoPunchOutRunLog> GetAutoPunchOutRunLogs(int take = 50);

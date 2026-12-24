@@ -94,6 +94,7 @@ builder.Services.AddHostedService<ProfilePictureAssignmentWorker>();
 builder.Services.AddHostedService<KioskOfflineNotificationWorker>();
 builder.Services.AddHostedService<TelegramCommandWorker>();
 builder.Services.AddHostedService<SystemAlertWorker>();
+builder.Services.AddHostedService<SmartNotificationWorker>();
 builder.Services.AddHostedService<EmployeePersonalIdVerificationStartupWorker>();
 builder.Services.AddHostedService<OneCExchangeWorker>();
 builder.Host.UseWindowsService();
@@ -121,6 +122,8 @@ builder.WebHost.ConfigureKestrel(options =>
     });
 });
 
+var dataFolder = Path.Combine(AppContext.BaseDirectory, "Punchdata");
+var upgradeBackup = DeploymentSafety.Prepare(dataFolder, AppRelease.Version);
 var app = builder.Build();
 await AuthDataSeeder.SeedAsync(app.Services);
 
@@ -132,12 +135,17 @@ if (args.Any(arg => string.Equals(arg, "--seed-demo-data", StringComparison.Ordi
 
 app.Services.GetRequiredService<IRepository>().AddAppStartupLog(new AppStartupLog
 {
+    AppVersion = AppRelease.Version,
+    UpgradeBackup = upgradeBackup,
+    BuiltUtc = AppRelease.BuiltUtc,
     StartedAt = appRuntimeInfo.AppStartedAt,
     ServerStartedAt = appRuntimeInfo.ServerStartedAt,
     MachineName = Environment.MachineName,
     EnvironmentName = app.Environment.EnvironmentName,
     BaseDirectory = AppContext.BaseDirectory
 });
+
+app.Lifetime.ApplicationStarted.Register(() => DeploymentSafety.MarkStarted(dataFolder, AppRelease.Version));
 
 if (!app.Environment.IsDevelopment())
 {

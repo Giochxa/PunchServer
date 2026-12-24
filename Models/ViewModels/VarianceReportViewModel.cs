@@ -33,6 +33,7 @@ namespace PunchServerMVC.Models.ViewModels
 
     public class VarianceReportDay
     {
+        public bool HasDayAdjustment { get; set; }
         public DateTime Date { get; set; }
         public VarianceReportCell PunchIn { get; set; } = new();
         public VarianceReportCell PunchOut { get; set; } = new();

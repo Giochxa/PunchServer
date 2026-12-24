@@ -1,0 +1,51 @@
+@model PunchServerMVC.Services.PayrollReview
+@{
+    ViewData["Title"] = L["PayrollReadiness"];
+    var month = Model.From.ToString("yyyy-MM");
+}
+<div class="d-flex gap-2 flex-wrap align-items-center mb-2">
+    <h3 class="me-auto mb-0">@L["PayrollReadiness"]</h3>
+    <a asp-controller="Home" asp-action="Dashboard" asp-route-year="@Model.From.Year" asp-route-month="@Model.From.Month">@L["Dashboard"]</a>
+</div>
+<p>@Model.From.ToString("dd.MM.yyyy") - @Model.Through.ToString("dd.MM.yyyy") · @L["ReadyEmployees"]: @Model.Ready / @Model.Employees · @L["ThresholdMinutes"]: 30</p>
+<div class="d-flex flex-wrap gap-2 mb-3" id="payrollFilters">
+    <button class="btn btn-sm btn-primary" type="button" data-category="">@L["All"] (@Model.Findings.Count)</button>
+    @foreach (var group in Model.Findings.GroupBy(f => f.Category))
+    {
+        var count = group.Key == "Variance" ? group.Select(f => f.EmployeeId).Distinct().Count() : group.Count();
+        <button class="btn btn-sm btn-outline-primary" type="button" data-category="@group.Key">@L[group.Key] (@count)</button>
+    }
+</div>
+@if (Model.Findings.Count == 0)
+{
+    <p>@L["AttendanceFindings"]: 0</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm">
+            <thead><tr><th>@L["Employee"]</th><th>@L["Date"]</th><th>@L["Type"]</th><th>@L["Details"]</th></tr></thead>
+            <tbody id="payrollRows">
+                @foreach (var f in Model.Findings)
+                {
+                    <tr data-category="@f.Category">
+                        <td><a asp-action="Timeline" asp-route-id="@f.EmployeeId" asp-route-month="@month">@f.Employee</a></td>
+                        <td>@f.Date.ToString("dd.MM.yyyy HH:mm")</td><td>@L[f.Category]</td><td>@f.Detail</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+<script>
+    const categories = document.querySelectorAll('#payrollFilters button');
+    categories.forEach(button => button.addEventListener('click', () => {
+        categories.forEach(item => {
+            item.classList.toggle('btn-primary', item === button);
+            item.classList.toggle('btn-outline-primary', item !== button);
+        });
+        document.querySelectorAll('#payrollRows tr').forEach(row => {
+            row.hidden = !!button.dataset.category && button.dataset.category !== row.dataset.category;
+        });
+    }));
+</script>

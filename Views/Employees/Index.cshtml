@@ -178,6 +178,7 @@ else if (canManageEmployees)
             {
             <td>
                 <span class="ps-action-group">
+                    <a class="btn btn-sm btn-outline-secondary ps-action-btn" asp-controller="Payroll" asp-action="Timeline" asp-route-id="@emp.Id" title="@L["EmployeeTimeline"]" aria-label="@L["EmployeeTimeline"]"><span class="ps-icon">&#9716;</span></a>
                     <a class="btn btn-sm btn-outline-success ps-action-btn" href="/Employees/Edit/@emp.Id?activeTab=notes" title="@L["Notes"]" aria-label="@L["Notes"]"><span class="ps-icon">&#128221;</span></a>
                     <a class="btn btn-sm btn-outline-primary ps-action-btn" href="/Employees/Edit/@emp.Id" title="@L["Edit"]" aria-label="@L["Edit"]"><span class="ps-icon">&#9998;</span></a>
                     @if (!OneC.Enabled)

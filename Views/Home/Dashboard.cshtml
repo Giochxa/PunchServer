@@ -61,9 +61,24 @@
 }
 
 <div class="dashboard-header d-flex justify-content-between align-items-center mb-4">
-    <div>
+    <div class="dashboard-heading">
         <h2 class="mb-1">@L["Dashboard"]</h2>
         <div class="text-muted">@L["Today"]: @Model.Today.ToString("dd.MM.yyyy")</div>
+        @if (isAdmin || User.IsInRole(PunchServerMVC.Models.AuthRoles.HR))
+        {
+            <div id="readiness">
+                <a class="dashboard-status" asp-controller="Payroll" asp-action="Readiness" asp-route-month="@selectedMonth.ToString("yyyy-MM")">@L["PayrollReadiness"]</a>
+            </div>
+            <script>
+                (() => {
+                    const host = document.getElementById('readiness');
+                    fetch(host.querySelector('a').href + '&summary=true')
+                        .then(r => r.ok && !r.redirected ? r.text() : null)
+                        .then(html => { if (html) host.innerHTML = html; })
+                        .catch(() => {});
+                })();
+            </script>
+        }
     </div>
     <div class="dashboard-month-wrap">
         <div class="dashboard-header-controls">
@@ -817,7 +832,7 @@ else
         pointer-events: none;
     }
 
-    .dashboard-kiosk-status {
+    .dashboard-kiosk-status, .dashboard-status {
         align-items: center;
         border: 1px solid var(--ps-border);
         border-radius: 999px;
@@ -833,12 +848,23 @@ else
         white-space: nowrap;
     }
 
-    .dashboard-kiosk-status:hover {
+    .dashboard-kiosk-status:hover, .dashboard-status:hover {
         color: var(--ps-text);
         filter: brightness(1.05);
     }
 
-    .dashboard-kiosk-status-dot {
+    .dashboard-status {
+        flex-wrap: wrap;
+        font-variant-numeric: tabular-nums;
+        white-space: normal;
+        line-height: 1.15;
+    }
+
+    .dashboard-status:hover, .dashboard-status:focus-visible {
+        border-color: var(--bs-primary);
+    }
+
+    .dashboard-kiosk-status-dot, .dashboard-status-dot {
         background: currentColor;
         border-radius: 50%;
         display: inline-block;
@@ -846,21 +872,21 @@ else
         width: .45rem;
     }
 
-    .dashboard-kiosk-status-online .dashboard-kiosk-status-dot {
+    .dashboard-kiosk-status-online .dashboard-kiosk-status-dot, .dashboard-status.is-ready .dashboard-status-dot {
         color: #198754;
     }
 
-    .dashboard-kiosk-status-online {
+    .dashboard-kiosk-status-online, .dashboard-status.is-ready {
         background: rgba(25, 135, 84, .08);
         border-color: rgba(25, 135, 84, .45);
     }
 
-    .dashboard-kiosk-status-delayed {
+    .dashboard-kiosk-status-delayed, .dashboard-status.is-pending {
         background: rgba(255, 193, 7, .08);
         border-color: rgba(255, 193, 7, .65);
     }
 
-    .dashboard-kiosk-status-delayed .dashboard-kiosk-status-dot {
+    .dashboard-kiosk-status-delayed .dashboard-kiosk-status-dot, .dashboard-status.is-pending .dashboard-status-dot {
         color: #ffc107;
     }
 
@@ -877,7 +903,16 @@ else
     @@media (max-width: 575.98px) {
         .dashboard-header {
             align-items: flex-start !important;
-            gap: .75rem;
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0 .5rem;
+        }
+
+        .dashboard-heading { display: contents; }
+        .dashboard-header #readiness { grid-column: 1 / -1; }
+        .dashboard-status {
+            font-size: .78rem;
+            padding: .35rem .55rem;
         }
 
         .dashboard-header h2 {
@@ -885,8 +920,9 @@ else
         }
 
         .dashboard-month-wrap {
-            flex: 0 0 auto;
-            max-width: 58%;
+            grid-column: 2;
+            grid-row: 1 / 3;
+            max-width: none;
         }
 
         .dashboard-header-controls {

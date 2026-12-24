@@ -808,6 +808,10 @@ else if (activeTab == "onec" && isAdmin)
                 <label asp-for="AdministrationSettings.OneCExchangeEnabled" class="form-check-label">@L["OneCExchangeEnabled"]</label>
             </div>
             <div class="form-text mb-3">@L["OneCExchangeEnabledHint"]</div>
+            <div class="form-check form-switch mb-3">
+                <input asp-for="AdministrationSettings.OneCNightlyResync" class="form-check-input" role="switch" />
+                <label asp-for="AdministrationSettings.OneCNightlyResync" class="form-check-label">@L["OneCResyncNightly"]</label>
+            </div>
             <div class="row g-3">
                 <div class="col-lg-6">
                     <label asp-for="AdministrationSettings.OneCBaseUrl" class="form-label">@L["OneCBaseUrl"]</label>
@@ -830,6 +834,33 @@ else if (activeTab == "onec" && isAdmin)
         </div>
     </form>
 
+    <partial name="_OneCResync" model="Model" />
+    @if (oneCStatus.AttendanceCheck is { } check && check.From == oneCStatus.StartDate?.Date &&
+         check.Through <= oneCStatus.LockDate?.Date)
+    {
+        var count = check.MonthlyCounts.Values.Sum();
+        <div class="alert @(check.Failed || count > 0 ? "alert-warning" : "alert-success")">
+            <strong>@L["ClosedReview"]</strong>
+            @check.From.ToString("dd.MM.yyyy") - @check.Through.ToString("dd.MM.yyyy")
+            <span class="small">(@OneCDateTime(check.CheckedAt))</span>
+            @if (check.Failed)
+            {
+                <div>@L["ClosedReviewFailed"]</div>
+            }
+            else
+            {
+                <details open="@(count > 0)">
+                    <summary>@L["AttendanceFindings"]: @count</summary>
+                    <div class="d-flex flex-wrap gap-3 mt-1">
+                        @foreach (var entry in check.MonthlyCounts.OrderByDescending(p => p.Key))
+                        {
+                            <a asp-action="ClosedAttendance" asp-route-month="@entry.Key" class="alert-link">@entry.Key (@entry.Value)</a>
+                        }
+                    </div>
+                </details>
+            }
+        </div>
+    }
     @if (!oneCSettings.OneCExchangeEnabled && !Model.OneCSyncRunning)
     {
         <div class="mb-3">
@@ -846,6 +877,8 @@ else if (activeTab == "onec" && isAdmin)
         <div class="card-header d-flex justify-content-between align-items-center">
             <strong>@L["LastRun"]</strong>
             <form asp-action="SyncOneCNow" method="post" class="m-0">
+                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#oneCResyncModal"
+                        disabled="@(!oneCSettings.OneCExchangeEnabled || Model.OneCSyncRunning)">@L["OneCResync"]</button>
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn btn-sm btn-outline-primary" disabled="@(!oneCSettings.OneCExchangeEnabled || Model.OneCSyncRunning)">@L["OneCSyncNow"]</button>
             </form>
@@ -1008,6 +1041,7 @@ else if (activeTab == "communications")
             ? "-"
             : $"{log.TimestampUtc.ToLocalTime():dd.MM.yyyy HH:mm} · {(log.Success ? L["Success"].Value : L["Failed"].Value)}{(string.IsNullOrWhiteSpace(log.Error) ? string.Empty : $": {log.Error}")}";
 
+    <partial name="_SmartNotifications" model="Model" />
     <form asp-action="SaveCommunications" method="post" class="card">
         @Html.AntiForgeryToken()
         <div class="card-header">
@@ -1355,6 +1389,17 @@ else if (activeTab == "systemhealth")
             <div class="health-grid mb-4">
                 <div class="health-tile">
                     <div class="health-label-row">
+                        <div class="health-label">@L["AppVersion"]</div>
+                        <button type="button" class="btn btn-outline-info btn-sm health-info-button"
+                                title="@L["ReleaseHistory"]" aria-label="@L["ReleaseHistory"]"
+                                data-bs-toggle="modal" data-bs-target="#releaseHistoryModal">i</button>
+                    </div>
+                    <div class="fw-bold text-break">@PunchServerMVC.Services.AppRelease.Version</div>
+                    <div class="text-muted small">@L["BuiltAt"]: @PunchServerMVC.Services.AppRelease.BuiltUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</div>
+                    <div class="text-muted small">.NET @Environment.Version</div>
+                </div>
+                <div class="health-tile">
+                    <div class="health-label-row">
                         <div class="health-label">@L["AppUptime"]</div>
                         <button type="button"
                                 class="btn btn-outline-info btn-sm health-info-button"
@@ -1454,6 +1499,35 @@ else if (activeTab == "systemhealth")
         </div>
     </div>
 
+    <div class="modal fade" id="releaseHistoryModal" tabindex="-1" aria-labelledby="releaseHistoryTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="releaseHistoryTitle">@L["ReleaseHistory"]</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Cancel"]"></button>
+                </div>
+                <div class="modal-body table-responsive">
+                    <table class="table table-sm text-nowrap">
+                        <thead><tr><th>@L["AppVersion"]</th><th>@L["BuiltAt"]</th><th>@L["FirstRun"]</th><th>@L["Machine"]</th><th>@L["DeploymentBackup"]</th></tr></thead>
+                        <tbody>
+                        @foreach (var release in health.Releases)
+                        {
+                            var previous = health.Releases.SkipWhile(r => r != release).Skip(1).FirstOrDefault();
+                            <tr><td>@release.AppVersion
+                                @if (previous != null)
+                                {
+                                    <div class="small">@L[release.BuiltUtc < previous.BuiltUtc ? "Rollback" : "Upgrade"]</div>
+                                }
+                                </td><td>@release.BuiltUtc?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                                <td>@release.StartedAt.ToString("dd.MM.yyyy HH:mm:ss")</td><td>@release.MachineName</td>
+                                <td title="@release.UpgradeBackup">@(release.UpgradeBackup == null ? "-" : L["BackupVerified"].Value)</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="modal fade" id="appStartupHistoryModal" tabindex="-1" aria-labelledby="appStartupHistoryModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">

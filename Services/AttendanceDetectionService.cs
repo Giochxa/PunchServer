@@ -108,6 +108,12 @@ namespace PunchServerMVC.Services
         public static Dictionary<DateTime, List<CalendarEntry>> FilterToExtraPunches(
             Dictionary<DateTime, List<CalendarEntry>> calendarEntries)
         {
+            var extraPunchIds = ExtraPunchIds(calendarEntries);
+            return EntriesForExtraPunches(calendarEntries, extraPunchIds);
+        }
+
+        public static HashSet<int> ExtraPunchIds(Dictionary<DateTime, List<CalendarEntry>> calendarEntries)
+        {
             var extraPunchIds = new HashSet<int>();
 
             foreach (var dayEntry in calendarEntries)
@@ -161,6 +167,12 @@ namespace PunchServerMVC.Services
                 }
             }
 
+            return extraPunchIds;
+        }
+
+        private static Dictionary<DateTime, List<CalendarEntry>> EntriesForExtraPunches(
+            Dictionary<DateTime, List<CalendarEntry>> calendarEntries, HashSet<int> extraPunchIds)
+        {
             return calendarEntries
                 .Select(dayEntry =>
                 {

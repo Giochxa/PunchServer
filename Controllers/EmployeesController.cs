@@ -697,23 +697,36 @@ namespace PunchServerMVC.Controllers
         // ✅ API endpoint for kiosk sync
         [AllowAnonymous]
         [HttpGet("api/employees")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult GetEmployees()
         {
             // An employee without a kiosk code cannot punch, and the
             // kiosk keys its local employee table by this code: one null or empty key breaks its sync.
+            var now = DateTime.Now;
+            var attendance = new KioskAttendanceCalculator(_repo, now);
+            var localBalance = _repo.GetAdministrationSettings().OneCExchangeEnabled
+                ? null
+                : new VacationReportCalculator(_repo, _repo.GetDepartments(),
+                    new DateTime(now.Year, 1, 1), new DateTime(now.Year, 12, 31));
             var employees = _repo.GetEmployees()
                 .Where(e => !string.IsNullOrWhiteSpace(e.UniqueId))
-                .Select(e => new
+                .Select(e => (Employee: e, Months: attendance.Calculate(e)))
+                .Select(row => new
                 {
-                    e.Id,
-                    e.FullName,
-                    e.UniqueId,
-                    e.PersonalId,
-                    BirthDate = e.BirthDate?.ToString("yyyy-MM-dd"),
-                    KioskNote = e.KioskNote,
-                    KioskNoteValidFrom = e.KioskNoteValidFrom?.ToString("yyyy-MM-dd"),
-                    KioskNoteValidTo = e.KioskNoteValidTo?.ToString("yyyy-MM-dd"),
-                    e.IsActive
+                    row.Employee.Id,
+                    row.Employee.FullName,
+                    row.Employee.UniqueId,
+                    row.Employee.PersonalId,
+                    BirthDate = row.Employee.BirthDate?.ToString("yyyy-MM-dd"),
+                    LeaveBalance = localBalance == null
+                        ? row.Employee.OneCVacationLeft
+                        : localBalance.Calculate(row.Employee).Remaining,
+                    row.Months.PreviousMonth,
+                    row.Months.CurrentMonth,
+                    row.Employee.KioskNote,
+                    KioskNoteValidFrom = row.Employee.KioskNoteValidFrom?.ToString("yyyy-MM-dd"),
+                    KioskNoteValidTo = row.Employee.KioskNoteValidTo?.ToString("yyyy-MM-dd"),
+                    row.Employee.IsActive
                 })
                 .ToList();
 

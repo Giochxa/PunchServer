@@ -30,11 +30,19 @@ namespace PunchServerMVC.Services
             {
                 "ok" => cell.IsOk,
                 "adjusted" => isAdjusted,
-                "unresolved" => cell.ExceedsThreshold && !cell.HasResolution,
+                "unresolved" => cell.ExceedsThreshold && !cell.HasResolution && !isAdjusted,
                 _ => true
             };
 
             return matchesDisplay && matchesResolution;
+        }
+
+        public static bool CanSelectAll(VarianceReportCell cell, string filter, string mode, bool hasDayAdjustment)
+        {
+            if (!ShouldIncludeCell(cell, filter, mode)) return false;
+            if (cell.HasResolution)
+                return cell.IsOk || (cell.ResolutionStatus == "HourAdjustment" && cell.AppliedAdjustmentDate.HasValue);
+            return !hasDayAdjustment && cell.ExceedsThreshold && !cell.AppliedAdjustmentHours.HasValue;
         }
 
         public static bool CanMarkOk(HourAdjustment? existingAdjustment, VarianceResolution? currentResolution)
@@ -88,6 +96,7 @@ namespace PunchServerMVC.Services
             var shiftEndDate = expectedOut.Date;
             var isNightShift = shiftEndDate != day.Date;
             adjustmentsByEmployeeDate.TryGetValue((employeeId, day.Date), out var dayAdjustment);
+            result.HasDayAdjustment = dayAdjustment != null;
             adjustmentsByEmployeeDate.TryGetValue((employeeId, shiftEndDate), out var shiftEndAdjustment);
             var inAdjustment = dayAdjustment;
             var outAdjustment = isNightShift ? shiftEndAdjustment ?? dayAdjustment : dayAdjustment;

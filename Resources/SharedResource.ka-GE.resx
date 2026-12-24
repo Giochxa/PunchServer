@@ -884,4 +884,56 @@
   <data name="OneCPreview.Summary" xml:space="preserve"><value>განსხვავებული ჩანაწერები: {0}</value></data>
   <data name="OneCPreview.DayUnit" xml:space="preserve"><value> დღე</value></data>
   <data name="OneCPreview.RemoteDisabled" xml:space="preserve"><value>1C-ში გაცვლა ჩართული არ არის. შეამოწმეთ დაწყების თარიღი 1C-ში.</value></data>
+  <data name="OneCResync" xml:space="preserve"><value>1C-ში ხელახლა გაგზავნა</value></data>
+  <data name="OneCResyncNightly" xml:space="preserve"><value>ყოველ ღამე ხელახლა გაგზავნა თბილისის დროით 02:00-ზე (მიმდინარე თვის ღია დღეები)</value></data>
+  <data name="OneCResyncPunches" xml:space="preserve"><value>აღრიცხვის ჩანაწერები</value></data>
+  <data name="OneCResyncConfirm" xml:space="preserve"><value>გაგზავნის დადასტურება</value></data>
+  <data name="OneCResyncLocked" xml:space="preserve"><value>დახურული პერიოდი</value></data>
+  <data name="OneCResyncSkipped" xml:space="preserve"><value>დაწყებამდე ან ტაბელის ნომრის გარეშე</value></data>
+  <data name="OneCResyncHistory" xml:space="preserve"><value>ხელახლა გაგზავნის ისტორია</value></data>
+  <data name="OneCResyncActor" xml:space="preserve"><value>ინიციატორი</value></data>
+  <data name="OneCResyncAccepted" xml:space="preserve"><value>მიღებული</value></data>
+  <data name="OneCResyncUnconfirmed" xml:space="preserve"><value>დაუდასტურებელი</value></data>
+  <data name="OneCResyncAuto" xml:space="preserve"><value>ავტომატური</value></data>
+  <data name="OneCResyncIncomplete" xml:space="preserve"><value>დაუსრულებელი</value></data>
+  <data name="OneCResyncFailed" xml:space="preserve"><value>ხელახლა გაგზავნა ვერ შესრულდა. შეამოწმეთ 1C-სთან კავშირი და პერიოდის პარამეტრები.</value></data>
+  <data name="OneCResyncSelect" xml:space="preserve"><value>აირჩიეთ თვე და ჩანაწერის ერთი ტიპი მაინც.</value></data>
+  <data name="OneCResyncChanged" xml:space="preserve"><value>მონაცემები ან პარამეტრები შეიცვალა. ხელახლა გადაამოწმეთ გაგზავნამდე.</value></data>
+  <data name="OneCResyncQueued" xml:space="preserve"><value>ხელახლა გაგზავნა რიგშია. შედეგების სანახავად განაახლეთ გვერდი.</value></data>
+  <data name="ClosedReview" xml:space="preserve"><value>დახურული პერიოდის დასწრება</value></data>
+  <data name="ClosedReviewFailed" xml:space="preserve"><value>დასწრების შემოწმება ვერ შესრულდა. შემოწმება განმეორდება შემდეგი სინქრონიზაციისას.</value></data>
+  <data name="AttendanceFindings" xml:space="preserve"><value>გადასამოწმებელი შემთხვევები</value></data>
+  <data name="BuiltAt" xml:space="preserve"><value>აწყობის თარიღი</value></data>
+  <data name="FirstRun" xml:space="preserve"><value>პირველი გაშვება</value></data>
+  <data name="ReleaseHistory" xml:space="preserve"><value>ვერსიების ისტორია</value></data>
+  <data name="ReadyEmployees" xml:space="preserve"><value>თანამშრომლები პრობლემების გარეშე</value></data>
+  <data name="PayrollReadiness" xml:space="preserve"><value>სახელფასო მზადყოფნა</value></data>
+  <data name="MissingTimesheet" xml:space="preserve"><value>ტაბელის ნომერი არ არის მითითებული</value></data>
+  <data name="Rejected1C" xml:space="preserve"><value>1C-ის მიერ უარყოფილი</value></data>
+  <data name="EmployeeTimeline" xml:space="preserve"><value>თანამშრომლის ისტორია</value></data>
+  <data name="TimelineEmpty" xml:space="preserve"><value>ამ თვეში ჩანაწერები არ არის.</value></data>
+  <data name="SmartNotifications" xml:space="preserve"><value>ჭკვიანი შეტყობინებები</value></data>
+  <data name="SmartHour" xml:space="preserve"><value>შეჯამებისა და შეხსენების საათი (თბილისი, 0–23)</value></data>
+  <data name="SmartDay" xml:space="preserve"><value>სახელფასო შეხსენების რიცხვი (1–31)</value></data>
+  <data name="SmartMissing" xml:space="preserve"><value>აირჩიეთ მიმღებები და გამართეთ არხი.</value></data>
+  <data name="SyncAlert" xml:space="preserve"><value>1C სინქრონიზაციის შეფერხება და აღდგენა</value></data>
+  <data name="NightlyAlert" xml:space="preserve"><value>ღამის სინქრონიზაციის შეფერხება და აღდგენა</value></data>
+  <data name="PayrollAlert" xml:space="preserve"><value>დაუმუშავებელი დასწრება ხელფასის დარიცხვამდე</value></data>
+  <data name="AttendanceDigest" xml:space="preserve"><value>წინა დღის დასწრების შეჯამება</value></data>
+  <data name="BackupAlert" xml:space="preserve"><value>სარეზერვო ასლის შექმნის შეფერხება და აღდგენა</value></data>
+  <data name="Rollback" xml:space="preserve"><value>წინა ვერსიაზე დაბრუნება</value></data>
+  <data name="Upgrade" xml:space="preserve"><value>განახლება</value></data>
+  <data name="DeploymentBackup" xml:space="preserve"><value>განახლებამდე შექმნილი ასლი</value></data>
+  <data name="BackupVerified" xml:space="preserve"><value>შემოწმებულია</value></data>
+  <data name="SelectAllUnresolved" xml:space="preserve"><value>ყველა გადაუჭრელის არჩევა</value></data>
+  <data name="SelectAllResolved" xml:space="preserve"><value>ყველა გადაწყვეტილის არჩევა</value></data>
+  <data name="BulkSelect" xml:space="preserve"><value>უჯრების არჩევა</value></data>
+  <data name="BulkOk" xml:space="preserve"><value>მონიშვნა OK-ად</value></data>
+  <data name="BulkUndo" xml:space="preserve"><value>გადაწყვეტილებების გაუქმება</value></data>
+  <data name="BulkInvalid" xml:space="preserve"><value>აირჩიეთ ერთი თვის 1–100 შესაბამისი უჯრა და ხელახლა გადაამოწმეთ.</value></data>
+  <data name="BulkLocked" xml:space="preserve"><value>არჩევანი მოიცავს დახურულ სახელფასო პერიოდს.</value></data>
+  <data name="BulkUndoOnly" xml:space="preserve"><value>შესაძლებელია მხოლოდ არსებული გადაწყვეტილებების გაუქმება.</value></data>
+  <data name="BulkConflict" xml:space="preserve"><value>არსებობს გადაწყვეტილება ან კორექტირება. თითო თანამშრომელზე დღეში მხოლოდ ერთი კორექტირებაა დაშვებული.</value></data>
+  <data name="PunchDecision" xml:space="preserve"><value>გადაწყვეტილება აღრიცხვის მოთხოვნაზე</value></data>
+  <data name="VacationDecision" xml:space="preserve"><value>გადაწყვეტილება შვებულების მოთხოვნაზე</value></data>
 </root>

@@ -1,0 +1,156 @@
+@model PunchServerMVC.Models.ViewModels.VarianceReportViewModel
+<style>
+    #varianceExportTable .variance-cell-button[aria-pressed="true"] {
+        outline: 2px solid var(--bs-primary);
+        background: rgba(13,110,253,.2);
+        outline-offset: -1px;
+    }
+</style>
+<div class="modal fade" id="bulkDialog" tabindex="-1" aria-labelledby="bulkTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form class="modal-content" asp-action="Bulk" method="post" id="bulkForm">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkTitle">@L["ResolveVariance"]</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@L["Cancel"]"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <label>@L["Actions"]
+                        <select class="form-select" name="operation">
+                            <option value="Ok">@L["BulkOk"]</option>
+                            <option value="Overtime">@L["Overtime"]</option>
+                            <option value="LateComing">@L["LateComing"]</option>
+                            <option value="Undo">@L["BulkUndo"]</option>
+                        </select>
+                    </label>
+                    <label hidden>@L["Hours"]<input type="number" min="1" class="form-control" name="hours" /></label>
+                    <label class="flex-grow-1">@L["Note"]<input class="form-control" name="note" maxlength="300" /></label>
+                </div>
+                <div role="alert" class="text-danger" id="bulkError"></div>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>@L["Employee"]</th><th>@L["Date"]</th><th>@L["Type"]</th><th>@L["Details"]</th><th>@L["Actions"]</th></tr></thead>
+                        <tbody id="bulkRows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">@L["Cancel"]</button>
+                <button type="button" id="bulkPreview" class="btn btn-outline-primary">@L["Preview"]</button>
+                <button type="submit" id="bulkSave" class="btn btn-primary" disabled>@L["Save"]</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const byId = id => document.getElementById(id);
+    const selected = new Set();
+    const table = byId('varianceExportTable');
+    const groups = new Map(Array.from(document.querySelectorAll('[data-bulk-group]'), button => [button, []]));
+    const limit = 100;
+    const toggle = byId('bulkSelect'), open = byId('bulkOpen'), form = byId('bulkForm');
+    const preview = byId('bulkPreview'), save = byId('bulkSave'), rows = byId('bulkRows');
+    const { operation, hours, note } = form.elements;
+    let confirmation = null, revision = 0, selecting = false;
+    function invalidate() {
+        revision++;
+        confirmation = null;
+        rows.replaceChildren();
+        byId('bulkError').textContent = '';
+        save.disabled = true;
+        hours.required = ['LateComing', 'Overtime'].includes(operation.value);
+        hours.parentElement.hidden = !hours.required;
+        hours.max = operation.value === 'LateComing' ? 15 : 9;
+        hours.disabled = !hours.required;
+        note.parentElement.hidden = operation.value === 'Undo';
+    }
+    function count() {
+        open.querySelector('span').textContent = selected.size;
+        open.disabled = !selected.size;
+        for (const [button, cells] of groups) {
+            const active = cells.length > 0 && selected.size === cells.length && cells.every(b => selected.has(b));
+            button.disabled = !cells.length;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        }
+    }
+    toggle.onclick = () => {
+        selecting = !selecting;
+        toggle.setAttribute('aria-pressed', String(selecting));
+        toggle.classList.toggle('active', selecting);
+        open.classList.toggle('d-none', !selecting);
+        for (const button of groups.keys()) {
+            button.classList.toggle('d-none', !selecting);
+            const selector = '.variance-cell-button:enabled[data-select-all="' + button.dataset.bulkGroup + '"]';
+            groups.set(button, selecting ? Array.from(table.querySelectorAll(selector)).filter(b => b.getClientRects().length) : []);
+        }
+        selected.forEach(b => b.removeAttribute('aria-pressed'));
+        selected.clear();
+        count();
+    };
+    for (const button of groups.keys()) button.onclick = () => {
+        const cells = button.classList.contains('active') ? [] : groups.get(button);
+        if (cells.length > limit) {
+            return alert(@Json.Serialize(L["BulkInvalid"].Value));
+        }
+        selected.forEach(b => b.removeAttribute('aria-pressed'));
+        selected.clear();
+        for (const b of cells) {
+            selected.add(b);
+            b.setAttribute('aria-pressed', 'true');
+        }
+        count();
+    };
+    table.addEventListener('click', e => {
+        const b = e.target.closest('.variance-cell-button');
+        if (!selecting || !b) return;
+        e.stopPropagation();
+        if (selected.has(b)) selected.delete(b);
+        else if (selected.size < limit) selected.add(b);
+        else return alert(@Json.Serialize(L["BulkInvalid"].Value));
+        b.setAttribute('aria-pressed', String(selected.has(b)));
+        count();
+    }, true);
+    open.onclick = () => {
+        const undo = Array.from(selected).every(b => b.dataset.resolutionStatus);
+        if (undo) operation.value = 'Undo';
+        else if (operation.value === 'Undo') operation.value = 'Ok';
+        invalidate();
+        bootstrap.Modal.getOrCreateInstance(byId('bulkDialog')).show();
+    };
+    form.oninput = invalidate;
+    async function process(apply) {
+        if (!form.reportValidity() || (apply && !confirmation)) return;
+        const current = revision;
+        preview.disabled = save.disabled = true;
+        const data = {
+            cells: Array.from(selected, b => ({employeeId: Number(b.dataset.employeeId), date: b.dataset.date, punchType: b.dataset.punchType})),
+            threshold: @Model.ThresholdMinutes, operation: operation.value, hours: hours.required ? Number(hours.value) : 0,
+            note: operation.value === 'Undo' ? null : note.value, confirmation: apply ? confirmation : null
+        };
+        try {
+            const response = await fetch(form.action, {method:'POST', headers:{
+                'Content-Type':'application/json', RequestVerificationToken:form.elements.__RequestVerificationToken.value
+            }, body: JSON.stringify(data)});
+            if (response.status === 409) throw new Error(await response.text());
+            if (!response.ok || response.redirected) throw new Error(@Json.Serialize(L["BulkInvalid"].Value));
+            const result = await response.json();
+            if (apply) return location.reload();
+            if (revision !== current) return;
+            rows.replaceChildren();
+            for (const row of result.rows) {
+                const tr = rows.insertRow();
+                const change = operation.selectedOptions[0].textContent + (data.hours ? ' ' + data.hours + 'h' : '');
+                for (const value of [row.employee, row.date, row.type, row.time + (row.status ? ' · ' + row.status : '') + (row.hours ? ' ' + row.hours + 'h' : ''), change])
+                    tr.insertCell().textContent = value;
+            }
+            confirmation = result.fingerprint;
+            save.disabled = false;
+        } catch(e) { byId('bulkError').textContent = e.message; }
+        finally { preview.disabled = false; }
+    }
+    preview.onclick = () => process(false);
+    form.onsubmit = e => { e.preventDefault(); process(true); };
+});
+</script>

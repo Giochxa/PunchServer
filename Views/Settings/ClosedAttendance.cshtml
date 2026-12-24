@@ -1,0 +1,47 @@
+@model PunchServerMVC.Services.AttendanceMonth
+@{
+    ViewData["Title"] = L["ClosedReview"];
+}
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <h3 class="mb-0">@L["ClosedReview"]</h3>
+    <a class="btn btn-outline-secondary" asp-action="Index" asp-route-activeTab="onec">@L["OneCExchange"]</a>
+</div>
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <strong>@Model.From.ToString("dd.MM.yyyy") - @Model.Through.ToString("dd.MM.yyyy")</strong>
+    <select class="form-select w-auto" id="findingType" aria-label="@L["Type"]">
+        <option value="">@L["All"] (@Model.Findings.Count)</option>
+        @foreach (var group in Model.Findings.GroupBy(f => f.Category))
+        {
+            <option value="@group.Key">@L[group.Key] (@group.Count())</option>
+        }
+    </select>
+    <span class="text-muted">@L["ThresholdMinutes"]: @PunchServerMVC.Services.ClosedAttendanceReview.ThresholdMinutes</span>
+</div>
+@if (Model.Findings.Count == 0)
+{
+    <p>@L["AttendanceFindings"]: 0</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm" id="findings">
+            <thead><tr><th>@L["Date"]</th><th>@L["Employee"]</th><th>@L["Type"]</th><th>@L["Details"]</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Findings)
+            {
+                <tr data-category="@row.Category">
+                    <td class="text-nowrap">@row.Date.ToString(row.Category == "VacationRequests" ? "dd.MM.yyyy" : "dd.MM.yyyy HH:mm")</td>
+                    <td>@row.Employee</td><td>@L[row.Category]</td><td>@row.Detail</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <script>
+        document.getElementById('findingType').addEventListener('change', function () {
+            document.querySelectorAll('#findings tbody tr').forEach(row => {
+                row.hidden = !!this.value && row.dataset.category !== this.value;
+            });
+        });
+    </script>
+}
