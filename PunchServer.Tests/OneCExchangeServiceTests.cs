@@ -706,6 +706,30 @@ public sealed class OneCExchangeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Calendar_ShowsPreviousNightAfterSyncTrimsScheduleAtDecemberBoundary()
+    {
+        var employee = AddSyncedEmployee("000000123", "01001000001");
+        var first = new DateTime(2026, 12, 1);
+        var night = NewSchedule(employee.Id, first.AddDays(-1), first.AddDays(2), 18, 9);
+        night.ScheduleType = "Night";
+        _repo.AddSchedule(night);
+        _oneC.StartDate = "2026-12-01";
+        _oneC.LockDate = "2026-11-30";
+        _oneC.Schedules = new { from = "2026-12-01", to = "2026-12-31", schedules = Array.Empty<object>() };
+
+        var run = await RunAsync();
+        Assert.True(run.Succeeded, run.Error);
+        Assert.Equal(first.AddDays(-1), Assert.Single(_repo.GetSchedules()).EndDate);
+        var calendar = _repo.GetCalendarEntriesForMonth(2026, 12, employee.Id, null, null);
+        var entry = Assert.Single(calendar[first]);
+        Assert.True(entry.IsScheduleContinuation);
+        Assert.Equal(TimeSpan.Zero, entry.ScheduleStart);
+        Assert.Equal(TimeSpan.FromHours(9), entry.ScheduleEnd);
+        Assert.Equal(night.Id, entry.ScheduleId);
+        Assert.False(calendar.ContainsKey(first.AddDays(-1)));
+    }
+
+    [Fact]
     public async Task Preview_ComparesDailyShiftsInsteadOfReportingNovemberCutoff()
     {
         var employee = AddSyncedEmployee("000000123", "01001000001");
@@ -1095,6 +1119,7 @@ public sealed class OneCExchangeServiceTests : IDisposable
     private sealed class FakeOneC : HttpMessageHandler
     {
         public bool Enabled { get; set; } = true;
+        public string StartDate { get; set; } = "2027-01-01";
         public bool LoadPhotos { get; set; }
         public string? LockDate { get; set; } = "2026-12-31";
         public object Organizations { get; set; } = new { organizations = new[] { new { code = "000000001", taxId = "123456789", name = "NRG LLC" } } };
@@ -1167,7 +1192,7 @@ public sealed class OneCExchangeServiceTests : IDisposable
                 "settings" => Json(new
                 {
                     enabled = Enabled,
-                    startDate = Enabled ? "2027-01-01" : null,
+                    startDate = Enabled ? StartDate : null,
                     lockDate = LockDate,
                     syncFrom = "2027-01-01",
                     syncTo = "2027-02-28",

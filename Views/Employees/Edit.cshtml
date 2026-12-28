@@ -303,7 +303,7 @@
             </div>
 
             <div class="form-check mb-3">
-                <input asp-for="Employee.IsActive" class="form-check-input" disabled="@oneCLocked" />
+                <input asp-for="Employee.IsActive" class="form-check-input" disabled="@(oneCLocked && !string.IsNullOrWhiteSpace(Model.Employee.TimesheetNumber))" />
                 <label asp-for="Employee.IsActive" class="form-check-label">@L["IsActive"]</label>
             </div>
 

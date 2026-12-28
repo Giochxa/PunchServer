@@ -746,14 +746,18 @@ namespace PunchServerMVC.Controllers
             posted.Position = stored.Position;
             posted.EmploymentStartDate = stored.EmploymentStartDate;
             posted.EmploymentEndDate = stored.EmploymentEndDate;
-            posted.IsActive = stored.IsActive;
+            if (!string.IsNullOrWhiteSpace(stored.TimesheetNumber))
+            {
+                posted.IsActive = stored.IsActive;
+                ModelState.Remove($"{nameof(EmployeeFormViewModel.Employee)}.{nameof(Employee.IsActive)}");
+            }
 
             foreach (var field in new[]
                      {
                          nameof(Employee.FullName), nameof(Employee.PersonalId), nameof(Employee.TimesheetNumber),
                          nameof(Employee.BirthDate), nameof(Employee.TelephoneNumber), nameof(Employee.Email),
                          nameof(Employee.OrganisationId), nameof(Employee.Position), nameof(Employee.EmploymentStartDate),
-                         nameof(Employee.EmploymentEndDate), nameof(Employee.IsActive)
+                         nameof(Employee.EmploymentEndDate)
                      })
             {
                 ModelState.Remove($"{nameof(EmployeeFormViewModel.Employee)}.{field}");

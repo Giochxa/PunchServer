@@ -1113,10 +1113,11 @@ namespace PunchServerMVC.Data
                 .Where(p => employeeIds.Contains(p.EmployeeId))
                 .ToList();
 
-            // Get schedules for the month (overlap test with [firstDay, nextMonthFirstDay) window)
+            // EndDate is the last shift start date, not necessarily the final punch-out date.
+            var firstScheduleDay = firstDay.AddDays(-1);
             var schedules = _db.GetCollection<Schedule>()
                 .Find(s => s.StartDate < nextMonthFirstDay &&
-                           s.EndDate >= firstDay)
+                           s.EndDate >= firstScheduleDay)
                 .Where(s => employeeIds.Contains(s.EmployeeId))
                 .ToList();
 
@@ -1173,7 +1174,7 @@ namespace PunchServerMVC.Data
 
                 // Include one day before the month so overnight shifts that start in the
                 // previous month can still render their continuation on the first day here.
-                for (var date = firstDay.AddDays(-1); date < nextMonthFirstDay; date = date.AddDays(1))
+                for (var date = firstScheduleDay; date < nextMonthFirstDay; date = date.AddDays(1))
                 {
                     var isScheduledDay =
                         (schedule.Days == null || schedule.Days.Count == 0 || schedule.Days.Contains(date.DayOfWeek)) &&
